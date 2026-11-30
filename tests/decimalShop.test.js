@@ -240,12 +240,15 @@ describe('날씨 수요 · 평판 · 손님 생각', () => {
   it('평판: 처음에 맞힌 비율로 오르내리고, 기록이 없던 마을은 50', async () => {
     const { repOf, repChange } = await import('../src/utils/decimalShop.js')
     expect(repOf({})).toBe(50)
-    expect(repChange({ served: 30, first: 30, lost: 0 })).toBe(10)
-    expect(repChange({ served: 30, first: 18, lost: 0 })).toBe(0)
-    expect(repChange({ served: 20, first: 5, lost: 10 })).toBeLessThan(0)
+    expect(repChange({ served: 30, first: 30, lost: 0 })).toBe(18) // 모두 처음에 맞힘: +15, 30명 받아서 +3
+    expect(repChange({ served: 30, first: 18, lost: 0 })).toBe(9) // 60%여도 오른다
+    expect(repChange({ served: 30, first: 12, lost: 0 })).toBe(3) // 40%면 열심히 받은 만큼만
+    expect(repChange({ served: 5, first: 2, lost: 0 })).toBe(0)
+    expect(repChange({ served: 20, first: 2, lost: 10 })).toBeLessThan(0)
+    expect(repChange({ served: 5, first: 0, lost: 30 })).toBe(-8) // 내려가는 건 -8까지
     expect(repChange({ served: 0, first: 0, lost: 0 })).toBe(0)
-    expect(repChange({ served: 30, first: 18, lost: 0, repBonus: 3 })).toBe(3) // 📸 방송국 취재
-    expect(repChange({ served: 30, first: 18, lost: 0, repBonus: 9 })).toBe(5) // 보너스는 5까지
+    expect(repChange({ served: 30, first: 18, lost: 0, repBonus: 3 })).toBe(12) // 📸 방송국 취재
+    expect(repChange({ served: 30, first: 18, lost: 0, repBonus: 9 })).toBe(14) // 보너스는 5까지
   })
   it('손님 생각: 줄이 꽉 차면 줄 걱정, 아무 일 없으면 가끔만', async () => {
     const { thoughtFor } = await import('../src/utils/decimalShop.js')

@@ -411,7 +411,7 @@ function TownNews({ town }) {
             <div className="h-full rounded-full bg-gradient-to-r from-amber-300 to-amber-500" style={{ width: `${rep}%` }} />
           </div>
           <div className="mt-1 text-xs font-bold text-slate-600">{R.icon} {R.name} — {R.desc}</div>
-          <div className="text-[11px] font-bold text-slate-400">하루 장사를 마칠 때, 손님 중 처음에 정확히 맞힌 비율이 60%보다 높으면 오르고 낮으면 내려가요.</div>
+          <div className="text-[11px] font-bold text-slate-400">하루 장사를 마칠 때, 손님 중 처음에 정확히 맞힌 비율이 40%보다 높으면 오르고 낮으면 내려가요. 손님을 많이 받을수록 조금 더 올라요.</div>
         </div>
       )}
     </div>

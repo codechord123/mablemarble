@@ -575,12 +575,17 @@ export const DEMAND_LABEL = { 2: '▲▲ 불티나요', 1: '▲ 잘 팔려요', 
 
 // ─── 평판 (입소문) ───
 // 처음에 정확히 계산한 비율이 입소문이 된다. 0~100, 처음엔 50.
+// 처음에 맞힌 비율이 40%를 넘으면 오르고(하루 최대 +15), 손님을 많이 받을수록 조금 더 오른다(10명마다 +1, 최대 +3).
+// 내려갈 때는 하루 -8까지만.
+export const REP_PIVOT = 0.4
 export const repOf = (town) => (town.rep == null ? 50 : town.rep)
 export function repChange({ served, first, lost, repBonus = 0 }) {
   const total = served + lost
   if (!total) return 0
   const acc = first / total
-  return Math.max(-10, Math.min(10, Math.round((acc - 0.6) * 25))) + Math.min(5, repBonus) // 📸 방송국 취재 보너스
+  const base = Math.max(-8, Math.min(15, Math.round((acc - REP_PIVOT) * 30)))
+  const busy = Math.min(3, Math.floor(served / 10)) // 열심히 장사한 만큼
+  return base + busy + Math.min(5, repBonus) // 📸 방송국 취재 보너스
 }
 export function repLabel(rep) {
   if (rep >= 80) return { icon: '🌟', name: '소문난 가게', desc: 'VIP가 자주 오고, 모든 손님 팁 +1G' }
