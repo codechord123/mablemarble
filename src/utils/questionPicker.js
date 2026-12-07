@@ -46,14 +46,11 @@ function expandForms(raw) {
   }
 
   // 가분수 → 대분수 자동 추가 (분자 >= 분모인 경우)
+  // 나누어떨어지는 분수(2/2, 6/2)는 자연수로 받지 않는다 — 약분(정리)은 꼭 해서 써야 한다
   const frac = str.match(/^(\d+)\/(\d+)$/)
   if (frac) {
     const n = +frac[1], d = +frac[2]
-    if (d > 0 && n >= d) {
-      const intP = Math.floor(n / d)
-      const rem = n % d
-      forms.add(rem === 0 ? String(intP) : `${intP}과${rem}/${d}`)
-    }
+    if (d > 0 && n > d && n % d !== 0) forms.add(`${Math.floor(n / d)}과${n % d}/${d}`)
   }
 
   return forms

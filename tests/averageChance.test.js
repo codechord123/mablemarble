@@ -62,6 +62,15 @@ describe('부르마블 · 5-2 6단원 평균과 가능성', () => {
     }
   })
 
+  it('가능성은 약분한 수로만 맞다 (2/4, 3/6은 틀림 — 약분은 꼭)', () => {
+    const half = questions.find((x) => x.type === 'short_answer' && x.answer === '1/2')
+    expect(isCorrect(half, '1/2')).toBe(true)
+    for (const w of ['2/4', '3/6', '4/8', '0.5']) expect(isCorrect(half, w), w).toBe(false)
+    const one = questions.find((x) => x.type === 'short_answer' && x.category === '가능성을 수로 나타내기' && x.answer === '1')
+    expect(isCorrect(one, '1')).toBe(true)
+    expect(isCorrect(one, '2/2')).toBe(false)
+  })
+
   it('형식: 난이도 1~3, 객관식 답은 보기 안·보기끼리 다름, 단답은 정수/분수 입력', () => {
     for (const q of questions) {
       expect([1, 2, 3]).toContain(q.difficulty)
