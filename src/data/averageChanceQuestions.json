@@ -1,0 +1,1359 @@
+[
+  {
+    "id": "av001",
+    "category": "평균의 뜻",
+    "difficulty": 1,
+    "type": "multiple_choice",
+    "question": "각 자룟값을 모두 더하여 자료의 수로 나눈 값을 무엇이라고 할까요?",
+    "choices": [
+      "평균",
+      "합계",
+      "가능성",
+      "자료의 수"
+    ],
+    "answer": 0,
+    "explanation": "각 자룟값을 모두 더해 자료의 수로 나눈 값을 평균이라고 합니다."
+  },
+  {
+    "id": "av002",
+    "category": "평균의 뜻",
+    "difficulty": 1,
+    "type": "multiple_choice",
+    "question": "(평균) = (자룟값을 모두 더한 수) ÷ (□) 입니다. □에 알맞은 말은?",
+    "choices": [
+      "가장 큰 수",
+      "가장 작은 수",
+      "자료의 수",
+      "평균"
+    ],
+    "answer": 2,
+    "explanation": "평균은 자룟값을 모두 더한 수를 자료의 수로 나눈 값입니다."
+  },
+  {
+    "id": "av003",
+    "category": "평균의 뜻",
+    "difficulty": 1,
+    "type": "multiple_choice",
+    "question": "상자 4개에 구슬이 들어 있습니다. 한 상자당 구슬 수를 대표하는 값은 어떻게 정하면 좋을까요?",
+    "choices": [
+      "가장 큰 수로 정한다",
+      "가장 작은 수로 정한다",
+      "고르게 한 수로 정한다",
+      "첫 번째 상자의 수로 정한다"
+    ],
+    "answer": 2,
+    "explanation": "각 상자의 구슬 수를 고르게 한 수(평균)가 모든 상자를 대표할 수 있습니다."
+  },
+  {
+    "id": "av004",
+    "category": "평균의 뜻",
+    "difficulty": 1,
+    "type": "multiple_choice",
+    "question": "50m 달리기 기록 10초, 9초, 9초, 12초를 대표하는 값으로 알맞은 것은?",
+    "choices": [
+      "9초 (가장 작은 수)",
+      "10초 (고르게 한 수)",
+      "12초 (가장 큰 수)",
+      "40초 (모두 더한 수)"
+    ],
+    "answer": 1,
+    "explanation": "기록을 고르게 하면 10초, 10초, 10초, 10초가 되므로 10초로 정합니다. (10 + 9 + 9 + 12) ÷ 4 = 10"
+  },
+  {
+    "id": "av005",
+    "category": "평균의 뜻",
+    "difficulty": 2,
+    "type": "short_answer",
+    "question": "반별 안경을 쓴 학생 수가 4명, 5명, 6명, 3명, 7명입니다. 이 수들을 고르게 하면 한 반에 몇 명씩이 될까요?",
+    "choices": [],
+    "answer": "5",
+    "explanation": "4, 5, 6, 3, 7에서 큰 수를 작은 수에 나누어 주면 모두 5가 됩니다. (4 + 5 + 6 + 3 + 7) ÷ 5 = 25 ÷ 5 = 5",
+    "inputMode": "integer"
+  },
+  {
+    "id": "av006",
+    "category": "평균의 뜻",
+    "difficulty": 2,
+    "type": "short_answer",
+    "question": "상자 4개에 초콜릿이 각각 10개, 13개, 9개, 8개 들어 있습니다. 한 상자당 초콜릿 수를 대표하는 값은 몇 개일까요?",
+    "choices": [],
+    "answer": "10",
+    "explanation": "(10 + 13 + 9 + 8) ÷ 4 = 40 ÷ 4 = 10 (개)",
+    "inputMode": "integer"
+  },
+  {
+    "id": "av007",
+    "category": "평균의 뜻",
+    "difficulty": 2,
+    "type": "multiple_choice",
+    "question": "평균에 대한 설명으로 옳은 것은?",
+    "choices": [
+      "평균은 늘 가장 큰 자룟값과 같다",
+      "평균은 자료의 수와 같다",
+      "평균은 가장 작은 자룟값보다 작다",
+      "평균은 가장 작은 값과 가장 큰 값 사이에 있다"
+    ],
+    "answer": 3,
+    "explanation": "평균은 자료를 고르게 한 값이라서 가장 큰 값보다 크거나 가장 작은 값보다 작을 수 없습니다."
+  },
+  {
+    "id": "av008",
+    "category": "평균의 뜻",
+    "difficulty": 2,
+    "type": "short_answer",
+    "question": "모든 자룟값이 12로 같을 때, 평균은 얼마일까요?",
+    "choices": [],
+    "answer": "12",
+    "explanation": "모든 값이 같으면 이미 고르게 되어 있어요. 예: (12 + 12 + 12) ÷ 3 = 36 ÷ 3 = 12",
+    "inputMode": "integer"
+  },
+  {
+    "id": "av009",
+    "category": "평균 구하기",
+    "difficulty": 1,
+    "type": "short_answer",
+    "question": "진수네 동아리 회원 6명의 나이가 12살, 28살, 15살, 25살, 30살, 10살입니다. 회원 나이의 평균은 몇 살일까요?",
+    "choices": [],
+    "answer": "20",
+    "explanation": "(평균) = (모두 더한 수) ÷ (자료의 수) = (12 + 28 + 15 + 25 + 30 + 10) ÷ 6 = 120 ÷ 6 = 20 (살)",
+    "inputMode": "integer"
+  },
+  {
+    "id": "av010",
+    "category": "평균 구하기",
+    "difficulty": 2,
+    "type": "short_answer",
+    "question": "미술관의 5일 동안 입장객 수가 124명, 130명, 143명, 151명, 162명입니다. 하루 입장객 수의 평균은 몇 명일까요?",
+    "choices": [],
+    "answer": "142",
+    "explanation": "(평균) = (모두 더한 수) ÷ (자료의 수) = (124 + 130 + 143 + 151 + 162) ÷ 5 = 710 ÷ 5 = 142 (명)",
+    "inputMode": "integer"
+  },
+  {
+    "id": "av011",
+    "category": "평균 구하기",
+    "difficulty": 1,
+    "type": "short_answer",
+    "question": "지우네 모둠 5명의 하루 컴퓨터 사용 시간이 15분, 30분, 45분, 40분, 20분입니다. 사용 시간의 평균은 몇 분일까요?",
+    "choices": [],
+    "answer": "30",
+    "explanation": "(평균) = (모두 더한 수) ÷ (자료의 수) = (15 + 30 + 45 + 40 + 20) ÷ 5 = 150 ÷ 5 = 30 (분)",
+    "inputMode": "integer"
+  },
+  {
+    "id": "av012",
+    "category": "평균 구하기",
+    "difficulty": 1,
+    "type": "short_answer",
+    "question": "민지의 윗몸 말아 올리기 기록이 월요일부터 금요일까지 22번, 20번, 26번, 23번, 24번입니다. 기록의 평균은 몇 번일까요?",
+    "choices": [],
+    "answer": "23",
+    "explanation": "(평균) = (모두 더한 수) ÷ (자료의 수) = (22 + 20 + 26 + 23 + 24) ÷ 5 = 115 ÷ 5 = 23 (번)",
+    "inputMode": "integer"
+  },
+  {
+    "id": "av013",
+    "category": "평균 구하기",
+    "difficulty": 1,
+    "type": "short_answer",
+    "question": "민지의 훌라후프 기록이 110회, 120회, 130회, 140회입니다. 기록의 평균은 몇 회일까요?",
+    "choices": [],
+    "answer": "125",
+    "explanation": "(평균) = (모두 더한 수) ÷ (자료의 수) = (110 + 120 + 130 + 140) ÷ 4 = 500 ÷ 4 = 125 (회)",
+    "inputMode": "integer"
+  },
+  {
+    "id": "av014",
+    "category": "평균 구하기",
+    "difficulty": 1,
+    "type": "short_answer",
+    "question": "준현이가 월요일부터 금요일까지 책을 30분, 40분, 45분, 25분, 30분 읽었습니다. 책을 읽은 시간의 평균은 몇 분일까요?",
+    "choices": [],
+    "answer": "34",
+    "explanation": "(평균) = (모두 더한 수) ÷ (자료의 수) = (30 + 40 + 45 + 25 + 30) ÷ 5 = 170 ÷ 5 = 34 (분)",
+    "inputMode": "integer"
+  },
+  {
+    "id": "av015",
+    "category": "평균 구하기",
+    "difficulty": 1,
+    "type": "short_answer",
+    "question": "은서네 모둠 5명의 50m 달리기 기록이 12초, 10초, 9초, 13초, 11초입니다. 기록의 평균은 몇 초일까요?",
+    "choices": [],
+    "answer": "11",
+    "explanation": "(평균) = (모두 더한 수) ÷ (자료의 수) = (12 + 10 + 9 + 13 + 11) ÷ 5 = 55 ÷ 5 = 11 (초)",
+    "inputMode": "integer"
+  },
+  {
+    "id": "av016",
+    "category": "평균 구하기",
+    "difficulty": 1,
+    "type": "short_answer",
+    "question": "준호가 월요일부터 금요일까지 게임을 20분, 25분, 25분, 30분, 40분 했습니다. 게임을 한 시간의 평균은 몇 분일까요?",
+    "choices": [],
+    "answer": "28",
+    "explanation": "(평균) = (모두 더한 수) ÷ (자료의 수) = (20 + 25 + 25 + 30 + 40) ÷ 5 = 140 ÷ 5 = 28 (분)",
+    "inputMode": "integer"
+  },
+  {
+    "id": "av017",
+    "category": "평균 구하기",
+    "difficulty": 2,
+    "type": "short_answer",
+    "question": "선아네 모둠 4명의 수학 점수가 76점, 82점, 90점, 88점입니다. 수학 점수의 평균은 몇 점일까요?",
+    "choices": [],
+    "answer": "84",
+    "explanation": "(평균) = (모두 더한 수) ÷ (자료의 수) = (76 + 82 + 90 + 88) ÷ 4 = 336 ÷ 4 = 84 (점)",
+    "inputMode": "integer"
+  },
+  {
+    "id": "av018",
+    "category": "평균 구하기",
+    "difficulty": 2,
+    "type": "short_answer",
+    "question": "날짜별 왕복 달리기 기록이 87회, 92회, 85회, 90회, 91회입니다. 기록의 평균은 몇 회일까요?",
+    "choices": [],
+    "answer": "89",
+    "explanation": "(평균) = (모두 더한 수) ÷ (자료의 수) = (87 + 92 + 85 + 90 + 91) ÷ 5 = 445 ÷ 5 = 89 (회)",
+    "inputMode": "integer"
+  },
+  {
+    "id": "av019",
+    "category": "평균 구하기",
+    "difficulty": 1,
+    "type": "short_answer",
+    "question": "지아네 모둠 4명이 방학 동안 읽은 책이 12권, 15권, 16권, 13권입니다. 읽은 책 수의 평균은 몇 권일까요?",
+    "choices": [],
+    "answer": "14",
+    "explanation": "(평균) = (모두 더한 수) ÷ (자료의 수) = (12 + 15 + 16 + 13) ÷ 4 = 56 ÷ 4 = 14 (권)",
+    "inputMode": "integer"
+  },
+  {
+    "id": "av020",
+    "category": "평균 구하기",
+    "difficulty": 1,
+    "type": "short_answer",
+    "question": "어느 지역의 5일 동안 최고 기온이 18℃, 21℃, 23℃, 20℃, 18℃였습니다. 최고 기온의 평균은 몇 ℃일까요?",
+    "choices": [],
+    "answer": "20",
+    "explanation": "(평균) = (모두 더한 수) ÷ (자료의 수) = (18 + 21 + 23 + 20 + 18) ÷ 5 = 100 ÷ 5 = 20 (℃)",
+    "inputMode": "integer"
+  },
+  {
+    "id": "av021",
+    "category": "평균 구하기",
+    "difficulty": 1,
+    "type": "short_answer",
+    "question": "우리 반 모둠 4개가 모은 빈 병이 36개, 42개, 28개, 34개입니다. 한 모둠이 모은 빈 병 수의 평균은 몇 개일까요?",
+    "choices": [],
+    "answer": "35",
+    "explanation": "(평균) = (모두 더한 수) ÷ (자료의 수) = (36 + 42 + 28 + 34) ÷ 4 = 140 ÷ 4 = 35 (개)",
+    "inputMode": "integer"
+  },
+  {
+    "id": "av022",
+    "category": "평균 구하기",
+    "difficulty": 2,
+    "type": "short_answer",
+    "question": "하은이가 5일 동안 줄넘기를 120번, 135번, 140번, 128번, 137번 넘었습니다. 줄넘기 기록의 평균은 몇 번일까요?",
+    "choices": [],
+    "answer": "132",
+    "explanation": "(평균) = (모두 더한 수) ÷ (자료의 수) = (120 + 135 + 140 + 128 + 137) ÷ 5 = 660 ÷ 5 = 132 (번)",
+    "inputMode": "integer"
+  },
+  {
+    "id": "av023",
+    "category": "평균 구하기",
+    "difficulty": 2,
+    "type": "short_answer",
+    "question": "과수원 4곳에서 딴 사과가 245 kg, 310 kg, 286 kg, 299 kg입니다. 한 과수원에서 딴 사과 무게의 평균은 몇 kg일까요?",
+    "choices": [],
+    "answer": "285",
+    "explanation": "(평균) = (모두 더한 수) ÷ (자료의 수) = (245 + 310 + 286 + 299) ÷ 4 = 1140 ÷ 4 = 285 (kg)",
+    "inputMode": "integer"
+  },
+  {
+    "id": "av024",
+    "category": "평균 구하기",
+    "difficulty": 2,
+    "type": "short_answer",
+    "question": "도서관에 6일 동안 빌려 간 책이 48권, 52권, 61권, 39권, 55권, 51권입니다. 하루에 빌려 간 책 수의 평균은 몇 권일까요?",
+    "choices": [],
+    "answer": "51",
+    "explanation": "(평균) = (모두 더한 수) ÷ (자료의 수) = (48 + 52 + 61 + 39 + 55 + 51) ÷ 6 = 306 ÷ 6 = 51 (권)",
+    "inputMode": "integer"
+  },
+  {
+    "id": "av025",
+    "category": "평균 구하기",
+    "difficulty": 2,
+    "type": "short_answer",
+    "question": "모둠 친구 5명의 키가 142 cm, 138 cm, 150 cm, 146 cm, 144 cm입니다. 키의 평균은 몇 cm일까요?",
+    "choices": [],
+    "answer": "144",
+    "explanation": "(평균) = (모두 더한 수) ÷ (자료의 수) = (142 + 138 + 150 + 146 + 144) ÷ 5 = 720 ÷ 5 = 144 (cm)",
+    "inputMode": "integer"
+  },
+  {
+    "id": "av026",
+    "category": "평균 구하기",
+    "difficulty": 1,
+    "type": "short_answer",
+    "question": "식물 4포기의 키가 23 cm, 17 cm, 26 cm, 22 cm입니다. 식물 키의 평균은 몇 cm일까요?",
+    "choices": [],
+    "answer": "22",
+    "explanation": "(평균) = (모두 더한 수) ÷ (자료의 수) = (23 + 17 + 26 + 22) ÷ 4 = 88 ÷ 4 = 22 (cm)",
+    "inputMode": "integer"
+  },
+  {
+    "id": "av027",
+    "category": "평균 구하기",
+    "difficulty": 3,
+    "type": "short_answer",
+    "question": "농장 4곳의 옥수수 생산량이 9330 kg, 6590 kg, 8810 kg, 5230 kg입니다. 생산량의 평균은 몇 kg일까요?",
+    "choices": [],
+    "answer": "7490",
+    "explanation": "(평균) = (모두 더한 수) ÷ (자료의 수) = (9330 + 6590 + 8810 + 5230) ÷ 4 = 29960 ÷ 4 = 7490 (kg)",
+    "inputMode": "integer"
+  },
+  {
+    "id": "av028",
+    "category": "평균 구하기",
+    "difficulty": 3,
+    "type": "short_answer",
+    "question": "빵집에서 6일 동안 판 식빵이 85개, 92개, 78개, 101개, 96개, 88개입니다. 하루에 판 식빵 수의 평균은 몇 개일까요?",
+    "choices": [],
+    "answer": "90",
+    "explanation": "(평균) = (모두 더한 수) ÷ (자료의 수) = (85 + 92 + 78 + 101 + 96 + 88) ÷ 6 = 540 ÷ 6 = 90 (개)",
+    "inputMode": "integer"
+  },
+  {
+    "id": "av029",
+    "category": "평균 구하기",
+    "difficulty": 3,
+    "type": "short_answer",
+    "question": "7일 동안 걸은 걸음 수가 5200걸음, 6400걸음, 4800걸음, 7100걸음, 5900걸음, 6300걸음, 6300걸음입니다. 하루 걸음 수의 평균은 몇 걸음일까요?",
+    "choices": [],
+    "answer": "6000",
+    "explanation": "(평균) = (모두 더한 수) ÷ (자료의 수) = (5200 + 6400 + 4800 + 7100 + 5900 + 6300 + 6300) ÷ 7 = 42000 ÷ 7 = 6000 (걸음)",
+    "inputMode": "integer"
+  },
+  {
+    "id": "av030",
+    "category": "평균 구하기",
+    "difficulty": 1,
+    "type": "short_answer",
+    "question": "야구부가 경기 5번에서 얻은 점수가 3점, 7점, 5점, 2점, 8점입니다. 한 경기 점수의 평균은 몇 점일까요?",
+    "choices": [],
+    "answer": "5",
+    "explanation": "(평균) = (모두 더한 수) ÷ (자료의 수) = (3 + 7 + 5 + 2 + 8) ÷ 5 = 25 ÷ 5 = 5 (점)",
+    "inputMode": "integer"
+  },
+  {
+    "id": "av031",
+    "category": "평균 구하기",
+    "difficulty": 1,
+    "type": "multiple_choice",
+    "question": "고리 던지기 점수 6점, 8점, 7점, 9점의 평균은?",
+    "choices": [
+      "7점",
+      "7.5점",
+      "8점",
+      "30점"
+    ],
+    "answer": 1,
+    "explanation": "(6 + 8 + 7 + 9) ÷ 4 = 30 ÷ 4 = 7.5 — 평균은 자연수가 아닐 수도 있어요."
+  },
+  {
+    "id": "av032",
+    "category": "평균 구하기",
+    "difficulty": 2,
+    "type": "multiple_choice",
+    "question": "평균을 구하는 식으로 옳은 것은? (기록: 15초, 13초, 12초, 14초)",
+    "choices": [
+      "15 + 13 + 12 + 14",
+      "(15 + 13 + 12 + 14) × 4",
+      "(15 + 13 + 12 + 14) ÷ 4",
+      "15 ÷ 4"
+    ],
+    "answer": 2,
+    "explanation": "기록을 모두 더한 다음 기록의 수 4로 나눕니다."
+  },
+  {
+    "id": "av033",
+    "category": "평균 이용하기",
+    "difficulty": 1,
+    "type": "short_answer",
+    "question": "지민이의 오래 매달리기 기록 4번의 평균이 13초입니다. 4번 기록의 합은 몇 초일까요?",
+    "choices": [],
+    "answer": "52",
+    "explanation": "(자룟값의 합) = (평균) × (자료의 수) = 13 × 4 = 52 (초)",
+    "inputMode": "integer"
+  },
+  {
+    "id": "av034",
+    "category": "평균 이용하기",
+    "difficulty": 1,
+    "type": "short_answer",
+    "question": "재아네 모둠 4명의 오래 매달리기 기록의 평균이 15초입니다. 모둠 기록의 합은 몇 초일까요?",
+    "choices": [],
+    "answer": "60",
+    "explanation": "(자룟값의 합) = (평균) × (자료의 수) = 15 × 4 = 60 (초)",
+    "inputMode": "integer"
+  },
+  {
+    "id": "av035",
+    "category": "평균 이용하기",
+    "difficulty": 2,
+    "type": "short_answer",
+    "question": "호진이는 9월 한 달(30일) 동안 우유를 하루 평균 120 mL씩 마셨습니다. 9월 한 달 동안 마신 우유는 몇 mL일까요?",
+    "choices": [],
+    "answer": "3600",
+    "explanation": "(자룟값의 합) = (평균) × (자료의 수) = 120 × 30 = 3600 (mL)",
+    "inputMode": "integer"
+  },
+  {
+    "id": "av036",
+    "category": "평균 이용하기",
+    "difficulty": 2,
+    "type": "short_answer",
+    "question": "농장 5곳의 옥수수 생산량의 평균이 7490 kg입니다. 전체 생산량은 몇 kg일까요?",
+    "choices": [],
+    "answer": "37450",
+    "explanation": "(자룟값의 합) = (평균) × (자료의 수) = 7490 × 5 = 37450 (kg)",
+    "inputMode": "integer"
+  },
+  {
+    "id": "av037",
+    "category": "평균 이용하기",
+    "difficulty": 1,
+    "type": "short_answer",
+    "question": "서호네 모둠 4명이 읽은 책 수의 평균이 14권입니다. 모둠이 읽은 책은 모두 몇 권일까요?",
+    "choices": [],
+    "answer": "56",
+    "explanation": "(자룟값의 합) = (평균) × (자료의 수) = 14 × 4 = 56 (권)",
+    "inputMode": "integer"
+  },
+  {
+    "id": "av038",
+    "category": "평균 이용하기",
+    "difficulty": 2,
+    "type": "short_answer",
+    "question": "수영장에 일주일(7일) 동안 하루 평균 86명이 왔습니다. 일주일 동안 온 사람은 모두 몇 명일까요?",
+    "choices": [],
+    "answer": "602",
+    "explanation": "(자룟값의 합) = (평균) × (자료의 수) = 86 × 7 = 602 (명)",
+    "inputMode": "integer"
+  },
+  {
+    "id": "av039",
+    "category": "평균 이용하기",
+    "difficulty": 2,
+    "type": "short_answer",
+    "question": "현주는 11월 한 달(30일) 동안 매일 저축하여 45000원을 모았습니다. 하루에 저축한 금액의 평균은 몇 원일까요?",
+    "choices": [],
+    "answer": "1500",
+    "explanation": "(평균) = 45000 ÷ 30 = 1500 (원)",
+    "inputMode": "integer"
+  },
+  {
+    "id": "av040",
+    "category": "평균 이용하기",
+    "difficulty": 2,
+    "type": "short_answer",
+    "question": "지민이의 오래 매달리기 기록이 1회 15초, 2회 13초, 4회 13초이고, 4번 기록의 평균은 13초입니다. 3회 기록은 몇 초일까요?",
+    "choices": [],
+    "answer": "11",
+    "explanation": "(합) = 13 × 4 = 52, 3회 기록 = 52 − (15 + 13 + 13) = 52 − 41 = 11 (초)",
+    "inputMode": "integer"
+  },
+  {
+    "id": "av041",
+    "category": "평균 이용하기",
+    "difficulty": 3,
+    "type": "short_answer",
+    "question": "농장 5곳의 옥수수 생산량이 가 9330 kg, 나 6590 kg, 다 8810 kg, 마 7150 kg이고 평균이 7490 kg입니다. 라 농장의 생산량은 몇 kg일까요?",
+    "choices": [],
+    "answer": "5570",
+    "explanation": "(합) = 7490 × 5 = 37450, 라 농장 = 37450 − (9330 + 6590 + 8810 + 7150) = 37450 − 31880 = 5570 (kg)",
+    "inputMode": "integer"
+  },
+  {
+    "id": "av042",
+    "category": "평균 이용하기",
+    "difficulty": 2,
+    "type": "short_answer",
+    "question": "재아네 모둠의 오래 매달리기 기록은 재아 12초, 준영 20초, 혜연 11초이고 4명의 평균은 15초입니다. 가경이의 기록은 몇 초일까요?",
+    "choices": [],
+    "answer": "17",
+    "explanation": "(합) = 15 × 4 = 60, 가경이의 기록 = 60 − (12 + 20 + 11) = 60 − 43 = 17 (초)",
+    "inputMode": "integer"
+  },
+  {
+    "id": "av043",
+    "category": "평균 이용하기",
+    "difficulty": 2,
+    "type": "short_answer",
+    "question": "세 학생의 수학 점수 평균이 85점입니다. 시현이가 70점, 재민이가 100점일 때 예준이의 점수는 몇 점일까요?",
+    "choices": [],
+    "answer": "85",
+    "explanation": "(합) = 85 × 3 = 255, 예준이의 점수 = 255 − (70 + 100) = 255 − 170 = 85 (점)",
+    "inputMode": "integer"
+  },
+  {
+    "id": "av044",
+    "category": "평균 이용하기",
+    "difficulty": 2,
+    "type": "short_answer",
+    "question": "서호네 모둠 4명이 읽은 책 수의 평균이 14권입니다. 서호 16권, 준호 14권, 가경 8권일 때 정아가 읽은 책은 몇 권일까요?",
+    "choices": [],
+    "answer": "18",
+    "explanation": "(합) = 14 × 4 = 56, 정아가 읽은 책 = 56 − (16 + 14 + 8) = 56 − 38 = 18 (권)",
+    "inputMode": "integer"
+  },
+  {
+    "id": "av045",
+    "category": "평균 이용하기",
+    "difficulty": 2,
+    "type": "short_answer",
+    "question": "4일 동안 푼 문제 수의 평균이 25문제가 되려면, 사흘 동안 22문제, 27문제, 24문제를 풀었을 때 넷째 날에 몇 문제를 풀어야 할까요?",
+    "choices": [],
+    "answer": "27",
+    "explanation": "(합) = 25 × 4 = 100, 넷째 날 = 100 − (22 + 27 + 24) = 100 − 73 = 27 (문제)",
+    "inputMode": "integer"
+  },
+  {
+    "id": "av046",
+    "category": "평균 이용하기",
+    "difficulty": 3,
+    "type": "short_answer",
+    "question": "5번의 받아쓰기 점수 평균이 90점이 되려면, 앞의 4번이 85점, 95점, 80점, 90점일 때 마지막에 몇 점을 받아야 할까요?",
+    "choices": [],
+    "answer": "100",
+    "explanation": "(합) = 90 × 5 = 450, 마지막 점수 = 450 − (85 + 95 + 80 + 90) = 450 − 350 = 100 (점)",
+    "inputMode": "integer"
+  },
+  {
+    "id": "av047",
+    "category": "평균 이용하기",
+    "difficulty": 3,
+    "type": "short_answer",
+    "question": "수학 점수 76점, 82점, 90점, 88점의 평균과 국어 점수 80점, □점, 85점, 78점의 평균이 같습니다. □는 몇 점일까요?",
+    "choices": [],
+    "answer": "93",
+    "explanation": "수학 평균 = (76 + 82 + 90 + 88) ÷ 4 = 336 ÷ 4 = 84 (점). 국어 합도 84 × 4 = 336이어야 하므로 □ = 336 − (80 + 85 + 78) = 336 − 243 = 93 (점)",
+    "inputMode": "integer"
+  },
+  {
+    "id": "av048",
+    "category": "평균 이용하기",
+    "difficulty": 3,
+    "type": "short_answer",
+    "question": "네 사람의 키의 평균이 146 cm입니다. 키가 161 cm인 진우가 들어오면 다섯 사람의 키의 평균은 몇 cm일까요?",
+    "choices": [],
+    "answer": "149",
+    "explanation": "네 사람 키의 합 = 146 × 4 = 584 (cm), 다섯 사람 합 = 584 + 161 = 745 (cm), 평균 = 745 ÷ 5 = 149 (cm)",
+    "inputMode": "integer"
+  },
+  {
+    "id": "av049",
+    "category": "평균 이용하기",
+    "difficulty": 3,
+    "type": "short_answer",
+    "question": "남학생 4명의 줄넘기 기록 평균은 23회, 여학생 3명의 평균은 16회입니다. 7명 모두의 기록 합은 몇 회일까요?",
+    "choices": [],
+    "answer": "140",
+    "explanation": "남학생 합 = 23 × 4 = 92 (회), 여학생 합 = 16 × 3 = 48 (회), 모두 92 + 48 = 140 (회)",
+    "inputMode": "integer"
+  },
+  {
+    "id": "av050",
+    "category": "평균 이용하기",
+    "difficulty": 3,
+    "type": "short_answer",
+    "question": "남학생 4명의 줄넘기 기록 평균은 23회, 여학생 3명의 평균은 16회입니다. 7명 모두의 기록 평균은 몇 회일까요?",
+    "choices": [],
+    "answer": "20",
+    "explanation": "남학생 합 = 23 × 4 = 92 (회), 여학생 합 = 16 × 3 = 48 (회), 모두의 합 = 92 + 48 = 140 (회), 평균 = 140 ÷ 7 = 20 (회)",
+    "inputMode": "integer"
+  },
+  {
+    "id": "av051",
+    "category": "평균 이용하기",
+    "difficulty": 3,
+    "type": "short_answer",
+    "question": "아영이의 100 m 수영 기록이 105초, 104초, 102초, 98초입니다. 5번 기록의 평균이 102초 이하여야 결승에 갈 수 있다면, 5회 기록은 몇 초 이하여야 할까요?",
+    "choices": [],
+    "answer": "101",
+    "explanation": "5번 기록의 합이 102 × 5 = 510 (초) 이하여야 합니다. 510 − (105 + 104 + 102 + 98) = 510 − 409 = 101 (초) 이하",
+    "inputMode": "integer"
+  },
+  {
+    "id": "av052",
+    "category": "평균 비교하기",
+    "difficulty": 2,
+    "type": "multiple_choice",
+    "question": "콩 주머니 던지기에서 건강 팀(3명)은 7점, 9점, 8점, 장수 팀(4명)은 6점, 10점, 7점, 5점을 얻었습니다. 평균이 더 높은 팀은?",
+    "choices": [
+      "건강 팀",
+      "장수 팀",
+      "두 팀이 같다",
+      "알 수 없다"
+    ],
+    "answer": 0,
+    "explanation": "건강 팀 평균 = 24 ÷ 3 = 8 (점), 장수 팀 평균 = 28 ÷ 4 = 7 (점)이므로 건강 팀이 이겼습니다. 사람 수가 다를 때는 합이 아니라 평균으로 비교해요."
+  },
+  {
+    "id": "av053",
+    "category": "평균 비교하기",
+    "difficulty": 2,
+    "type": "multiple_choice",
+    "question": "1모둠(5명)은 물건 25개, 2모둠(6명)은 42개, 3모둠(7명)은 42개, 4모둠(6명)은 24개를 가져왔습니다. 한 학생당 가져온 물건 수가 가장 많은 모둠은?",
+    "choices": [
+      "1모둠",
+      "2모둠",
+      "3모둠",
+      "4모둠"
+    ],
+    "answer": 1,
+    "explanation": "1모둠 25 ÷ 5 = 5, 2모둠 42 ÷ 6 = 7, 3모둠 42 ÷ 7 = 6, 4모둠 24 ÷ 6 = 4 (개). 2모둠이 가장 많습니다."
+  },
+  {
+    "id": "av054",
+    "category": "평균 비교하기",
+    "difficulty": 2,
+    "type": "multiple_choice",
+    "question": "1모둠(5명)은 물건 25개, 2모둠(6명)은 42개, 3모둠(7명)은 42개, 4모둠(6명)은 24개를 가져왔습니다. 한 학생당 가져온 물건 수가 가장 적은 모둠은?",
+    "choices": [
+      "1모둠",
+      "2모둠",
+      "3모둠",
+      "4모둠"
+    ],
+    "answer": 3,
+    "explanation": "1모둠 5개, 2모둠 7개, 3모둠 6개, 4모둠 4개이므로 4모둠이 가장 적습니다."
+  },
+  {
+    "id": "av055",
+    "category": "평균 비교하기",
+    "difficulty": 2,
+    "type": "short_answer",
+    "question": "준호가 게임을 한 시간이 20분, 25분, 25분, 30분, 40분입니다. 금요일(40분)에는 평균보다 몇 분 더 했을까요?",
+    "choices": [],
+    "answer": "12",
+    "explanation": "평균 = (20 + 25 + 25 + 30 + 40) ÷ 5 = 140 ÷ 5 = 28 (분), 40 − 28 = 12 (분)",
+    "inputMode": "integer"
+  },
+  {
+    "id": "av056",
+    "category": "평균 비교하기",
+    "difficulty": 2,
+    "type": "short_answer",
+    "question": "50m 달리기 기록이 은서 12초, 보미 10초, 지윤 9초, 서아 13초, 승준 11초입니다. 기록이 평균보다 좋은(빠른) 학생은 몇 명일까요?",
+    "choices": [],
+    "answer": "2",
+    "explanation": "평균 = (12 + 10 + 9 + 13 + 11) ÷ 5 = 55 ÷ 5 = 11 (초). 11초보다 빠른(기록이 작은) 학생은 보미 10초, 지윤 9초이므로 학생 수 = 2 (명)",
+    "inputMode": "integer"
+  },
+  {
+    "id": "av057",
+    "category": "평균 비교하기",
+    "difficulty": 2,
+    "type": "multiple_choice",
+    "question": "지아네 모둠은 12권, 15권, 16권, 13권, 서호네 모둠은 16권, 14권, 10권, 8권을 읽었습니다. 읽은 책 수의 평균이 더 많은 모둠은?",
+    "choices": [
+      "지아네 모둠",
+      "서호네 모둠",
+      "두 모둠이 같다",
+      "알 수 없다"
+    ],
+    "answer": 0,
+    "explanation": "지아네 = 56 ÷ 4 = 14 (권), 서호네 = 48 ÷ 4 = 12 (권)이므로 지아네 모둠이 더 많습니다."
+  },
+  {
+    "id": "av058",
+    "category": "평균 비교하기",
+    "difficulty": 3,
+    "type": "short_answer",
+    "question": "가 반은 25명이 750권, 나 반은 20명이 640권을 읽었습니다. 한 사람당 읽은 책 수의 평균은 어느 반이 몇 권 더 많을까요? (몇 권 더 많은지 쓰세요)",
+    "choices": [],
+    "answer": "2",
+    "explanation": "가 반 750 ÷ 25 = 30 (권), 나 반 640 ÷ 20 = 32 (권). 나 반이 32 − 30 = 2 (권) 더 많습니다.",
+    "inputMode": "integer"
+  },
+  {
+    "id": "av059",
+    "category": "평균 비교하기",
+    "difficulty": 1,
+    "type": "multiple_choice",
+    "question": "두 모둠의 사람 수가 다를 때, 어느 모둠이 더 잘했는지 비교하기에 알맞은 것은?",
+    "choices": [
+      "기록의 합",
+      "가장 좋은 한 사람의 기록",
+      "기록의 평균",
+      "사람 수"
+    ],
+    "answer": 2,
+    "explanation": "사람 수가 다르면 합은 공정하지 않아요. 평균으로 비교합니다."
+  },
+  {
+    "id": "av060",
+    "category": "가능성을 말로 나타내기",
+    "difficulty": 1,
+    "type": "multiple_choice",
+    "question": "일이 일어날 가능성을 말로 나타내면? “내일 아침에 해가 서쪽에서 뜰 것입니다.”",
+    "choices": [
+      "불가능하다",
+      "~아닐 것 같다",
+      "반반이다",
+      "~일 것 같다",
+      "확실하다"
+    ],
+    "answer": 0,
+    "explanation": "해는 동쪽에서 뜨므로 일어날 수 없어요."
+  },
+  {
+    "id": "av061",
+    "category": "가능성을 말로 나타내기",
+    "difficulty": 1,
+    "type": "multiple_choice",
+    "question": "일이 일어날 가능성을 말로 나타내면? “나는 내년에 한 살 더 먹을 것입니다.”",
+    "choices": [
+      "불가능하다",
+      "~아닐 것 같다",
+      "반반이다",
+      "~일 것 같다",
+      "확실하다"
+    ],
+    "answer": 4,
+    "explanation": "해가 바뀌면 반드시 한 살을 더 먹어요."
+  },
+  {
+    "id": "av062",
+    "category": "가능성을 말로 나타내기",
+    "difficulty": 1,
+    "type": "multiple_choice",
+    "question": "일이 일어날 가능성을 말로 나타내면? “동전 한 개를 던지면 그림 면이 나올 것입니다.”",
+    "choices": [
+      "불가능하다",
+      "~아닐 것 같다",
+      "반반이다",
+      "~일 것 같다",
+      "확실하다"
+    ],
+    "answer": 2,
+    "explanation": "그림 면과 숫자 면 두 가지 중 하나라서 반반이에요."
+  },
+  {
+    "id": "av063",
+    "category": "가능성을 말로 나타내기",
+    "difficulty": 1,
+    "type": "multiple_choice",
+    "question": "일이 일어날 가능성을 말로 나타내면? “오늘이 수요일이니까 내일은 목요일일 것입니다.”",
+    "choices": [
+      "불가능하다",
+      "~아닐 것 같다",
+      "반반이다",
+      "~일 것 같다",
+      "확실하다"
+    ],
+    "answer": 4,
+    "explanation": "수요일 다음 날은 반드시 목요일이에요."
+  },
+  {
+    "id": "av064",
+    "category": "가능성을 말로 나타내기",
+    "difficulty": 1,
+    "type": "multiple_choice",
+    "question": "일이 일어날 가능성을 말로 나타내면? “내년 12월 달력에는 33일까지 있을 것입니다.”",
+    "choices": [
+      "불가능하다",
+      "~아닐 것 같다",
+      "반반이다",
+      "~일 것 같다",
+      "확실하다"
+    ],
+    "answer": 0,
+    "explanation": "12월은 31일까지 있어요."
+  },
+  {
+    "id": "av065",
+    "category": "가능성을 말로 나타내기",
+    "difficulty": 1,
+    "type": "multiple_choice",
+    "question": "일이 일어날 가능성을 말로 나타내면? “주사위 한 개를 던지면 홀수가 나올 것입니다.”",
+    "choices": [
+      "불가능하다",
+      "~아닐 것 같다",
+      "반반이다",
+      "~일 것 같다",
+      "확실하다"
+    ],
+    "answer": 2,
+    "explanation": "1~6 중 홀수는 1, 3, 5로 절반이에요."
+  },
+  {
+    "id": "av066",
+    "category": "가능성을 말로 나타내기",
+    "difficulty": 1,
+    "type": "multiple_choice",
+    "question": "일이 일어날 가능성을 말로 나타내면? “주사위 한 개를 던지면 7이 나올 것입니다.”",
+    "choices": [
+      "불가능하다",
+      "~아닐 것 같다",
+      "반반이다",
+      "~일 것 같다",
+      "확실하다"
+    ],
+    "answer": 0,
+    "explanation": "주사위 눈은 1부터 6까지예요."
+  },
+  {
+    "id": "av067",
+    "category": "가능성을 말로 나타내기",
+    "difficulty": 1,
+    "type": "multiple_choice",
+    "question": "일이 일어날 가능성을 말로 나타내면? “주사위 한 개를 던지면 6 이하의 수가 나올 것입니다.”",
+    "choices": [
+      "불가능하다",
+      "~아닐 것 같다",
+      "반반이다",
+      "~일 것 같다",
+      "확실하다"
+    ],
+    "answer": 4,
+    "explanation": "주사위의 모든 눈이 6 이하예요."
+  },
+  {
+    "id": "av068",
+    "category": "가능성을 말로 나타내기",
+    "difficulty": 2,
+    "type": "multiple_choice",
+    "question": "일이 일어날 가능성을 말로 나타내면? “주사위 한 개를 던지면 1이 나올 것입니다.”",
+    "choices": [
+      "불가능하다",
+      "~아닐 것 같다",
+      "반반이다",
+      "~일 것 같다",
+      "확실하다"
+    ],
+    "answer": 1,
+    "explanation": "6가지 중 한 가지뿐이라 일어나기 어려워요."
+  },
+  {
+    "id": "av069",
+    "category": "가능성을 말로 나타내기",
+    "difficulty": 2,
+    "type": "multiple_choice",
+    "question": "일이 일어날 가능성을 말로 나타내면? “주사위 한 개를 던지면 1이 아닌 수가 나올 것입니다.”",
+    "choices": [
+      "불가능하다",
+      "~아닐 것 같다",
+      "반반이다",
+      "~일 것 같다",
+      "확실하다"
+    ],
+    "answer": 3,
+    "explanation": "6가지 중 5가지라 일어나기 쉬워요."
+  },
+  {
+    "id": "av070",
+    "category": "가능성을 말로 나타내기",
+    "difficulty": 2,
+    "type": "multiple_choice",
+    "question": "일이 일어날 가능성을 말로 나타내면? “빨간 공 9개와 파란 공 1개가 든 주머니에서 공을 하나 꺼내면 빨간 공일 것입니다.”",
+    "choices": [
+      "불가능하다",
+      "~아닐 것 같다",
+      "반반이다",
+      "~일 것 같다",
+      "확실하다"
+    ],
+    "answer": 3,
+    "explanation": "10개 중 9개가 빨간 공이라 일어나기 쉬워요."
+  },
+  {
+    "id": "av071",
+    "category": "가능성을 말로 나타내기",
+    "difficulty": 2,
+    "type": "multiple_choice",
+    "question": "일이 일어날 가능성을 말로 나타내면? “빨간 공 9개와 파란 공 1개가 든 주머니에서 공을 하나 꺼내면 파란 공일 것입니다.”",
+    "choices": [
+      "불가능하다",
+      "~아닐 것 같다",
+      "반반이다",
+      "~일 것 같다",
+      "확실하다"
+    ],
+    "answer": 1,
+    "explanation": "10개 중 1개뿐이라 일어나기 어려워요."
+  },
+  {
+    "id": "av072",
+    "category": "가능성을 말로 나타내기",
+    "difficulty": 1,
+    "type": "multiple_choice",
+    "question": "일이 일어날 가능성을 말로 나타내면? “흰 바둑돌만 들어 있는 통에서 바둑돌을 하나 꺼내면 검은 바둑돌일 것입니다.”",
+    "choices": [
+      "불가능하다",
+      "~아닐 것 같다",
+      "반반이다",
+      "~일 것 같다",
+      "확실하다"
+    ],
+    "answer": 0,
+    "explanation": "검은 바둑돌이 하나도 없어요."
+  },
+  {
+    "id": "av073",
+    "category": "가능성을 말로 나타내기",
+    "difficulty": 2,
+    "type": "multiple_choice",
+    "question": "일이 일어날 가능성을 말로 나타내면? “동생이 태어난 달은 홀수 달일 것입니다.”",
+    "choices": [
+      "불가능하다",
+      "~아닐 것 같다",
+      "반반이다",
+      "~일 것 같다",
+      "확실하다"
+    ],
+    "answer": 2,
+    "explanation": "12달 중 홀수 달은 6달이라 반반이에요."
+  },
+  {
+    "id": "av074",
+    "category": "가능성을 말로 나타내기",
+    "difficulty": 1,
+    "type": "multiple_choice",
+    "question": "일이 일어날 가능성을 말로 나타내면? “내일부터는 시간 여행이 가능할 것입니다.”",
+    "choices": [
+      "불가능하다",
+      "~아닐 것 같다",
+      "반반이다",
+      "~일 것 같다",
+      "확실하다"
+    ],
+    "answer": 0,
+    "explanation": "시간 여행은 할 수 없어요."
+  },
+  {
+    "id": "av075",
+    "category": "가능성을 말로 나타내기",
+    "difficulty": 2,
+    "type": "multiple_choice",
+    "question": "일이 일어날 가능성을 말로 나타내면? “1부터 10까지 수 카드 중 한 장을 뽑으면 짝수일 것입니다.”",
+    "choices": [
+      "불가능하다",
+      "~아닐 것 같다",
+      "반반이다",
+      "~일 것 같다",
+      "확실하다"
+    ],
+    "answer": 2,
+    "explanation": "10장 중 짝수는 5장이라 반반이에요."
+  },
+  {
+    "id": "av076",
+    "category": "가능성을 말로 나타내기",
+    "difficulty": 1,
+    "type": "multiple_choice",
+    "question": "일이 일어날 가능성을 말로 나타내면? “계산기로 2, +, 3, =을 차례로 누르면 5가 나올 것입니다.”",
+    "choices": [
+      "불가능하다",
+      "~아닐 것 같다",
+      "반반이다",
+      "~일 것 같다",
+      "확실하다"
+    ],
+    "answer": 4,
+    "explanation": "2 + 3은 언제나 5예요."
+  },
+  {
+    "id": "av077",
+    "category": "가능성을 말로 나타내기",
+    "difficulty": 1,
+    "type": "multiple_choice",
+    "question": "일이 일어날 가능성을 말로 나타내면? “검은색 공만 들어 있는 주머니에서 공을 하나 꺼내면 검은색 공일 것입니다.”",
+    "choices": [
+      "불가능하다",
+      "~아닐 것 같다",
+      "반반이다",
+      "~일 것 같다",
+      "확실하다"
+    ],
+    "answer": 4,
+    "explanation": "검은색 공밖에 없어요."
+  },
+  {
+    "id": "av078",
+    "category": "가능성을 말로 나타내기",
+    "difficulty": 1,
+    "type": "multiple_choice",
+    "question": "어떤 상황에서 특정한 일이 일어나길 기대할 수 있는 정도를 무엇이라고 할까요?",
+    "choices": [
+      "평균",
+      "가능성",
+      "자룟값",
+      "확실성"
+    ],
+    "answer": 1,
+    "explanation": "일이 일어나길 기대할 수 있는 정도를 가능성이라고 합니다."
+  },
+  {
+    "id": "av079",
+    "category": "가능성을 말로 나타내기",
+    "difficulty": 2,
+    "type": "multiple_choice",
+    "question": "가능성을 나타내는 말을 낮은 것부터 차례로 바르게 쓴 것은?",
+    "choices": [
+      "불가능하다, ~아닐 것 같다, 반반이다, ~일 것 같다, 확실하다",
+      "불가능하다, 반반이다, ~아닐 것 같다, ~일 것 같다, 확실하다",
+      "확실하다, ~일 것 같다, 반반이다, ~아닐 것 같다, 불가능하다",
+      "~아닐 것 같다, 불가능하다, 반반이다, 확실하다, ~일 것 같다"
+    ],
+    "answer": 0,
+    "explanation": "불가능하다 → ~아닐 것 같다 → 반반이다 → ~일 것 같다 → 확실하다 순서로 가능성이 높아져요."
+  },
+  {
+    "id": "av080",
+    "category": "가능성을 말로 나타내기",
+    "difficulty": 2,
+    "type": "multiple_choice",
+    "question": "가능성을 잘못 나타낸 것은?",
+    "choices": [
+      "주사위를 던져 짝수가 나올 가능성 — 반반이다",
+      "내일 동쪽으로 해가 질 가능성 — 반반이다",
+      "3월 다음 달이 4월일 가능성 — 확실하다",
+      "주사위를 던져 0이 나올 가능성 — 불가능하다"
+    ],
+    "answer": 1,
+    "explanation": "해는 서쪽으로 지므로 '내일 동쪽으로 해가 질 가능성'은 불가능하다예요."
+  },
+  {
+    "id": "av081",
+    "category": "가능성 비교하기",
+    "difficulty": 1,
+    "type": "multiple_choice",
+    "question": "회전판을 돌릴 때 화살이 초록색에 멈출 가능성이 가장 높은 회전판은?",
+    "choices": [
+      "초록색이 전체의 1/4인 회전판",
+      "초록색이 전체의 반인 회전판",
+      "초록색이 하나도 없는 회전판",
+      "전체가 초록색인 회전판"
+    ],
+    "answer": 3,
+    "explanation": "초록색으로 색칠된 부분이 넓을수록 초록색에 멈출 가능성이 높아요."
+  },
+  {
+    "id": "av082",
+    "category": "가능성 비교하기",
+    "difficulty": 2,
+    "type": "multiple_choice",
+    "question": "빨간 공 3개, 노란 공 2개, 파란 공 1개가 든 봉지에서 공을 하나 꺼낼 때, 가능성이 가장 낮은 것은?",
+    "choices": [
+      "빨간 공일 가능성",
+      "노란 공일 가능성",
+      "파란 공일 가능성",
+      "모두 같다"
+    ],
+    "answer": 2,
+    "explanation": "파란 공이 1개로 가장 적으므로 파란 공을 꺼낼 가능성이 가장 낮아요."
+  },
+  {
+    "id": "av083",
+    "category": "가능성 비교하기",
+    "difficulty": 2,
+    "type": "multiple_choice",
+    "question": "빨간 공 3개, 노란 공 2개, 파란 공 1개가 든 봉지에서 공을 하나 꺼낼 때, 가능성이 가장 높은 것은?",
+    "choices": [
+      "빨간 공일 가능성",
+      "노란 공일 가능성",
+      "파란 공일 가능성",
+      "모두 같다"
+    ],
+    "answer": 0,
+    "explanation": "빨간 공이 3개로 가장 많아요."
+  },
+  {
+    "id": "av084",
+    "category": "가능성 비교하기",
+    "difficulty": 2,
+    "type": "multiple_choice",
+    "question": "일이 일어날 가능성이 가장 높은 것은?",
+    "choices": [
+      "옆자리 짝이 여학생일 것이다",
+      "초능력이 생길 것이다",
+      "계산기로 2 + 3 =을 누르면 5가 나올 것이다",
+      "동전을 5번 던지면 5번 모두 숫자 면이 나올 것이다"
+    ],
+    "answer": 2,
+    "explanation": "2 + 3 = 5는 반드시 일어나요(확실하다). 짝이 여학생·주사위 홀수는 반반, 초능력은 불가능, 동전 5번 모두 숫자 면은 일어나기 어려워요."
+  },
+  {
+    "id": "av085",
+    "category": "가능성 비교하기",
+    "difficulty": 2,
+    "type": "multiple_choice",
+    "question": "가능성이 높은 것부터 차례로 쓴 것은? ㉠ 동전을 던지면 그림 면이 나온다 ㉡ 오늘이 수요일이면 내일은 월요일이다 ㉢ 내년 12월 달력에 31일이 있다",
+    "choices": [
+      "㉠, ㉡, ㉢",
+      "㉡, ㉠, ㉢",
+      "㉢, ㉠, ㉡",
+      "㉠, ㉢, ㉡"
+    ],
+    "answer": 2,
+    "explanation": "㉢ 확실하다 → ㉠ 반반이다 → ㉡ 불가능하다"
+  },
+  {
+    "id": "av086",
+    "category": "가능성 비교하기",
+    "difficulty": 2,
+    "type": "multiple_choice",
+    "question": "회전판 ㉠은 흰색이 전체, ㉡은 흰색이 전체의 반, ㉢은 흰색이 전체의 1/4입니다. 화살이 흰색에 멈출 가능성이 높은 것부터 차례로 쓴 것은?",
+    "choices": [
+      "㉠, ㉡, ㉢",
+      "㉢, ㉡, ㉠",
+      "㉡, ㉠, ㉢",
+      "㉠, ㉢, ㉡"
+    ],
+    "answer": 0,
+    "explanation": "흰색 부분이 넓을수록 가능성이 높아요: ㉠ → ㉡ → ㉢"
+  },
+  {
+    "id": "av087",
+    "category": "가능성 비교하기",
+    "difficulty": 3,
+    "type": "multiple_choice",
+    "question": "회전판을 60번 돌렸더니 흰색 15번, 회색 30번, 검정색 15번 멈췄습니다. 이 회전판과 가장 비슷한 것은?",
+    "choices": [
+      "세 색이 똑같이 1/3씩인 회전판",
+      "회색이 반, 흰색과 검정색이 1/4씩인 회전판",
+      "흰색이 반, 회색과 검정색이 1/4씩인 회전판",
+      "회색만 있는 회전판"
+    ],
+    "answer": 1,
+    "explanation": "회색이 전체의 반(30/60), 흰색과 검정색이 각각 1/4쯤이에요."
+  },
+  {
+    "id": "av088",
+    "category": "가능성 비교하기",
+    "difficulty": 2,
+    "type": "multiple_choice",
+    "question": "사탕 봉지 가에는 하트 모양 2개·별 모양 6개, 나에는 하트 모양 6개·별 모양 2개가 있습니다. 하트 모양을 뽑을 가능성이 더 낮은 봉지는?",
+    "choices": [
+      "가 봉지",
+      "나 봉지",
+      "같다",
+      "알 수 없다"
+    ],
+    "answer": 0,
+    "explanation": "가 봉지는 8개 중 하트가 2개뿐이라 가능성이 더 낮아요."
+  },
+  {
+    "id": "av089",
+    "category": "가능성 비교하기",
+    "difficulty": 3,
+    "type": "multiple_choice",
+    "question": "경품 회전판에서 회색에 멈추면 당첨입니다. 당첨될 가능성이 가장 낮은 회전판은?",
+    "choices": [
+      "회색이 전체인 회전판",
+      "회색이 전체의 반인 회전판",
+      "회색이 전체의 3/4인 회전판",
+      "회색이 전체의 1/8인 회전판"
+    ],
+    "answer": 3,
+    "explanation": "회색 부분이 가장 좁은 회전판이 당첨될 가능성이 가장 낮아요."
+  },
+  {
+    "id": "av090",
+    "category": "가능성을 수로 나타내기",
+    "difficulty": 1,
+    "type": "short_answer",
+    "question": "흰 공 1개, 검은 공 1개가 든 상자에서 공을 하나 꺼낼 때, 흰 공일 가능성을 수로 나타내세요. (0, 1/2, 1 중에서)",
+    "choices": [],
+    "answer": "1/2",
+    "explanation": "2개 중 1개라 '반반이다' → 1/2",
+    "inputMode": "fraction"
+  },
+  {
+    "id": "av091",
+    "category": "가능성을 수로 나타내기",
+    "difficulty": 1,
+    "type": "short_answer",
+    "question": "노란 구슬 2개, 빨간 구슬 2개가 든 주머니에서 구슬을 하나 꺼낼 때, 빨간 구슬일 가능성을 수로 나타내세요. (0, 1/2, 1 중에서)",
+    "choices": [],
+    "answer": "1/2",
+    "explanation": "4개 중 2개라 반반 → 1/2",
+    "inputMode": "fraction"
+  },
+  {
+    "id": "av092",
+    "category": "가능성을 수로 나타내기",
+    "difficulty": 1,
+    "type": "short_answer",
+    "question": "노란 구슬 2개, 빨간 구슬 2개가 든 주머니에서 구슬을 하나 꺼낼 때, 파란 구슬일 가능성을 수로 나타내세요. (0, 1/2, 1 중에서)",
+    "choices": [],
+    "answer": "0",
+    "explanation": "파란 구슬이 없으므로 불가능 → 0",
+    "inputMode": "integer"
+  },
+  {
+    "id": "av093",
+    "category": "가능성을 수로 나타내기",
+    "difficulty": 2,
+    "type": "short_answer",
+    "question": "주사위 한 개를 던질 때 눈의 수가 2의 배수일 가능성을 수로 나타내세요. (0, 1/2, 1 중에서)",
+    "choices": [],
+    "answer": "1/2",
+    "explanation": "2, 4, 6으로 6가지 중 3가지 → 반반 → 1/2",
+    "inputMode": "fraction"
+  },
+  {
+    "id": "av094",
+    "category": "가능성을 수로 나타내기",
+    "difficulty": 2,
+    "type": "short_answer",
+    "question": "주사위 한 개를 던질 때 눈의 수가 홀수일 가능성을 수로 나타내세요. (0, 1/2, 1 중에서)",
+    "choices": [],
+    "answer": "1/2",
+    "explanation": "1, 3, 5로 6가지 중 3가지 → 1/2",
+    "inputMode": "fraction"
+  },
+  {
+    "id": "av095",
+    "category": "가능성을 수로 나타내기",
+    "difficulty": 2,
+    "type": "short_answer",
+    "question": "주사위 한 개를 던질 때 눈의 수가 7보다 작을 가능성을 수로 나타내세요. (0, 1/2, 1 중에서)",
+    "choices": [],
+    "answer": "1",
+    "explanation": "모든 눈이 7보다 작으므로 확실 → 1",
+    "inputMode": "integer"
+  },
+  {
+    "id": "av096",
+    "category": "가능성을 수로 나타내기",
+    "difficulty": 1,
+    "type": "short_answer",
+    "question": "주사위 한 개를 던질 때 눈의 수가 0일 가능성을 수로 나타내세요. (0, 1/2, 1 중에서)",
+    "choices": [],
+    "answer": "0",
+    "explanation": "0은 나올 수 없으므로 불가능 → 0",
+    "inputMode": "integer"
+  },
+  {
+    "id": "av097",
+    "category": "가능성을 수로 나타내기",
+    "difficulty": 2,
+    "type": "short_answer",
+    "question": "딸기 맛 사탕 3개와 자두 맛 사탕 3개가 든 봉지에서 한 개를 꺼낼 때, 딸기 맛일 가능성을 수로 나타내세요. (0, 1/2, 1 중에서)",
+    "choices": [],
+    "answer": "1/2",
+    "explanation": "6개 중 3개라 반반 → 1/2",
+    "inputMode": "fraction"
+  },
+  {
+    "id": "av098",
+    "category": "가능성을 수로 나타내기",
+    "difficulty": 2,
+    "type": "short_answer",
+    "question": "수 카드 2, 4, 6, 8, 9 중 한 장을 뽑을 때, 10보다 작은 수를 뽑을 가능성을 수로 나타내세요. (0, 1/2, 1 중에서)",
+    "choices": [],
+    "answer": "1",
+    "explanation": "다섯 장 모두 10보다 작으므로 확실 → 1",
+    "inputMode": "integer"
+  },
+  {
+    "id": "av099",
+    "category": "가능성을 수로 나타내기",
+    "difficulty": 1,
+    "type": "short_answer",
+    "question": "동전 한 개를 던질 때 숫자 면이 나올 가능성을 수로 나타내세요. (0, 1/2, 1 중에서)",
+    "choices": [],
+    "answer": "1/2",
+    "explanation": "두 면 중 하나 → 1/2",
+    "inputMode": "fraction"
+  },
+  {
+    "id": "av100",
+    "category": "가능성을 수로 나타내기",
+    "difficulty": 1,
+    "type": "short_answer",
+    "question": "12월 30일의 다음 날이 12월 31일일 가능성을 수로 나타내세요. (0, 1/2, 1 중에서)",
+    "choices": [],
+    "answer": "1",
+    "explanation": "반드시 그래요 → 1",
+    "inputMode": "integer"
+  },
+  {
+    "id": "av101",
+    "category": "가능성을 수로 나타내기",
+    "difficulty": 1,
+    "type": "short_answer",
+    "question": "모두 빨간색인 회전판을 돌릴 때 화살이 파란색에 멈출 가능성을 수로 나타내세요. (0, 1/2, 1 중에서)",
+    "choices": [],
+    "answer": "0",
+    "explanation": "파란색이 없으므로 불가능 → 0",
+    "inputMode": "integer"
+  },
+  {
+    "id": "av102",
+    "category": "가능성을 수로 나타내기",
+    "difficulty": 1,
+    "type": "multiple_choice",
+    "question": "'확실하다'를 수로 나타내면?",
+    "choices": [
+      "0",
+      "1/2",
+      "1",
+      "2"
+    ],
+    "answer": 2,
+    "explanation": "불가능하다는 0, 반반이다는 1/2, 확실하다는 1이에요."
+  },
+  {
+    "id": "av103",
+    "category": "가능성을 수로 나타내기",
+    "difficulty": 1,
+    "type": "multiple_choice",
+    "question": "'불가능하다'를 수로 나타내면?",
+    "choices": [
+      "0",
+      "1/2",
+      "1",
+      "10"
+    ],
+    "answer": 0,
+    "explanation": "불가능하다는 0이에요."
+  },
+  {
+    "id": "av104",
+    "category": "가능성을 수로 나타내기",
+    "difficulty": 1,
+    "type": "multiple_choice",
+    "question": "'반반이다'를 수로 나타내면?",
+    "choices": [
+      "0",
+      "1/2",
+      "1",
+      "2"
+    ],
+    "answer": 1,
+    "explanation": "반반이다는 1/2이에요."
+  },
+  {
+    "id": "av105",
+    "category": "가능성을 수로 나타내기",
+    "difficulty": 2,
+    "type": "multiple_choice",
+    "question": "가능성을 수로 나타낼 때 쓸 수 있는 가장 큰 수는?",
+    "choices": [
+      "1/2",
+      "1",
+      "2",
+      "100"
+    ],
+    "answer": 1,
+    "explanation": "가능성은 0(불가능)부터 1(확실)까지의 수로 나타내요."
+  }
+]
