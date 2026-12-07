@@ -57,7 +57,7 @@ describe('부르마블 · 5-2 6단원 평균과 가능성', () => {
   it('가능성을 수로 나타낸 답은 0, 1/2, 1 가운데 하나이고 알맞은 입력 칸을 쓴다', () => {
     for (const q of questions.filter((x) => x.category === '가능성을 수로 나타내기' && x.type === 'short_answer')) {
       expect(['0', '1/2', '1']).toContain(q.answer)
-      expect(q.inputMode).toBe(q.answer === '1/2' ? 'fraction' : 'integer')
+      expect(q.inputMode, `${q.id}: 입력 칸 모양으로 답이 드러나면 안 된다`).toBe('fraction')
       expect(isCorrect(q, q.answer)).toBe(true)
     }
   })
@@ -69,6 +69,13 @@ describe('부르마블 · 5-2 6단원 평균과 가능성', () => {
     const one = questions.find((x) => x.type === 'short_answer' && x.category === '가능성을 수로 나타내기' && x.answer === '1')
     expect(isCorrect(one, '1')).toBe(true)
     expect(isCorrect(one, '2/2')).toBe(false)
+  })
+
+  it('평균 답은 모두 자연수 (자연수 ÷ 자연수의 소수 몫은 6학년)', () => {
+    for (const q of questions.filter((x) => x.category.startsWith('평균'))) {
+      const t = `${q.question} ${q.explanation} ${q.choices.join(' ')}`
+      expect(/\d\.\d/.test(t), `${q.id}: ${t}`).toBe(false)
+    }
   })
 
   it('형식: 난이도 1~3, 객관식 답은 보기 안·보기끼리 다름, 단답은 정수/분수 입력', () => {
