@@ -49,6 +49,8 @@ export default function GameSetup({ onStart, onBack }) {
   const selectSet = useQuestionStore((s) => s.selectSet)
 
   useEffect(() => { refresh() }, [refresh])
+  // 마지막에 직접 올린 세트를 골랐었다면 다시 불러온다
+  useEffect(() => { useQuestionStore.getState().restoreLastSet() }, [])
 
   const usedAvatars = players.map((p) => p.avatar)
 

@@ -15,6 +15,7 @@ const SNAPSHOT_KEYS = [
   'startMoney',
   'modeId',
   'roundEvent',
+  'questionSetId', // 이 게임이 쓰는 문제 세트 — 이어하기 때 같은 세트로 돌아가게
 ]
 
 export function persistSnapshot(state) {

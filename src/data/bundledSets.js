@@ -86,3 +86,20 @@ export const DEFAULT_BUNDLED_ID = BUNDLED_SETS[0].id
 export function getBundledSet(id) {
   return BUNDLED_SETS.find((s) => s.id === id)
 }
+
+// 문제 번호들로 어느 내장 세트였는지 알아낸다 — 세트를 적어 두지 않던 예전 '이어하기' 기록용.
+// 단원마다 번호 앞머리가 달라서(cu, av, dm …) 가장 많이 겹치는 세트를 고른다. 모르면 null.
+export function inferBundledSetId(questionIds = []) {
+  const ids = new Set(questionIds)
+  if (!ids.size) return null
+  let best = null
+  let bestHit = 0
+  for (const s of BUNDLED_SETS) {
+    const hit = s.questions.reduce((n, q) => n + (ids.has(q.id) ? 1 : 0), 0)
+    if (hit > bestHit) {
+      best = s.id
+      bestHit = hit
+    }
+  }
+  return best
+}

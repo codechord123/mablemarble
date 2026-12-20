@@ -19,6 +19,7 @@ import {
 } from '../utils/boardConfig.js'
 import { GAME_MODES, DEFAULT_MODE } from '../data/gameModes.js'
 import { useQuestionStore } from './questionStore.js'
+import { inferBundledSetId } from '../data/bundledSets.js'
 import { sfx } from '../utils/sounds.js'
 import { persistSnapshot, loadSnapshot, clearSnapshot, persistLastSetup, loadSeen, addSeen, clearSeen } from '../utils/persistence.js'
 import { recordFor, verifyLinks, useAccount } from '../account/store.js'
@@ -57,6 +58,7 @@ function recordAnswer(stats, question, correct) {
 const COLORS = ['bg-rose-500', 'bg-sky-500', 'bg-amber-500', 'bg-emerald-500', 'bg-violet-500']
 
 const initialState = {
+  questionSetId: null, // 이 게임의 문제 세트 (이어하기 때 되살린다)
   players: [],
   currentTurn: 0,
   phase: 'setup', // setup|rolling|tile|question|result|golden-key|space-pick|gameover
@@ -107,6 +109,7 @@ export const useGameStore = create((set, get) => ({
     persistLastSetup({ players: normalized, modeId: mode.id })
     set({
       ...initialState,
+      questionSetId: useQuestionStore.getState().selectedSetId,
       modeId: mode.id,
       startMoney: mode.startMoney,
       turnLimit: mode.turnLimit,
@@ -805,6 +808,11 @@ export const useGameStore = create((set, get) => ({
   resumeGame() {
     const snap = loadSnapshot()
     if (!snap) return false
+    // 이 게임이 쓰던 문제 세트로 돌아간다. 세트를 적어 두지 않던 예전 기록은 이미 나온 문제 번호로 알아낸다.
+    const setId = snap.questionSetId ?? inferBundledSetId(snap.usedQuestions)
+    if (setId != null && setId !== useQuestionStore.getState().selectedSetId) {
+      useQuestionStore.getState().selectSet(setId)
+    }
     set({
       ...initialState,
       players: snap.players,
@@ -817,6 +825,7 @@ export const useGameStore = create((set, get) => ({
       startMoney: snap.startMoney ?? START_MONEY,
       modeId: snap.modeId || DEFAULT_MODE,
       roundEvent: snap.roundEvent || null,
+      questionSetId: setId ?? useQuestionStore.getState().selectedSetId,
       phase: 'rolling',
     })
     // 연결된 아이디의 로그인이 풀렸으면 연결을 끊고 알린다 (오답 노트가 조용히 안 쌓이는 일 막기)

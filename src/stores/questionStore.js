@@ -1,5 +1,26 @@
 import { create } from 'zustand'
 import { BUNDLED_SETS, DEFAULT_BUNDLED_ID, getBundledSet } from '../data/bundledSets.js'
+
+// 마지막으로 고른 문제 세트를 이 기기에 기억한다 — 새 단원이 목록 맨 앞에 추가돼도 선생님이 고른 세트가 그대로 유지되게
+const LAST_SET_KEY = 'boomarble_question_set'
+function readLastSet() {
+  try {
+    const raw = localStorage.getItem(LAST_SET_KEY)
+    if (!raw) return null
+    return raw.startsWith('bundled:') ? raw : Number(raw)
+  } catch {
+    return null
+  }
+}
+function rememberSet(id) {
+  try {
+    localStorage.setItem(LAST_SET_KEY, String(id))
+  } catch {
+    // 저장이 막혀 있어도 게임은 그대로
+  }
+}
+const lastSet = readLastSet()
+const START_ID = typeof lastSet === 'string' && getBundledSet(lastSet) ? lastSet : DEFAULT_BUNDLED_ID
 import {
   listQuestionSets,
   loadQuestions,
@@ -10,9 +31,20 @@ import {
 export const useQuestionStore = create((set, get) => ({
   bundledSets: BUNDLED_SETS,
   sets: [],
-  selectedSetId: DEFAULT_BUNDLED_ID,
-  activeQuestions: getBundledSet(DEFAULT_BUNDLED_ID).questions,
-  activeUnit: getBundledSet(DEFAULT_BUNDLED_ID).name, // 지금 고른 단원 이름 — 오답 노트에 함께 저장
+  selectedSetId: START_ID,
+  activeQuestions: getBundledSet(START_ID).questions,
+  activeUnit: getBundledSet(START_ID).name, // 지금 고른 단원 이름 — 오답 노트에 함께 저장
+
+  // 직접 올린 세트(숫자 번호)를 마지막에 골랐으면 켤 때 다시 불러온다
+  async restoreLastSet() {
+    if (typeof lastSet === 'number' && Number.isFinite(lastSet) && get().selectedSetId !== lastSet) {
+      try {
+        await get().selectSet(lastSet)
+      } catch {
+        // 지워진 세트면 기본 세트 그대로
+      }
+    }
+  },
 
   async refresh() {
     try {
@@ -35,6 +67,7 @@ export const useQuestionStore = create((set, get) => ({
       const bundled = getBundledSet(id)
       if (bundled) {
         set({ selectedSetId: id, activeQuestions: bundled.questions, activeUnit: bundled.name })
+        rememberSet(id)
         return
       }
     }
@@ -48,8 +81,10 @@ export const useQuestionStore = create((set, get) => ({
       return
     }
     const questions = await loadQuestions(id)
+    if (!questions?.length) return // 지워진 세트 — 지금 세트 그대로
     const meta = get().sets.find((s) => s.id === id)
     set({ selectedSetId: id, activeQuestions: questions, activeUnit: meta?.name || '직접 올린 문제' })
+    rememberSet(id)
   },
 
   async deleteSet(id) {
