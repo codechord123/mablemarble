@@ -7,11 +7,11 @@ const n = (s) => Number(s)
 
 describe('부르마블 · 5-2 6단원 평균과 가능성', () => {
   it('세트가 맨 앞에 내장돼 있고 문제 번호가 겹치지 않는다', () => {
-    expect(BUNDLED_SETS[0].id).toBe('bundled:average-chance-5-2-ch6')
+    expect(BUNDLED_SETS.some((s) => s.id === 'bundled:average-chance-5-2-ch6')).toBe(true)
     expect(questions.length).toBeGreaterThanOrEqual(100)
     const ids = new Set()
     for (const s of BUNDLED_SETS) for (const q of s.questions) {
-      if (s.id === BUNDLED_SETS[0].id) expect(ids.has(q.id), q.id).toBe(false)
+      if (s.id === 'bundled:average-chance-5-2-ch6') expect(ids.has(q.id), q.id).toBe(false)
       ids.add(q.id)
     }
   })

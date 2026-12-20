@@ -10,8 +10,15 @@ import dialectQuestions from './dialectQuestions.json'
 import congruenceQuestions from './congruenceQuestions.json'
 import decimalMultiplyQuestions from './decimalMultiplyQuestions.json'
 import averageChanceQuestions from './averageChanceQuestions.json'
+import cuboidQuestions from './cuboidQuestions.json'
 
 export const BUNDLED_SETS = [
+  {
+    id: 'bundled:cuboid-5-2-ch5',
+    name: '🧊 수학 5-2 · 5단원 직육면체',
+    subject: '수학',
+    questions: cuboidQuestions,
+  },
   {
     id: 'bundled:average-chance-5-2-ch6',
     name: '📊 수학 5-2 · 6단원 평균과 가능성',
