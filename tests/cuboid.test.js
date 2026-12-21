@@ -38,7 +38,7 @@ const isNet = (q) => q.figure?.points?.length === 6 && q.figure.points.every((p)
 describe('부르마블 · 5-2 5단원 직육면체', () => {
   it('세트가 맨 앞에 내장돼 있고 문제 번호가 겹치지 않는다', () => {
     expect(BUNDLED_SETS[0].id).toBe('bundled:cuboid-5-2-ch5')
-    expect(questions.length).toBeGreaterThanOrEqual(90)
+    expect(questions.length).toBeGreaterThanOrEqual(114)
     const all = new Set()
     for (const s of BUNDLED_SETS) for (const q of s.questions) {
       if (s.id === BUNDLED_SETS[0].id) expect(all.has(q.id), q.id).toBe(false)
