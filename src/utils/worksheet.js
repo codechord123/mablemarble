@@ -216,3 +216,16 @@ export function swapQuestion(questions, index, pool, seed = 1) {
   out[index] = next
   return out
 }
+
+// 풀이·답 기록지 — 문제는 게임 화면에 나오므로 종이에는 번호와 풀이 자리, 답 칸만 둔다.
+// roomy면 한 면 10칸(칸마다 두 칸 높이), 아니면 한 면 20칸. 돌려주는 모양은 layoutSheet와 같다.
+export function blankSheet(pages = 2, roomy = false) {
+  const span = roomy ? 2 : 1
+  const perCol = SLOT_ROWS / span
+  let n = 0
+  const out = []
+  for (let p = 0; p < pages; p++) {
+    out.push([0, 1].map(() => Array.from({ length: perCol }, () => ({ blank: true, n: ++n, span }))))
+  }
+  return { pages: out, total: n }
+}

@@ -111,7 +111,7 @@ export default function MainMenu({ onNewGame, onManageQuestions, onResume, onDri
           {(!me || me.role === 'teacher') && onWorksheet && (
             <GameButton color="pink" onClick={onWorksheet} className="w-full py-4 text-lg">
               🖨️ 학습지 만들기
-              <div className="text-xs font-semibold opacity-90 mt-0.5">단원 문제를 양면 학습지로 바로 인쇄</div>
+              <div className="text-xs font-semibold opacity-90 mt-0.5">풀이와 답을 쓰는 양면 종이를 바로 인쇄</div>
             </GameButton>
           )}
           <GameButton color="blue" onClick={onManageQuestions} className="w-full py-4 text-lg">

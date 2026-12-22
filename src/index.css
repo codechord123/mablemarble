@@ -905,6 +905,9 @@ body {
 .ws-fig svg { width: 100%; height: 100%; max-height: 33mm; }
 .ws-answer { position: absolute; right: 0; bottom: 1mm; display: flex; align-items: center; gap: 1mm; font-size: 8pt; font-weight: 800; color: #333; }
 .ws-box { display: inline-block; width: 24mm; height: 6mm; border: 0.3mm solid #333; border-radius: 1mm; background: #fff; }
+.ws-box-wide { width: 32mm; height: 7mm; }
+.ws-hint { font-size: 7pt; font-weight: 700; color: #9ca3af; line-height: 1.6; }
+.ws-mark { font-size: 9pt; font-weight: 700; color: #6b7280; letter-spacing: 0.5mm; margin-right: 2mm; }
 .ws-click { cursor: pointer; }
 .ws-click:hover { background: #fef3c7; }
 .ws-preview { overflow: hidden; border-radius: 6px; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.18); background: #fff; }

@@ -21,7 +21,7 @@ describe('알림장용 문제지 글', () => {
 
 // ─── 학습지 만들기 ───
 import { BUNDLED_SETS } from '../src/data/bundledSets.js'
-import { buildWorksheet, worksheetPool, swapQuestion, layoutSheet, cellPlan, seededRandom, SLOT_ROWS } from '../src/utils/worksheet.js'
+import { buildWorksheet, worksheetPool, swapQuestion, layoutSheet, cellPlan, seededRandom, blankSheet, SLOT_ROWS } from '../src/utils/worksheet.js'
 
 const setOf = (id) => BUNDLED_SETS.find((s) => s.id === id)
 const MATH52 = BUNDLED_SETS.filter((s) => s.name.includes('수학 5-2'))
@@ -158,5 +158,22 @@ describe('학습지 만들기', () => {
     expect(next[5]._plan.span).toBe(questions[5]._plan.span)
     expect(next.filter((q, i) => i !== 5).map((q) => q.id)).toEqual(questions.filter((q, i) => i !== 5).map((q) => q.id))
     expect(new Set(next.map((q) => q.id)).size).toBe(40)
+  })
+})
+
+describe('풀이·답 기록지 (문제 없이 번호·풀이 자리·답 칸만)', () => {
+  it('양면 한 장이면 앞 20칸 · 뒤 20칸, 번호는 1~40', () => {
+    const r = blankSheet(2)
+    expect(r.total).toBe(40)
+    expect(r.pages.map((p) => p.flat().length)).toEqual([20, 20])
+    expect(r.pages.flat(2).map((c) => c.n)).toEqual(Array.from({ length: 40 }, (_, i) => i + 1))
+    for (const col of r.pages.flat()) expect(col.reduce((n, c) => n + c.span, 0)).toBe(SLOT_ROWS)
+    expect(r.pages.flat(2).every((c) => c.blank && !c.q)).toBe(true)
+  })
+  it('넉넉하게는 한 면 10칸, 한 면만·양면 2장도 된다', () => {
+    expect(blankSheet(2, true).total).toBe(20)
+    expect(blankSheet(2, true).pages[0][0].every((c) => c.span === 2)).toBe(true)
+    expect(blankSheet(1).total).toBe(20)
+    expect(blankSheet(4).total).toBe(80)
   })
 })
