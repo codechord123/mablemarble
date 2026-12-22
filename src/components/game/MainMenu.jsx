@@ -6,7 +6,7 @@ import Toast from '../ui/Toast.jsx'
 import { useAccount, logoutMe, clearNotice } from '../../account/store.js'
 import { goToLogin } from '../../account/site.js'
 
-export default function MainMenu({ onNewGame, onManageQuestions, onResume, onDrill, onDecimal, onReview, onTeacherStats, onCheckQuestions }) {
+export default function MainMenu({ onNewGame, onManageQuestions, onResume, onDrill, onDecimal, onReview, onTeacherStats, onCheckQuestions, onWorksheet }) {
   const [savedInfo, setSavedInfo] = useState(null)
   const me = useAccount((s) => s.me)
   const checking = useAccount((s) => s.checking)
@@ -105,6 +105,13 @@ export default function MainMenu({ onNewGame, onManageQuestions, onResume, onDri
             <GameButton color="red" onClick={onReview} className="w-full py-4 text-lg">
               📒 오답 다시 풀기
               <div className="text-xs font-semibold opacity-90 mt-0.5">내가 틀린 문제만 모아서</div>
+            </GameButton>
+          )}
+          {/* 학습지 — 선생님, 또는 로그인하지 않은 기기(교실 컴퓨터)에서 */}
+          {(!me || me.role === 'teacher') && onWorksheet && (
+            <GameButton color="pink" onClick={onWorksheet} className="w-full py-4 text-lg">
+              🖨️ 학습지 만들기
+              <div className="text-xs font-semibold opacity-90 mt-0.5">단원 문제를 양면 학습지로 바로 인쇄</div>
             </GameButton>
           )}
           <GameButton color="blue" onClick={onManageQuestions} className="w-full py-4 text-lg">
