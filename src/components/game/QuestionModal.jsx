@@ -162,6 +162,10 @@ export default function QuestionModal({ question, intent, player, onSubmit, stak
             {stake ? (
               <span className="px-2.5 py-1 rounded-full bg-white text-slate-800 shadow-sm">{stake}</span>
             ) : null}
+            {question.unit && (
+              // 여러 단원 섞기 — 어느 단원 문제인지 (이름 앞의 '수학 5-2 · ' 같은 머리는 뺀다)
+              <span className="px-2.5 py-1 rounded-full bg-amber-300 text-amber-950 shadow-sm">{question.unit.split(' · ').slice(1).join(' · ') || question.unit}</span>
+            )}
             <span className="px-2.5 py-1 rounded-full bg-white/20 ring-1 ring-white/30">{question.category}</span>
             <span className="px-2.5 py-1 rounded-full bg-white/20 ring-1 ring-white/30 tracking-tight">
               {streak >= 2 && <span className="mr-1">🔥{streak}연속 ·</span>}

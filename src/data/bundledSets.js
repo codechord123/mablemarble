@@ -87,6 +87,32 @@ export function getBundledSet(id) {
   return BUNDLED_SETS.find((s) => s.id === id)
 }
 
+// ─── 여러 단원 섞기 (총정리) ───
+// 세트 번호는 'mix:세트1+세트2+…' — 이어하기·마지막 세트 기억에 그대로 쓸 수 있게 글자 하나로 적는다.
+// 섞은 문제마다 원래 단원 이름(unit)을 실어서, 오답 노트·통계가 '총정리'가 아니라 원래 단원으로 쌓인다.
+export const MIX_PREFIX = 'mix:'
+export const isMixId = (id) => typeof id === 'string' && id.startsWith(MIX_PREFIX)
+export const mixIdOf = (ids) => MIX_PREFIX + BUNDLED_SETS.filter((s) => ids.includes(s.id)).map((s) => s.id.replace('bundled:', '')).join('+')
+export function mixParts(id) {
+  if (!isMixId(id)) return []
+  const want = id.slice(MIX_PREFIX.length).split('+').map((x) => 'bundled:' + x)
+  return BUNDLED_SETS.filter((s) => want.includes(s.id))
+}
+export function buildMixSet(id) {
+  const parts = mixParts(id)
+  if (parts.length < 2) return null
+  const seen = new Set()
+  const questions = []
+  for (const s of parts) for (const q of s.questions) {
+    if (seen.has(q.id)) continue
+    seen.add(q.id)
+    questions.push({ ...q, unit: s.name })
+  }
+  return { id: mixIdOf(parts.map((s) => s.id)), name: `🎓 총정리 (${parts.length}개 단원)`, parts, questions }
+}
+// 처음 '섞기'를 고르면 체크돼 있는 단원 — 수학 5-2 단원 모두
+export const SEMESTER_MIX_IDS = BUNDLED_SETS.filter((s) => s.name.includes('수학 5-2')).map((s) => s.id)
+
 // 문제 번호들로 어느 내장 세트였는지 알아낸다 — 세트를 적어 두지 않던 예전 '이어하기' 기록용.
 // 단원마다 번호 앞머리가 달라서(cu, av, dm …) 가장 많이 겹치는 세트를 고른다. 모르면 null.
 export function inferBundledSetId(questionIds = []) {

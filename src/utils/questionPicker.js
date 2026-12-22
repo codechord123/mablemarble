@@ -2,19 +2,31 @@ import sampleQuestions from '../data/sampleQuestions.json'
 
 // 난이도에 맞는 미사용 문제 우선 선택. 없으면 인접 난이도 → 전체 → 풀 리셋 순으로 폴백.
 // pool은 외부에서 주입 가능 (기본은 샘플). Phase 2 이후 사용자 업로드 풀 사용.
+// 여러 단원을 섞은 풀(문제마다 unit이 있음)에서는 지금까지 가장 적게 나온 단원에서 고른다 —
+// 문제가 많은 단원만 자꾸 나오지 않고 단원이 고르게 돌아가도록.
+function chooseBalanced(cands, pool, used) {
+  const units = [...new Set(cands.map((q) => q.unit))]
+  if (units.length < 2 || units.some((u) => !u)) return random(cands)
+  const count = {}
+  for (const q of pool) if (q.unit && used.has(q.id)) count[q.unit] = (count[q.unit] || 0) + 1
+  const min = Math.min(...units.map((u) => count[u] || 0))
+  const unit = random(units.filter((u) => (count[u] || 0) === min))
+  return random(cands.filter((q) => q.unit === unit))
+}
+
 export function pickQuestion(difficulty = 1, usedIds = [], pool = sampleQuestions) {
   const used = new Set(usedIds)
 
   const exact = pool.filter((q) => q.difficulty === difficulty && !used.has(q.id))
-  if (exact.length > 0) return { question: random(exact), poolReset: false }
+  if (exact.length > 0) return { question: chooseBalanced(exact, pool, used), poolReset: false }
 
   const adjacent = pool.filter(
     (q) => Math.abs(q.difficulty - difficulty) <= 1 && !used.has(q.id),
   )
-  if (adjacent.length > 0) return { question: random(adjacent), poolReset: false }
+  if (adjacent.length > 0) return { question: chooseBalanced(adjacent, pool, used), poolReset: false }
 
   const anyUnused = pool.filter((q) => !used.has(q.id))
-  if (anyUnused.length > 0) return { question: random(anyUnused), poolReset: false }
+  if (anyUnused.length > 0) return { question: chooseBalanced(anyUnused, pool, used), poolReset: false }
 
   // 풀 완전 소진 → 리셋
   return { question: random(pool), poolReset: true }

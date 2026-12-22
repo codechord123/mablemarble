@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useQuestionStore } from '../../stores/questionStore.js'
+import { isMixId, mixParts, mixIdOf, SEMESTER_MIX_IDS } from '../../data/bundledSets.js'
 import { AVATARS, DEFAULT_AVATAR, nextAvailableAvatar } from '../../data/avatars.js'
 import AnimalFace, { animalLabel } from '../ui/AnimalFace.jsx'
 import { GAME_MODES, DEFAULT_MODE } from '../../data/gameModes.js'
@@ -116,10 +117,19 @@ export default function GameSetup({ onStart, onBack }) {
   const validPlayers = players.filter((p) => p.name.trim()).length >= 2
   const canStart = validPlayers && activeQuestions.length > 0
 
+  const mixing = isMixId(selectedSetId)
+  const mixIds = mixing ? mixParts(selectedSetId).map((s) => s.id) : []
   const handleSetChange = (e) => {
     const raw = e.target.value
+    // 여러 단원 섞기 — 처음엔 수학 5-2 단원 모두
+    if (raw === 'mix') return selectSet(mixIdOf(SEMESTER_MIX_IDS))
     // bundled:* 는 문자열 그대로, 그 외는 숫자 변환
     selectSet(raw.startsWith('bundled:') ? raw : Number(raw))
+  }
+  // 섞을 단원 켜고 끄기 — 두 단원 아래로는 줄일 수 없다
+  const toggleMix = (id) => {
+    const next = mixIds.includes(id) ? mixIds.filter((x) => x !== id) : [...mixIds, id]
+    if (next.length >= 2) selectSet(mixIdOf(next))
   }
 
   return (
@@ -158,10 +168,13 @@ export default function GameSetup({ onStart, onBack }) {
         <div className="mb-5">
           <label className="block text-sm font-bold text-amber-900 mb-1">문제 세트</label>
           <select
-            value={selectedSetId}
+            value={mixing ? 'mix' : selectedSetId}
             onChange={handleSetChange}
             className="w-full p-2 border-2 border-amber-200 rounded-lg focus:border-amber-500 outline-none bg-white"
           >
+            <optgroup label="총정리">
+              <option value="mix">🎓 여러 단원 섞기 (총정리)</option>
+            </optgroup>
             <optgroup label="기본 내장">
               {bundledSets.map((s) => (
                 <option key={s.id} value={s.id}>
@@ -179,8 +192,30 @@ export default function GameSetup({ onStart, onBack }) {
               </optgroup>
             )}
           </select>
+          {mixing && (
+            <div className="mt-2 rounded-xl border-2 border-amber-200 bg-amber-50 p-2.5">
+              <div className="text-xs font-bold text-amber-900">섞을 단원을 골라요 (2개 이상) — 단원이 고르게 돌아가며 나와요</div>
+              <div className="mt-1.5 flex flex-wrap gap-1.5">
+                {bundledSets.filter((s) => s.id !== 'bundled:sample-mixed').map((s) => {
+                  const on = mixIds.includes(s.id)
+                  return (
+                    <button
+                      key={s.id}
+                      type="button"
+                      onClick={() => toggleMix(s.id)}
+                      aria-pressed={on}
+                      className={`rounded-full border-2 px-2.5 py-1 text-xs font-bold transition ${on ? 'border-amber-500 bg-amber-400 text-amber-950' : 'border-gray-200 bg-white text-gray-500 hover:border-amber-300'}`}
+                    >
+                      {on ? '✓ ' : ''}{s.name}
+                    </button>
+                  )
+                })}
+              </div>
+              <div className="mt-1.5 text-[11px] text-amber-800">틀린 문제는 오답 노트에 원래 단원 이름으로 쌓여요.</div>
+            </div>
+          )}
           <div className="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-gray-500">
-            <span>현재 활성: {activeQuestions.length}문제</span>
+            <span>현재 활성: {activeQuestions.length}문제{mixing ? ` (${mixIds.length}개 단원)` : ''}</span>
             {(() => {
               // 이 기기에서 아직 안 나온 문제 수 — 다 나오면 처음부터 다시
               const ids = new Set(activeQuestions.map((q) => q.id))

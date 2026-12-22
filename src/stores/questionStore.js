@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { BUNDLED_SETS, DEFAULT_BUNDLED_ID, getBundledSet } from '../data/bundledSets.js'
+import { BUNDLED_SETS, DEFAULT_BUNDLED_ID, getBundledSet, isMixId, buildMixSet } from '../data/bundledSets.js'
 
 // 마지막으로 고른 문제 세트를 이 기기에 기억한다 — 새 단원이 목록 맨 앞에 추가돼도 선생님이 고른 세트가 그대로 유지되게
 const LAST_SET_KEY = 'boomarble_question_set'
@@ -7,7 +7,7 @@ function readLastSet() {
   try {
     const raw = localStorage.getItem(LAST_SET_KEY)
     if (!raw) return null
-    return raw.startsWith('bundled:') ? raw : Number(raw)
+    return raw.startsWith('bundled:') || isMixId(raw) ? raw : Number(raw)
   } catch {
     return null
   }
@@ -20,7 +20,9 @@ function rememberSet(id) {
   }
 }
 const lastSet = readLastSet()
-const START_ID = typeof lastSet === 'string' && getBundledSet(lastSet) ? lastSet : DEFAULT_BUNDLED_ID
+const startMix = isMixId(lastSet) ? buildMixSet(lastSet) : null
+const START_ID = startMix ? startMix.id : typeof lastSet === 'string' && getBundledSet(lastSet) ? lastSet : DEFAULT_BUNDLED_ID
+const START_SET = startMix || getBundledSet(START_ID)
 import {
   listQuestionSets,
   loadQuestions,
@@ -32,8 +34,8 @@ export const useQuestionStore = create((set, get) => ({
   bundledSets: BUNDLED_SETS,
   sets: [],
   selectedSetId: START_ID,
-  activeQuestions: getBundledSet(START_ID).questions,
-  activeUnit: getBundledSet(START_ID).name, // 지금 고른 단원 이름 — 오답 노트에 함께 저장
+  activeQuestions: START_SET.questions,
+  activeUnit: START_SET.name, // 지금 고른 단원 이름 — 오답 노트에 함께 저장 (섞기에서는 문제마다 원래 단원이 실려 있다)
 
   // 직접 올린 세트(숫자 번호)를 마지막에 골랐으면 켤 때 다시 불러온다
   async restoreLastSet() {
@@ -62,6 +64,15 @@ export const useQuestionStore = create((set, get) => ({
   },
 
   async selectSet(id) {
+    // 여러 단원 섞기 ('mix:…')
+    if (isMixId(id)) {
+      const mix = buildMixSet(id)
+      if (mix) {
+        set({ selectedSetId: mix.id, activeQuestions: mix.questions, activeUnit: mix.name })
+        rememberSet(mix.id)
+      }
+      return
+    }
     // 번들 세트 (문자열 id로 시작하는 'bundled:*')
     if (typeof id === 'string' && id.startsWith('bundled:')) {
       const bundled = getBundledSet(id)
