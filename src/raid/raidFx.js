@@ -22,8 +22,20 @@ function sprite(text, size) {
   return el
 }
 
-// 그림 글자 하나가 from에서 to로 휘어서 날아간다. 닿으면 onHit({ x, y }) — 맞은 자리.
-export function flyEmoji(from, to, emoji, { duration = 520, size = 34, delay = 0, onHit } = {}) {
+// 날아가는 그림 한 장(픽셀 그림은 또렷하게 키운다)
+function picture(src, size) {
+  const el = document.createElement('img')
+  el.src = src
+  el.alt = ''
+  el.setAttribute('aria-hidden', 'true')
+  el.style.cssText = `position:fixed;left:0;top:0;z-index:60;pointer-events:none;width:${size}px;height:${size}px;image-rendering:pixelated;will-change:transform,opacity;opacity:0;filter:drop-shadow(0 0 6px rgba(255,255,255,0.55))`
+  document.body.appendChild(el)
+  return el
+}
+
+// 공격 하나가 from에서 to로 휘어서 날아간다. 닿으면 onHit({ x, y }) — 맞은 자리.
+// emoji: 그림 글자. img를 주면 그 그림이 날아간다. fly: spin(빙글빙글) · aim(날아가는 쪽을 향한다, 그림은 오른쪽을 보고 있어야 한다) · pulse(빛덩이)
+export function flyEmoji(from, to, emoji, { duration = 520, size = 34, delay = 0, onHit, img = null, fly = 'spin' } = {}) {
   const a = typeof document === 'undefined' ? null : pointOf(from)
   const b = typeof document === 'undefined' ? null : pointOf(to)
   if (!b) return void onHit?.(null)
@@ -31,17 +43,31 @@ export function flyEmoji(from, to, emoji, { duration = 520, size = 34, delay = 0
   const hit = { x: b.x + (Math.random() - 0.5) * b.w * 0.4, y: b.y + (Math.random() - 0.5) * b.h * 0.4 }
   if (!a || prefersReducedMotion() || flying >= MAX_FLYING || typeof document.body.animate !== 'function') return void setTimeout(() => onHit?.(hit), delay)
   flying += 1
-  const el = sprite(emoji, size)
+  if (img) size = Math.round(size * 1.5) // 그림은 둘레에 빈 곳이 있어 조금 크게
+  const el = img ? picture(img, size) : sprite(emoji, size)
   const dx = hit.x - a.x
   const dy = hit.y - a.y
   const lift = -Math.min(170, 50 + Math.abs(dx) * 0.2)
-  const at = (t, up) => `translate(${a.x + dx * t - size / 2}px, ${a.y + dy * t + up - size / 2}px)`
+  const pts = [[0, 0], [0.15, lift * 0.55], [0.55, lift], [1, 0]].map(([t, up]) => ({ x: a.x + dx * t, y: a.y + dy * t + up }))
+  const at = (i) => `translate(${pts[i].x - size / 2}px, ${pts[i].y - size / 2}px)`
+  // 그림이 도는 각도 — aim은 지나가는 길의 기울기를 따라간다
+  let rot = [0, 50, 200, 360]
+  if (img && fly === 'pulse') rot = [0, 0, 0, 0]
+  else if (img && fly === 'aim') {
+    const ang = (p, q) => (Math.atan2(q.y - p.y, q.x - p.x) * 180) / Math.PI
+    const r0 = ang(pts[0], pts[1])
+    const near = (v, ref) => v + Math.round((ref - v) / 360) * 360 // 한 바퀴 돌아 버리지 않게 가까운 각도로
+    const r1 = near(ang(pts[1], pts[2]), r0)
+    const r2 = near(ang(pts[2], pts[3]), r1)
+    rot = [r0, r0, r1, r2]
+  }
+  const sc = img && fly === 'pulse' ? [0.4, 1.3, 1, 1.15] : [0.5, 1.2, 1, 0.75]
   const anim = el.animate(
     [
-      { transform: `${at(0, 0)} scale(0.5) rotate(0deg)`, opacity: 0 },
-      { transform: `${at(0.15, lift * 0.55)} scale(1.2) rotate(50deg)`, opacity: 1, offset: 0.15 },
-      { transform: `${at(0.55, lift)} scale(1) rotate(200deg)`, opacity: 1, offset: 0.55 },
-      { transform: `${at(1, 0)} scale(0.75) rotate(360deg)`, opacity: 1 },
+      { transform: `${at(0)} scale(${sc[0]}) rotate(${rot[0]}deg)`, opacity: 0 },
+      { transform: `${at(1)} scale(${sc[1]}) rotate(${rot[1]}deg)`, opacity: 1, offset: 0.15 },
+      { transform: `${at(2)} scale(${sc[2]}) rotate(${rot[2]}deg)`, opacity: 1, offset: 0.55 },
+      { transform: `${at(3)} scale(${sc[3]}) rotate(${rot[3]}deg)`, opacity: 1 },
     ],
     { duration, delay, easing: 'cubic-bezier(0.45, 0, 0.85, 0.65)', fill: 'both' },
   )

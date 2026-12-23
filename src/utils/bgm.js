@@ -15,6 +15,7 @@ let audio = null
 let off = readOff()
 let ducked = false
 let unlocked = false
+let held = 0 // 다른 음악(보스전)이 나오는 동안은 이 곡을 멈춰 둔다
 let fadeTimer = null
 const listeners = new Set()
 
@@ -55,7 +56,7 @@ function fadeTo(v, ms = 600, then) {
 
 function play() {
   const a = ensure()
-  if (!a || off || document.hidden) return
+  if (!a || off || held > 0 || document.hidden) return
   const p = a.play()
   if (p && typeof p.catch === 'function') p.catch(() => { /* 아직 허용 전 — 다음 입력 때 다시 */ })
   fadeTo(target(), 1200)
@@ -100,6 +101,13 @@ export function setMusicOff(value) {
 export function onMusicChange(fn) {
   listeners.add(fn)
   return () => listeners.delete(fn)
+}
+
+// 보스전처럼 제 음악이 따로 있는 화면에 들어가면 on, 나오면 off
+export function holdMusic(on) {
+  held = Math.max(0, held + (on ? 1 : -1))
+  if (held > 0) pause()
+  else if (unlocked) play()
 }
 
 // 문제 풀이 중에는 작게

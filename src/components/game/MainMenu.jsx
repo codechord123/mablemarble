@@ -79,7 +79,7 @@ export default function MainMenu({ onNewGame, onManageQuestions, onResume, onDri
           </GameButton>
           {onRaid && (
             <GameButton color="red" onClick={onRaid} className="w-full py-4 text-lg">
-              🐲 반 전체 보스전
+              ⚔️ 반 전체 보스전
               <div className="text-xs font-semibold opacity-90 mt-0.5">TV에 뜬 번호로 들어가 다 함께 보스 잡기</div>
             </GameButton>
           )}

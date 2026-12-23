@@ -7,9 +7,9 @@ import { seededRandom } from './worksheet.js'
 // 목표 정답률 — 보스 체력 = 학생 수 × 그 보스의 문제 수 × 목표 정답률.
 // 반 전체가 이 정답률을 넘기면 보스를 잡는다(학생 수와 상관없이 같은 어려움).
 export const RAID_LEVELS = {
-  easy: { id: 'easy', label: '순한 맛', target: 0.5, desc: '반의 절반이 맞히면 이겨요', rushDesc: '천천히 풀어도 잡을 수 있어요' },
-  normal: { id: 'normal', label: '보통 맛', target: 0.65, desc: '세 명 중 두 명이 맞혀야 해요', rushDesc: '꾸준히 풀어야 잡아요' },
-  hard: { id: 'hard', label: '매운 맛', target: 0.8, desc: '다섯 명 중 네 명이 맞혀야 해요', rushDesc: '모두 집중해야 잡아요' },
+  easy: { id: 'easy', label: '쉬움', target: 0.5, desc: '반의 절반이 맞히면 이겨요' },
+  normal: { id: 'normal', label: '보통', target: 0.65, desc: '세 명 중 두 명이 맞혀야 해요' },
+  hard: { id: 'hard', label: '어려움', target: 0.8, desc: '다섯 명 중 네 명이 맞혀야 해요' },
 }
 // 치명타 — 반의 80% 이상이 맞히면 피해가 1.5배
 export const CRIT_RATE = 0.8
@@ -51,61 +51,81 @@ export function pickRaidQuestions({ sets, count = 15, seed = 1 }) {
 }
 
 // ─── 보스 ───
-// 단원 이름에 맞는 보스. 여러 단원을 섞으면 단원마다 다른 보스가 나온다.
-const BOSS_BY_UNIT = [
-  [/직육면체/, '🧊', '상자 골렘'],
-  [/평균과 가능성/, '🎲', '주사위 마왕'],
-  [/소수의 곱셈/, '🫧', '소수점 슬라임'],
-  [/합동과 대칭/, '🦋', '거울 나비'],
-  [/분수의 곱셈/, '🍕', '조각 도깨비'],
-  [/분수의 덧셈/, '🦇', '분수 박쥐'],
-  [/약분과 통분/, '🦀', '약분 게'],
-  [/다각형의 넓이/, '🦖', '넓이 공룡'],
-  [/곱셈구구/, '🐙', '구구단 문어'],
-  [/방언|국어/, '🦜', '사투리 앵무새'],
-  [/유교|조선|사회|역사/, '👹', '역사 도깨비'],
-  [/과학/, '🧪', '실험실 유령'],
-  [/영어/, '👽', '알파벳 외계인'],
+// 단원과 상관없이 판마다 다른 보스가 나온다(같은 보스만 보면 금방 질린다).
+// 뒤로 갈수록 센 보스 — tier 1(문지기) → 2(강적) → 3(용). 마지막 보스는 언제나 용이다.
+// art: 그림 파일 이름(src/assets/raid/art/boss-*.png), emoji: 그림을 못 쓸 때의 글자
+export const BOSS_ROSTER = [
+  { art: 'stone_golem', name: '바위 골렘', tier: 1, emoji: '🗿' },
+  { art: 'crystal_golem', name: '수정 골렘', tier: 1, emoji: '💎' },
+  { art: 'gargoyle', name: '석상 가고일', tier: 1, emoji: '🦇' },
+  { art: 'cursed_skull', name: '저주받은 해골', tier: 1, emoji: '💀' },
+  { art: 'evil_eye', name: '파멸의 눈', tier: 1, emoji: '👁️' },
+  { art: 'kraken', name: '심해의 크라켄', tier: 1, emoji: '🦑' },
+  { art: 'iron_golem', name: '강철 골렘', tier: 1, emoji: '🤖' },
+  { art: 'hydra', name: '다섯 머리 히드라', tier: 2, emoji: '🐍' },
+  { art: 'lich', name: '고대 리치', tier: 2, emoji: '☠️' },
+  { art: 'molten_gargoyle', name: '용암 가고일', tier: 2, emoji: '🌋' },
+  { art: 'ice_fiend', name: '서리 마수', tier: 2, emoji: '🧊' },
+  { art: 'shadow_fiend', name: '그림자 마수', tier: 2, emoji: '🌑' },
+  { art: 'sentinel', name: '용광로 파수꾼', tier: 2, emoji: '🔥' },
+  { art: 'fire_giant', name: '화염 거인', tier: 2, emoji: '👹' },
+  { art: 'iron_giant', name: '강철 거인', tier: 2, emoji: '⚙️' },
+  { art: 'dark_knight', name: '암흑 기사', tier: 2, emoji: '⚔️' },
+  { art: 'dragon', name: '고대룡', tier: 3, emoji: '🐉' },
+  { art: 'ice_dragon', name: '빙룡', tier: 3, emoji: '🐉' },
+  { art: 'storm_dragon', name: '폭풍룡', tier: 3, emoji: '🐉' },
+  { art: 'shadow_dragon', name: '암흑룡', tier: 3, emoji: '🐉' },
+  { art: 'golden_dragon', name: '황금룡', tier: 3, emoji: '🐉' },
+  { art: 'bone_dragon', name: '해골룡', tier: 3, emoji: '🐉' },
+  { art: 'iron_dragon', name: '강철룡', tier: 3, emoji: '🐉' },
+  { art: 'fire_dragon', name: '화염룡', tier: 3, emoji: '🐉' },
+  { art: 'quicksilver_dragon', name: '은빛 뱀룡', tier: 3, emoji: '🐉' },
 ]
-const GENERIC = ['🐲', '문제 드래곤']
-const STAGE_TITLE = { 1: [''], 2: ['', ' 대왕'], 3: ['아기 ', '', ' 대왕'] } // 단계가 오를수록 세진다
-
-export function bossOf(unit, stage = 0, stages = 1) {
-  const hit = BOSS_BY_UNIT.find(([re]) => re.test(unit || ''))
-  const [emoji, name] = hit ? [hit[1], hit[2]] : GENERIC
-  const title = STAGE_TITLE[stages] || STAGE_TITLE[3]
-  const t = title[Math.min(stage, title.length - 1)]
-  return { emoji, name: t.endsWith(' ') ? t + name : name + t }
+// 보스 n마리의 단계 — 마지막은 3, 그 앞은 절반씩 1과 2
+export function bossTiers(n) {
+  return Array.from({ length: n }, (_, i) => (i === n - 1 ? 3 : i < (n - 1) / 2 ? 1 : 2))
+}
+// 보스 n마리를 고른다 — 같은 seed면 언제나 같은 보스(새로고침해도 그대로), 한 판 안에서는 겹치지 않는다
+export function pickBosses(n, seed = 1) {
+  const rnd = seededRandom(seed)
+  const pools = {}
+  for (const t of [1, 2, 3]) pools[t] = shuffled(BOSS_ROSTER.filter((b) => b.tier === t), rnd)
+  return bossTiers(n).map((t, i) => {
+    if (!pools[t].length) pools[t] = shuffled(BOSS_ROSTER.filter((b) => b.tier === t), rnd)
+    const b = pools[t].shift()
+    return { art: b.art, name: b.name, emoji: b.emoji, tier: b.tier, final: i === n - 1 }
+  })
 }
 
-// 문제를 보스에게 나눈다 — 돌려주는 것: [{ name, emoji, unit, from, to }] (from 이상 to 미만, 빈틈없이 이어진다)
+// 문제를 보스에게 나눈다 — 돌려주는 것: [{ name, art, emoji, tier, final, unit, from, to }] (from 이상 to 미만, 빈틈없이 이어진다)
 // · 단원이 2~6개면 단원마다 보스 한 마리
-// · 단원이 하나(또는 너무 많으면) 문제를 셋으로 나눠 아기 → 보통 → 대왕
-export function planBosses(questions) {
+// · 단원이 하나(또는 너무 많으면) 문제를 셋으로 나눠 보스 세 마리
+// seed: 어떤 보스가 나올지 정한다(판마다 다르게)
+export function planBosses(questions, seed = 1) {
   const n = questions.length
   if (!n) return []
   const units = [...new Set(questions.map((q) => q.unit || ''))]
+  let parts = null
   if (units.length >= 2 && units.length <= 6) {
     const out = []
     let from = 0
     for (const u of units) {
       let to = from
       while (to < n && (questions[to].unit || '') === u) to++
-      if (to > from) out.push({ ...bossOf(u), unit: u, from, to })
+      if (to > from) out.push({ unit: u, from, to })
       from = to
     }
     // 단원이 차례대로 모여 있지 않으면(섞인 목록) 단계 보스로
-    if (from === n && out.length === units.length) return out
+    if (from === n && out.length === units.length) parts = out
   }
-  const stages = n >= 9 ? 3 : n >= 6 ? 2 : 1
-  const unit = units.length === 1 ? units[0] : ''
-  const out = []
-  for (let s = 0; s < stages; s++) {
-    const from = Math.round((n * s) / stages)
-    const to = Math.round((n * (s + 1)) / stages)
-    out.push({ ...bossOf(unit, s, stages), unit, from, to })
+  if (!parts) {
+    const stages = n >= 9 ? 3 : n >= 6 ? 2 : 1
+    const unit = units.length === 1 ? units[0] : ''
+    parts = []
+    for (let s = 0; s < stages; s++) parts.push({ unit, from: Math.round((n * s) / stages), to: Math.round((n * (s + 1)) / stages) })
   }
-  return out
+  const who = pickBosses(parts.length, seed)
+  return parts.map((part, i) => ({ ...who[i], ...part }))
 }
 
 export const bossHp = (players, questionCount, target) => Math.max(1, Math.round(players * questionCount * target))
@@ -162,7 +182,7 @@ export function applyRound(board, r, qi) {
 // players: [{ id, name, avatar, joinedAt }], board: 점수판
 export function rankRaid(players, board = {}) {
   const list = players
-    .map((p) => ({ id: p.id, name: p.name, avatar: p.avatar, joinedAt: p.joinedAt || 0, score: board[p.id]?.s || 0, best: board[p.id]?.b || 0 }))
+    .map((p) => ({ id: p.id, name: p.name, avatar: p.avatar, hero: p.hero || null, joinedAt: p.joinedAt || 0, score: board[p.id]?.s || 0, best: board[p.id]?.b || 0 }))
     .sort((a, b) => b.score - a.score || b.best - a.best || a.joinedAt - b.joinedAt)
   return list.map((p) => ({ ...p, rank: 1 + list.filter((o) => o.score > p.score).length }))
 }
@@ -204,18 +224,18 @@ const pickLine = (arr, n) => arr[Math.abs(n | 0) % arr.length]
 // 정답 공개 때 — 판정 결과(stats)에 따라
 export function bossLine(st, qi = 0) {
   if (!st) return ''
-  if (st.defeated) return pickLine(['으아악…! 내가 지다니…', '분하다…! 너희가 이겼다!', '이럴 수가… 완전히 졌어!'], qi)
-  if (st.escaped) return pickLine(['흥! 오늘은 이만 봐주지!', '다음엔 각오해라! 후다닥!', '휴… 겨우 살았다!'], qi)
-  if (!(st.damage > 0)) return pickLine(['하하하! 하나도 안 아프다!', '어라? 아무 일도 없는데?'], qi)
-  if (st.crit) return pickLine(['아야야! 너무 아파!', '한꺼번에 덤비다니… 반칙이야!', '이, 이럴 수가!'], qi)
-  if (st.players > 0 && st.correct / st.players >= 0.5) return pickLine(['제법인데…?', '꽤 아프군…!', '윽! 방심했다!'], qi)
-  return pickLine(['그 정도로는 안 쓰러져!', '아직 멀었다!', '조금 따끔하군!'], qi)
+  if (st.defeated) return pickLine(['크윽…! 내가… 지다니…', '이 힘… 인정하지 않을 수 없군.', '훌륭하다. 너희의 승리다…'], qi)
+  if (st.escaped) return pickLine(['오늘은 여기까지다. 다음은 없다.', '시간이 날 살렸군. 다시 만나자.', '아직 나를 쓰러뜨리기엔 이르다.'], qi)
+  if (!(st.damage > 0)) return pickLine(['그게 전부인가?', '스치지도 않았다.'], qi)
+  if (st.crit) return pickLine(['크아악…! 한꺼번에…!', '이 정도일 줄은…!', '방어가… 뚫렸다!'], qi)
+  if (st.players > 0 && st.correct / st.players >= 0.5) return pickLine(['제법이군.', '꽤 날카롭다…!', '방심했다…!'], qi)
+  return pickLine(['그 정도로는 쓰러지지 않는다.', '아직 멀었다.', '조금 따끔했을 뿐이다.'], qi)
 }
 // 문제를 푸는 동안 — 새 보스의 첫 문제, 체력이 얼마 안 남았을 때만
 export function bossTaunt(boss, qi = 0) {
   if (!boss) return ''
-  if (boss.maxHp > 0 && boss.hp / boss.maxHp <= 0.3) return pickLine(['헉… 헉… 아직이야!', '조, 조금만 더 버티면…!'], qi)
-  if (qi === boss.from) return pickLine(['나를 이길 수 있을까?', '어디 한번 맞혀 봐라!', '덤벼라, 용사들아!'], boss.index || 0)
+  if (boss.maxHp > 0 && boss.hp / boss.maxHp <= 0.3) return pickLine(['아직… 끝나지 않았다…!', '여기서 물러설 수는 없다!'], qi)
+  if (qi === boss.from) return pickLine(['나를 넘을 수 있겠느냐.', '어디, 실력을 보여 봐라.', '오너라, 도전자들이여.'], boss.index || 0)
   return ''
 }
 // 보스가 화난 상태인지(체력 30% 이하) — 붉게 달아오르고 더 빨리 움직인다
@@ -229,8 +249,12 @@ export const RAID_MODES = {
   rush: { id: 'rush', label: '⚡ 각자 속도로', desc: '자기 속도로 풀고, 맞힐 때마다 바로 공격해요' },
   sync: { id: 'sync', label: '📺 다 같이 한 문제씩', desc: 'TV에 뜬 같은 문제를 함께 풀어요' },
 }
-export const RUSH_SECS = [120, 180, 300] // 보스 한 마리의 제한 시간
-export const RUSH_PER_BOSS = 30 // 보스 한 마리가 가진 문제 수(학생마다 차례가 다르다)
+export const RUSH_SECS = [180, 300, 480, 600] // 보스 한 마리의 제한 시간
+// 보스 체력 = 학생 수 × '한 명이 맞혀야 하는 문제 수' — 반이 몇 명이든 한 명이 푸는 양은 같다
+export const RUSH_QUOTAS = [6, 10, 15, 20]
+export const RUSH_QUOTA = 10
+// 보스 한 마리가 가진 문제 수(학생마다 차례가 다르다) — 빨리 푸는 친구도 같은 문제를 다시 만나지 않을 만큼
+export const rushPool = (quota = RUSH_QUOTA) => Math.max(30, Math.min(60, Math.round(quota * 4)))
 export const SPECIAL_EVERY = 3 // 연속 정답 3번마다 필살기(+1)
 
 // ─── 마구 찍기 막기 ───
@@ -251,12 +275,26 @@ export function expectedSecs(q) {
   const base = q.type === 'true_false' ? 8 : q.type === 'multiple_choice' ? 14 : 28
   return base + (q.figure ? 5 : 0) + Math.min(10, Math.floor(String(q.question || '').length / 20))
 }
-// 보스 체력 = 학생 수 × (제한 시간 동안 한 명이 풀 만한 문제 수) × 목표 정답률 × (맞힌 답 하나의 평균 피해).
-// 평균 피해에는 필살기(연속 3번마다 +1 → 답 하나에 0.3쯤)를 더한다. 적어도 학생 수만큼은 된다(한 명이 한 번씩은 맞혀야 잡는다).
-export function rushHp(players, pool, secs, target) {
+// 맞힌 답 하나의 평균 피해 — 기본 피해에 필살기(연속 3번마다 +1 → 답 하나에 0.3쯤)를 더한다
+export function avgDamage(pool) {
+  return (pool.length ? pool.reduce((n, q) => n + baseDamage(q), 0) / pool.length : 1) + 0.3
+}
+// 보스 체력 = 학생 수 × 한 명이 맞혀야 하는 문제 수(quota) × 맞힌 답 하나의 평균 피해. 적어도 학생 수만큼.
+export function rushHp(players, pool, quota = RUSH_QUOTA) {
+  return Math.max(1, players, Math.round(players * quota * avgDamage(pool)))
+}
+// 제한 시간 동안 한 명이 풀 만한 문제 수 — 설정 화면에서 '빠듯한지 넉넉한지'를 알려 줄 때 쓴다
+export function rushReach(pool, secs) {
   const avg = pool.length ? pool.reduce((n, q) => n + expectedSecs(q), 0) / pool.length : 20
-  const per = (pool.length ? pool.reduce((n, q) => n + baseDamage(q), 0) / pool.length : 1) + 0.3
-  return Math.max(1, players, Math.round(players * (secs / (avg + 2)) * target * per))
+  return secs / (avg + 2)
+}
+// 한 명당 quota문제를 secs초 안에 맞히기가 얼마나 빠듯한가 — 풀 만한 문제 수의 몇 %를 맞혀야 하는지로
+export function rushPace(pool, secs, quota) {
+  const need = quota / Math.max(1, rushReach(pool, secs))
+  if (need <= 0.5) return { id: 'easy', label: '넉넉해요', need }
+  if (need <= 0.75) return { id: 'normal', label: '알맞아요', need }
+  if (need <= 1) return { id: 'hard', label: '빠듯해요', need }
+  return { id: 'extreme', label: '아주 빠듯해요', need }
 }
 
 function hashText(text) {
@@ -303,7 +341,7 @@ export const rushDealt = (players, bossIndex) => players.reduce((n, p) => n + (p
 export function rankRush(players, bossIndex = null) {
   const dmg = (p) => (bossIndex == null ? p.d || 0 : p.bd?.[String(bossIndex)] || 0)
   const list = players
-    .map((p) => ({ id: p.id, name: p.name, avatar: p.avatar, joinedAt: p.joinedAt || 0, score: dmg(p), right: p.s || 0, tried: p.t || 0, best: p.b || 0 }))
+    .map((p) => ({ id: p.id, name: p.name, avatar: p.avatar, hero: p.hero || null, joinedAt: p.joinedAt || 0, score: dmg(p), right: p.s || 0, tried: p.t || 0, best: p.b || 0 }))
     .sort((a, b) => b.score - a.score || b.right - a.right || a.joinedAt - b.joinedAt)
   return list.map((p) => ({ ...p, rank: 1 + list.filter((o) => o.score > p.score).length }))
 }
@@ -316,10 +354,10 @@ export function rushAccuracy(players) {
 
 // 싸우는 동안 보스가 가끔 하는 말 — 남은 체력(0~1)과 남은 시간에 따라. 반 전체에게 하는 말이다.
 export function rushTaunt(frac, leftSecs, n = 0) {
-  if (leftSecs <= 20 && frac > 0.3) return pickLine(['조금만 버티면 내가 이긴다!', '시간이 없을 텐데? 흐흐!'], n)
-  if (frac <= 0.3) return pickLine(['아, 안 돼…! 그만!', '이럴 수가…! 힘이 빠진다!', '잠깐, 잠깐! 쉬었다 하자!'], n)
-  if (frac <= 0.7) return pickLine(['윽… 제법인데?', '어디서 이런 힘이…!', '아직 안 끝났다!'], n)
-  return pickLine(['덤벼라, 꼬마 용사들!', '그 정도로는 간지럽지도 않다!', '이 문제들을 풀 수 있겠느냐?'], n)
+  if (leftSecs <= 20 && frac > 0.3) return pickLine(['시간은 내 편이다.', '곧 끝이다. 버티기만 하면 된다.'], n)
+  if (frac <= 0.3) return pickLine(['크윽… 힘이 빠진다…!', '이럴 리가 없다…!', '아직이다… 아직 쓰러지지 않는다!'], n)
+  if (frac <= 0.7) return pickLine(['제법이군.', '이 힘은 어디서…!', '아직 끝나지 않았다.'], n)
+  return pickLine(['오너라, 도전자들이여!', '그 정도로는 흠집도 나지 않는다.', '이 문제들을 넘을 수 있겠느냐.'], n)
 }
 // 끝난 뒤 칭찬 — 빠른 친구만이 아니라 정확한 친구·꾸준한 친구도 이름이 불리게.
 // ranking: [{ id, name, score, right, tried, best }] → [{ icon, title, names, text }]

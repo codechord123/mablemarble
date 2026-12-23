@@ -17,6 +17,20 @@ function ensureCtx() {
   }
 }
 
+// 브라우저가 소리를 막아 둔 상태(suspended)로 만들어졌으면, 화면을 누르거나 키를 칠 때 풀어 준다
+function resume() {
+  if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {})
+}
+if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+  window.addEventListener('pointerdown', resume, true)
+  window.addEventListener('keydown', resume, true)
+}
+
+// 다른 소리 모듈(보스전 음악·효과음)이 같은 오디오 장치를 쓴다
+export function getAudioContext() {
+  return ensureCtx()
+}
+
 function tone(freq, duration = 200, type = 'sine', volume = 0.08, delay = 0) {
   const c = ensureCtx()
   if (!c || muted) return

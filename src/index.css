@@ -929,6 +929,8 @@ body {
     linear-gradient(180deg, #1e1548 0%, #15102e 60%, #0d0a1f 100%);
 }
 /* 보스 — 그림 글자를 크게. 상태마다 움직임이 다르다 */
+/* 픽셀 그림 — 흐려지지 않고 또렷하게 키운다. 글자 크기(em)에 맞춰 그려서 글줄 안에도 들어간다 */
+.raid-pix { display: inline-block; vertical-align: -0.2em; image-rendering: pixelated; image-rendering: crisp-edges; image-rendering: pixelated; object-fit: contain; user-select: none; -webkit-user-drag: none; }
 .raid-boss { display: inline-block; filter: drop-shadow(0 12px 18px rgba(0, 0, 0, 0.45)); }
 .raid-boss-idle { animation: raid-float 3s ease-in-out infinite; }
 /* 체력이 얼마 안 남음 — 붉게 달아오르고 빨리 움직인다 */

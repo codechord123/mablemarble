@@ -5,6 +5,8 @@ import FractionInput from '../ui/FractionInput.jsx'
 import { HEROES, heroById, heroOf } from '../../data/raidHeroes.js'
 import { shakeEl } from '../../utils/juice.js'
 import { flyEmoji, popText, spark, buzz } from '../../raid/raidFx.js'
+import { BossArt, HeroArt, shotOf } from '../../raid/raidArt.jsx'
+import { raidSfx } from '../../raid/raidAudio.js'
 import RaidPlayerRush from './RaidPlayerRush.jsx'
 import { useAccount } from '../../account/store.js'
 import { sfx } from '../../utils/sounds.js'
@@ -17,6 +19,12 @@ import { useRemaining, HpBar, Boss, HeroPicker, PlayerEnd } from './raidUi.jsx'
 const CIRCLED = ['①', '②', '③', '④', '⑤', '⑥']
 const CHOICE_BG = ['#e5484d', '#3e63dd', '#2f9e5f', '#e8a317', '#8e4ec6', '#0d9488']
 const HERO_KEY = 'boomarble_raid_hero'
+// '기사로' · '도적으로' — 받침에 맞는 조사를 붙인다
+function withRo(name) {
+  const c = name.charCodeAt(name.length - 1) - 0xac00
+  const jong = c >= 0 && c < 11172 ? c % 28 : 0
+  return `${name}${jong === 0 || jong === 8 ? '로' : '으로'}`
+}
 // 지난번에 고른 캐릭터(없으면 아무거나 하나 — 다들 첫 칸만 고르지 않게)
 function recallHero() {
   try {
@@ -59,7 +67,7 @@ export default function RaidPlayer({ onQuit }) {
       }
       setCode(n)
       setJoined({ ...res.me, mode: res.raid.mode || 'sync', key: res.key })
-      sfx.select()
+      raidSfx.join()
     } catch (e) {
       setErr(e.message || '들어가지 못했어요.')
       saveRoom(JOIN_KEY, null)
@@ -86,7 +94,7 @@ export default function RaidPlayer({ onQuit }) {
     return (
       <div className="raid-bg flex min-h-[100dvh] flex-col items-center justify-center px-5 py-6 text-white">
         <div className="w-full max-w-sm text-center">
-          <h1 className="text-3xl font-black">🐲 반 전체 보스전</h1>
+          <h1 className="text-3xl font-black">⚔️ 반 전체 보스전</h1>
           <p className="mt-1 text-sm font-semibold text-white/70">TV에 나온 입장 번호 4자리를 넣어요</p>
           <input
             value={code}
@@ -120,7 +128,7 @@ export default function RaidPlayer({ onQuit }) {
           />
           {err && <p className="mt-3 rounded-xl bg-rose-500/25 px-3 py-2 text-sm font-bold text-rose-100">{err}</p>}
           <button onClick={() => join()} disabled={busy} className="mt-4 w-full rounded-2xl bg-amber-400 py-4 text-xl font-black text-amber-950 shadow-lg disabled:opacity-60">
-            {busy ? '들어가는 중…' : `${(heroById(heroId) || HEROES[0]).emoji} 입장하기`}
+            {busy ? '들어가는 중…' : `${withRo((heroById(heroId) || HEROES[0]).name)} 입장하기`}
           </button>
           <button onClick={onQuit} className="mt-4 text-sm font-bold text-white/60">← 돌아가기</button>
         </div>
@@ -197,11 +205,14 @@ function Playing({ code, pid, self, onLeave, onKicked }) {
     if (phase !== 'reveal' || seenReveal.current === qi) return
     seenReveal.current = qi
     if (mine?.q === qi && mine.ok) {
-      sfx.correct()
+      raidSfx.correct()
+      raidSfx.shot(hero.sound)
       buzz(35)
       flyEmoji(answerEl.current, bossEl.current, hero.weapon, {
+        ...shotOf(hero),
         duration: 420,
         onHit: (pt) => {
+          raidSfx.hit()
           const at = pt || bossEl.current
           spark(at, { size: 90 })
           popText(at, '−1', { size: 32, rise: 60 })
@@ -209,7 +220,7 @@ function Playing({ code, pid, self, onLeave, onKicked }) {
         },
       })
     } else {
-      sfx.wrong()
+      raidSfx.wrong()
       if (mine?.q === qi) {
         shakeEl(answerEl.current)
         buzz(80)
@@ -221,7 +232,8 @@ function Playing({ code, pid, self, onLeave, onKicked }) {
   const bossIdx = boss?.index ?? -1
   useEffect(() => {
     if (bossIdx < 0 || !boss) return
-    setToast({ emoji: boss.emoji, name: boss.name, key: bossIdx })
+    setToast({ boss, name: boss.name, key: bossIdx })
+    if (phase !== 'lobby' && phase !== 'end') raidSfx.bossAppear(true)
     const t = setTimeout(() => setToast(null), 2800)
     return () => clearTimeout(t)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -262,7 +274,7 @@ function Playing({ code, pid, self, onLeave, onKicked }) {
   if (!raid)
     return (
       <div className="raid-bg grid min-h-[100dvh] place-items-center text-white">
-        <div className="text-5xl">🐲</div>
+        <div className="text-5xl">⚔️</div>
       </div>
     )
 
@@ -274,8 +286,8 @@ function Playing({ code, pid, self, onLeave, onKicked }) {
   return (
     <div className="raid-bg flex min-h-[100dvh] flex-col text-white">
       <header className="flex items-center gap-2 px-4 py-3">
-        <span className="shrink-0 whitespace-nowrap text-lg font-black">🐲 {code}</span>
-        <span className="min-w-0 truncate text-sm font-bold text-white/70">{me?.avatar} {me?.name}</span>
+        <span className="shrink-0 whitespace-nowrap text-lg font-black">⚔️ {code}</span>
+        <span className="min-w-0 truncate text-sm font-bold text-white/70"><HeroArt p={self} scale={1.5} /> {me?.name}</span>
         <span className="ml-auto shrink-0 rounded-full bg-amber-400/20 px-2.5 py-1 text-sm font-black text-amber-200" data-testid="raid-score">⭐ {me.score}점</span>
         {me.streak >= 2 && <span className="shrink-0 rounded-full bg-rose-500/30 px-2.5 py-1 text-sm font-black text-rose-100">🔥 {me.streak}연속</span>}
         <SoundMini />
@@ -283,14 +295,14 @@ function Playing({ code, pid, self, onLeave, onKicked }) {
       {err && <p className="mx-4 rounded-xl bg-rose-500/25 px-3 py-2 text-sm font-bold text-rose-100">{err}</p>}
       {toast && phase !== 'lobby' && phase !== 'end' && (
         <div key={toast.key} className="pointer-events-none fixed inset-x-0 top-3 z-[61] flex justify-center px-4">
-          <div className="raid-toast rounded-2xl bg-rose-600 px-5 py-2.5 text-lg font-black shadow-2xl">⚠️ 보스 등장! {toast.emoji} {toast.name}</div>
+          <div className="raid-toast rounded-2xl bg-rose-600 px-5 py-2.5 text-lg font-black shadow-2xl">⚠️ 보스 등장! <BossArt boss={toast.boss} scale={1.5} /> {toast.name}</div>
         </div>
       )}
 
       <main className="flex flex-1 flex-col px-4 pb-6">
         {phase === 'lobby' && (
           <div className="flex flex-1 flex-col items-center justify-center text-center">
-            <div className="raid-boss-idle text-7xl">{me?.avatar || hero.emoji}</div>
+            <div className="raid-boss-idle text-7xl"><HeroArt p={self} scale={1.4} /></div>
             <p className="mt-3 text-2xl font-black">{hero.name} 입장 완료!</p>
             <p className="mt-1 font-bold text-white/70">TV를 보세요. 곧 보스가 나타나요.</p>
             <p className="mt-4 rounded-2xl bg-white/10 px-5 py-3 text-sm font-bold text-white/85">{hero.weapon} 문제를 맞히면 보스를 공격해요. 틀려도 다음 문제에서 또 공격할 수 있어요.</p>
@@ -306,9 +318,9 @@ function Playing({ code, pid, self, onLeave, onKicked }) {
               <div ref={bossEl}>
                 <Boss
                   key={`${qi}:${phase === 'reveal' ? hitKey : 0}`}
-                  emoji={boss.emoji}
+                  boss={boss}
                   state={phase === 'reveal' && st ? (st.defeated ? 'down' : st.escaped ? 'away' : st.damage > 0 ? 'hit' : 'laugh') : boss.hp / (boss.maxHp || 1) <= 0.3 ? 'rage' : 'idle'}
-                  className="text-4xl"
+                  className="text-5xl"
                 />
               </div>
               <div className="min-w-0 flex-1">

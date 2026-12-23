@@ -1,6 +1,9 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useAccount } from '../../account/store.js'
 import { readSaved, HOST_KEY, JOIN_KEY } from '../../raid/raidStore.js'
+import { holdMusic } from '../../utils/bgm.js'
+import { preloadRaidAudio } from '../../raid/raidAudio.js'
+import { BossArt } from '../../raid/raidArt.jsx'
 import RaidHost from './RaidHost.jsx'
 import RaidPlayer from './RaidPlayer.jsx'
 
@@ -9,6 +12,12 @@ export default function RaidHome({ onBack }) {
   const me = useAccount((s) => s.me)
   // 들어가 있던 방이 있으면(새로고침) 바로 그 화면으로
   const [mode, setMode] = useState(() => (readSaved(JOIN_KEY) ? 'play' : null))
+  // 보스전에는 전투 음악이 따로 있다 — 여기 있는 동안 지도 음악은 멈춰 둔다. 효과음은 미리 받아 둔다.
+  useEffect(() => {
+    holdMusic(true)
+    preloadRaidAudio()
+    return () => holdMusic(false)
+  }, [])
   if (mode === 'host') return <RaidHost onBack={() => setMode(null)} />
   if (mode === 'play') return <RaidPlayer onQuit={() => setMode(null)} />
   const hosting = readSaved(HOST_KEY)
@@ -16,13 +25,13 @@ export default function RaidHome({ onBack }) {
   return (
     <div className="raid-bg flex min-h-[100dvh] flex-col items-center justify-center px-5 py-8 text-white">
       <div className="w-full max-w-md text-center">
-        <div className="raid-boss raid-boss-idle text-7xl">🐲</div>
+        <div className="raid-boss raid-boss-idle text-[9rem] leading-none"><BossArt boss={{ art: 'dragon' }} /></div>
         <h1 className="mt-2 text-3xl font-black">반 전체 보스전</h1>
         <p className="mt-2 text-sm font-semibold leading-relaxed text-white/70">
-          반 전체가 힘을 모아 보스를 물리쳐요. 문제를 맞힌 친구 수만큼 보스 체력이 깎여요. 틀려도 탈락하지 않아요!
+          반 전체가 공격대가 되어 보스를 쓰러뜨려요. 문제를 맞힐 때마다 보스 체력이 깎여요. 틀려도 탈락은 없어요.
         </p>
         <button onClick={() => setMode('play')} className="mt-6 w-full rounded-2xl bg-amber-400 py-4 text-xl font-black text-amber-950 shadow-lg active:scale-[0.99]">
-          🎮 번호로 들어가기
+          ⚔️ 번호로 들어가기
           <span className="block text-xs font-bold opacity-80">TV에 나온 번호 4자리</span>
         </button>
         {canHost && (

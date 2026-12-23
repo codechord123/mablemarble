@@ -1,8 +1,10 @@
 import { describe, it, expect } from 'vitest'
+import { existsSync } from 'node:fs'
+import { HEROES, heroById, heroOf } from '../src/data/raidHeroes.js'
 import { BUNDLED_SETS } from '../src/data/bundledSets.js'
 import {
-  pickRaidQuestions, planBosses, bossOf, bossHp, judgeRaid, raidDamage, applyRound, rankRaid, boardAccuracy, raidGrade, publicQuestion, answerText, bossLine, bossTaunt, bossRaging,
-  expectedSecs, rushHp, baseDamage, rushOrder, rushAnswer, rushDealt, rankRush, rushAccuracy, SPECIAL_EVERY, stunMs, readLockMs, rushTaunt, rushAwards,
+  pickRaidQuestions, planBosses, pickBosses, bossTiers, BOSS_ROSTER, bossHp, judgeRaid, raidDamage, applyRound, rankRaid, boardAccuracy, raidGrade, publicQuestion, answerText, bossLine, bossTaunt, bossRaging,
+  expectedSecs, rushHp, avgDamage, rushPool, rushReach, rushPace, RUSH_QUOTAS, RUSH_QUOTA, RUSH_SECS, baseDamage, rushOrder, rushAnswer, rushDealt, rankRush, rushAccuracy, SPECIAL_EVERY, stunMs, readLockMs, rushTaunt, rushAwards,
   RAID_LEVELS, CRIT_RATE,
 } from '../src/utils/bossRaid.js'
 
@@ -47,10 +49,11 @@ describe('보스전 · 보스 나누기', () => {
     for (let i = 1; i < bosses.length; i++) expect(bosses[i].from).toBe(bosses[i - 1].to)
     for (const b of bosses) expect(b.to).toBeGreaterThan(b.from)
   }
-  it('한 단원이면 아기 → 보통 → 대왕 세 단계', () => {
+  it('한 단원이면 세 단계 — 문지기 → 강적 → 용', () => {
     const qs = pickRaidQuestions({ sets: [setOf('bundled:cuboid-5-2-ch5')], count: 15, seed: 1 })
     const bosses = planBosses(qs)
-    expect(bosses.map((b) => b.name)).toEqual(['아기 상자 골렘', '상자 골렘', '상자 골렘 대왕'])
+    expect(bosses.map((b) => b.tier)).toEqual([1, 2, 3])
+    expect(new Set(bosses.map((b) => b.name)).size).toBe(3)
     expect(bosses.map((b) => b.to - b.from)).toEqual([5, 5, 5])
     covers(bosses, 15)
   })
@@ -62,14 +65,55 @@ describe('보스전 · 보스 나누기', () => {
     expect(bosses.map((b) => b.unit)).toEqual(MATH52.map((s) => s.name))
     covers(bosses, 20)
   })
-  it('문제가 적으면 보스도 적게, 모르는 단원은 문제 드래곤', () => {
+  it('문제가 적으면 보스도 적게', () => {
     const q = (i) => ({ id: 'x' + i, unit: '내가 올린 세트', difficulty: 1, category: 'a' })
     expect(planBosses(Array.from({ length: 5 }, (_, i) => q(i))).length).toBe(1)
     expect(planBosses(Array.from({ length: 7 }, (_, i) => q(i))).length).toBe(2)
     expect(planBosses([]).length).toBe(0)
-    expect(bossOf('내가 올린 세트').name).toBe('문제 드래곤')
-    expect(bossOf('🏯 사회 5-2 · 2단원 (1) 유교 문화와 조선 사회').name).toBe('역사 도깨비')
     covers(planBosses(Array.from({ length: 10 }, (_, i) => q(i))), 10)
+  })
+  it('보스는 판마다 다르게 — 한 판 안에서는 겹치지 않고, 뒤로 갈수록 세고, 마지막은 언제나 용', () => {
+    expect(bossTiers(1)).toEqual([3])
+    expect(bossTiers(3)).toEqual([1, 2, 3])
+    expect(bossTiers(6)).toEqual([1, 1, 1, 2, 2, 3])
+    const firsts = new Set()
+    const lasts = new Set()
+    for (let seed = 1; seed <= 60; seed++) {
+      for (const n of [1, 2, 3, 5, 6]) {
+        const list = pickBosses(n, seed)
+        expect(list.length).toBe(n)
+        expect(new Set(list.map((b) => b.art)).size).toBe(n)
+        expect(list.map((b) => b.tier)).toEqual(bossTiers(n))
+        expect(list.at(-1).final).toBe(true)
+        expect(list.at(-1).name).toMatch(/룡$/)
+        expect(list.slice(0, -1).every((b) => !b.final)).toBe(true)
+      }
+      firsts.add(pickBosses(3, seed)[0].name)
+      lasts.add(pickBosses(3, seed)[2].name)
+    }
+    // 여러 판을 하면 여러 보스를 만난다(예전에는 늘 같은 보스였다)
+    expect(firsts.size).toBeGreaterThanOrEqual(5)
+    expect(lasts.size).toBeGreaterThanOrEqual(6)
+    expect(pickBosses(3, 77)).toEqual(pickBosses(3, 77)) // 같은 판은 새로고침해도 같은 보스
+    // 문제를 나눈 결과에 보스가 그대로 붙는다
+    const qs = Array.from({ length: 12 }, (_, i) => ({ id: 'x' + i, unit: 'u', difficulty: 1, category: 'a' }))
+    expect(planBosses(qs, 9).map((b) => b.name)).toEqual(pickBosses(3, 9).map((b) => b.name))
+    expect(planBosses(qs, 9).every((b) => b.art && b.emoji && b.unit === 'u')).toBe(true)
+  })
+  it('보스 목록: 이름과 그림이 겹치지 않고, 그림 파일이 모두 있다', () => {
+    expect(new Set(BOSS_ROSTER.map((b) => b.name)).size).toBe(BOSS_ROSTER.length)
+    expect(new Set(BOSS_ROSTER.map((b) => b.art)).size).toBe(BOSS_ROSTER.length)
+    for (const b of BOSS_ROSTER) expect(existsSync(new URL(`../src/assets/raid/art/boss-${b.art}.png`, import.meta.url)), b.art).toBe(true)
+    for (const h of HEROES) {
+      expect(existsSync(new URL(`../src/assets/raid/art/hero-${h.art}.png`, import.meta.url)), h.art).toBe(true)
+      expect(existsSync(new URL(`../src/assets/raid/art/shot-${h.shot}.png`, import.meta.url)), h.shot).toBe(true)
+    }
+    expect(new Set(HEROES.map((h) => h.id)).size).toBe(HEROES.length)
+    // 예전에 고른 캐릭터(이름이 바뀐 것)도 찾는다
+    expect(['sword', 'ninja', 'hero', 'fairy', 'robot', 'mage', 'archer', 'cat'].map((id) => heroById(id)?.id)).toEqual(['knight', 'rogue', 'paladin', 'frost', 'dwarf', 'mage', 'archer', 'cat'])
+    expect(heroById('nobody')).toBe(null)
+    expect(heroOf({ hero: 'ninja' }).id).toBe('rogue')
+    expect(heroOf({}).id).toBe(HEROES[0].id)
   })
 })
 
@@ -185,12 +229,12 @@ describe('보스의 한마디', () => {
   const base = { correct: 5, players: 20, damage: 5, crit: false, defeated: false, escaped: false }
   it('결과마다 다른 말을 한다', () => {
     expect(bossLine(null)).toBe('')
-    expect(bossLine({ ...base, defeated: true })).toMatch(/지다니|이겼다|졌어/)
-    expect(bossLine({ ...base, escaped: true })).toMatch(/봐주지|각오|살았다/)
-    expect(bossLine({ ...base, correct: 0, damage: 0 })).toMatch(/안 아프다|아무 일도/)
-    expect(bossLine({ ...base, correct: 18, damage: 27, crit: true })).toMatch(/아파|반칙|이럴 수가/)
-    expect(bossLine({ ...base, correct: 12, damage: 12 })).toMatch(/제법|아프군|방심/)
-    expect(bossLine(base)).toMatch(/안 쓰러져|멀었다|따끔/)
+    expect(bossLine({ ...base, defeated: true })).toMatch(/지다니|인정|승리/)
+    expect(bossLine({ ...base, escaped: true })).toMatch(/여기까지|다시 만나자|이르다/)
+    expect(bossLine({ ...base, correct: 0, damage: 0 })).toMatch(/전부인가|스치지도/)
+    expect(bossLine({ ...base, correct: 18, damage: 27, crit: true })).toMatch(/한꺼번에|이 정도일|뚫렸다/)
+    expect(bossLine({ ...base, correct: 12, damage: 12 })).toMatch(/제법|날카롭다|방심/)
+    expect(bossLine(base)).toMatch(/쓰러지지 않는다|멀었다|따끔/)
   })
   it('문제 번호가 달라지면 말도 돌아가며 바뀌고, 언제나 글이 있다', () => {
     const said = new Set([0, 1, 2, 3, 4, 5].map((qi) => bossLine({ ...base, crit: true, damage: 30, correct: 20 }, qi)))
@@ -202,7 +246,7 @@ describe('보스의 한마디', () => {
     expect(bossTaunt(null)).toBe('')
     expect(bossTaunt(boss, 5)).not.toBe('')
     expect(bossTaunt(boss, 6)).toBe('')
-    expect(bossTaunt({ ...boss, hp: 15 }, 8)).toMatch(/헉|버티면/)
+    expect(bossTaunt({ ...boss, hp: 15 }, 8)).toMatch(/끝나지 않았다|물러설/)
     expect(bossRaging(boss)).toBe(false)
     expect(bossRaging({ ...boss, hp: 15 })).toBe(true)
     expect(bossRaging({ ...boss, hp: 0 })).toBe(false)
@@ -266,19 +310,60 @@ describe('각자 속도 모드', () => {
     expect(rushAccuracy(players)).toEqual({ tried: 19, right: 15, accuracy: 79 })
     expect(rushAccuracy([])).toEqual({ tried: 0, right: 0, accuracy: 0 })
   })
-  it('보스 체력: 학생 수에 비례하고, 오래 걸리는 문제일수록·시간이 짧을수록 적다', () => {
+  it('보스 체력: 학생 수 × 한 명이 맞혀야 하는 문제 수 — 25명이면 한 명당 정한 만큼 풀어야 잡는다', () => {
+    const easy = Array.from({ length: 30 }, () => ({ type: 'true_false', question: '짧은 문제', difficulty: 1 }))
+    const hard = Array.from({ length: 30 }, () => ({ type: 'short_answer', question: '어려운 문제', difficulty: 3 }))
+    expect(avgDamage(easy)).toBeCloseTo(1.3)
+    expect(avgDamage(hard)).toBeCloseTo(2.3)
+    for (const quota of RUSH_QUOTAS) {
+      // 쉬운 문제(피해 1)만 있을 때: 한 명이 quota문제쯤 맞혀야 한다(필살기 덕에 조금 덜)
+      const hp = rushHp(25, easy, quota)
+      let st = null
+      let n = 0
+      while ((st?.d || 0) * 25 < hp) {
+        st = rushAnswer(st, 0, easy[0], true).stats
+        n++
+      }
+      expect(n).toBeGreaterThanOrEqual(quota - 1)
+      expect(n).toBeLessThanOrEqual(quota + 1)
+    }
+    expect(rushHp(25, easy, 10)).toBe(325)
+    expect(rushHp(50, easy, 10)).toBe(rushHp(25, easy, 10) * 2) // 학생 수에 비례
+    expect(rushHp(25, easy, 20)).toBe(rushHp(25, easy, 10) * 2) // 문제 수에 비례
+    expect(rushHp(25, hard, 10)).toBeGreaterThan(rushHp(25, easy, 10)) // 어려운 문제는 피해가 커서 체력도 많다
+    expect(rushHp(25, easy)).toBe(rushHp(25, easy, RUSH_QUOTA))
+    expect(rushHp(0, [], 10)).toBe(1)
+    expect(rushHp(3, easy, 0)).toBe(3) // 적어도 한 명이 한 번씩은
+    // 예전(25명·3분·보통)에는 한 명이 3~4번 맞히면 끝났다 — 이제 기본값이 그 두 배가 넘는다
+    expect(rushHp(25, easy, RUSH_QUOTA) / 25 / avgDamage(easy)).toBeGreaterThanOrEqual(10)
+  })
+  it('보스 한 마리의 문제 수와 빠듯함 안내', () => {
+    expect(RUSH_QUOTAS.map((q) => rushPool(q))).toEqual([30, 40, 60, 60])
+    expect(rushPool(100)).toBe(60)
+    expect(RUSH_QUOTAS).toContain(RUSH_QUOTA)
     const ox = Array.from({ length: 10 }, () => ({ type: 'true_false', question: '짧은 문제' }))
     const word = Array.from({ length: 10 }, () => ({ type: 'short_answer', figure: {}, question: '아주 긴 문장제 문제 '.repeat(8) }))
     expect(expectedSecs(ox[0])).toBeLessThan(expectedSecs(word[0]))
-    expect(rushHp(25, ox, 180, 0.65)).toBeGreaterThan(rushHp(25, word, 180, 0.65))
-    expect(rushHp(25, ox, 300, 0.65)).toBeGreaterThan(rushHp(25, ox, 120, 0.65))
-    expect(rushHp(50, ox, 180, 0.65)).toBeGreaterThanOrEqual(rushHp(25, ox, 180, 0.65) * 2 - 1)
-    expect(rushHp(25, word, 10, 0.5)).toBe(25) // 아무리 짧아도 한 명이 한 번씩은
-    expect(rushHp(0, [], 180, 0.65)).toBe(1)
-    // 수학 문장제·25명·3분·보통: 한 명이 3~4번 맞히면 잡는 정도
-    const per = rushHp(25, word, 180, 0.65) / 25
-    expect(per).toBeGreaterThan(2)
-    expect(per).toBeLessThan(5)
+    expect(rushReach(ox, 300)).toBeGreaterThan(rushReach(word, 300)) // 짧은 문제는 더 많이 푼다
+    expect(rushReach(ox, 600)).toBeCloseTo(rushReach(ox, 300) * 2)
+    const ids = (pool, secs) => RUSH_QUOTAS.map((q) => rushPace(pool, secs, q).id)
+    expect(ids(word, 180)).toEqual(['extreme', 'extreme', 'extreme', 'extreme'])
+    const rank = { easy: 0, normal: 1, hard: 2, extreme: 3 }
+    for (const pool of [ox, word]) {
+      for (const secs of RUSH_SECS) {
+        const r = ids(pool, secs).map((id) => rank[id])
+        expect(r).toEqual([...r].sort((a, b) => a - b)) // 문제 수를 늘리면 더 빠듯해진다
+      }
+      for (const q of RUSH_QUOTAS) {
+        const r = RUSH_SECS.map((secs) => rank[rushPace(pool, secs, q).id])
+        expect(r).toEqual([...r].sort((a, b) => b - a)) // 시간을 늘리면 덜 빠듯해진다
+      }
+    }
+    expect(rushPace([], 300, 10).label).toBeTruthy()
+    // 실제 단원으로: 수학 문장제는 한 명당 10문제에 8분이 알맞고, 짧은 사회 문제는 넉넉하다
+    const math = setOf('bundled:cuboid-5-2-ch5').questions
+    expect(rushPace(math, 480, RUSH_QUOTA).id).toBe('normal')
+    expect(rushPace(math, 180, RUSH_QUOTA).id).toBe('extreme')
   })
   it('마구 찍기 막기: 연달아 틀릴수록 오래 쉬고, 고르는 문제는 읽을 시간이 지나야 누를 수 있다', () => {
     expect([1, 2, 3, 4, 9].map(stunMs)).toEqual([4000, 8000, 12000, 12000, 12000])
@@ -302,11 +387,11 @@ describe('각자 속도 모드', () => {
     expect(honest).toBeGreaterThan(guess * 1.3)
   })
   it('보스의 말과 끝난 뒤 칭찬', () => {
-    expect(rushTaunt(0.9, 100, 0)).toBe('덤벼라, 꼬마 용사들!')
-    expect(rushTaunt(0.5, 100, 1)).toBe('어디서 이런 힘이…!')
-    expect(rushTaunt(0.2, 100, 0)).toBe('아, 안 돼…! 그만!')
-    expect(rushTaunt(0.2, 10, 0)).toBe('아, 안 돼…! 그만!') // 곧 쓰러질 보스는 큰소리치지 않는다
-    expect(rushTaunt(0.8, 10, 0)).toBe('조금만 버티면 내가 이긴다!')
+    expect(rushTaunt(0.9, 100, 0)).toBe('오너라, 도전자들이여!')
+    expect(rushTaunt(0.5, 100, 1)).toBe('이 힘은 어디서…!')
+    expect(rushTaunt(0.2, 100, 0)).toBe('크윽… 힘이 빠진다…!')
+    expect(rushTaunt(0.2, 10, 0)).toBe('크윽… 힘이 빠진다…!') // 곧 쓰러질 보스는 큰소리치지 않는다
+    expect(rushTaunt(0.8, 10, 0)).toBe('시간은 내 편이다.')
     const ranking = [
       { id: 'a', name: '가', rank: 1, score: 20, right: 12, tried: 20, best: 4 },
       { id: 'b', name: '나', rank: 2, score: 9, right: 7, tried: 7, best: 7 },

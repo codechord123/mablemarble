@@ -1,15 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { sfx } from '../../utils/sounds.js'
 import { cheer, burstAt, shake } from '../../utils/fx.js'
 import { useHideSoundToggle, SoundMini } from '../ui/MuteToggle.jsx'
-import { rushHp, rushDealt, rankRush, rushAccuracy, raidGrade, bossLine, rushTaunt, SPECIAL_EVERY } from '../../utils/bossRaid.js'
+import { rushHp, rushDealt, rankRush, rushAccuracy, raidGrade, bossLine, rushTaunt, SPECIAL_EVERY, RUSH_QUOTA } from '../../utils/bossRaid.js'
 import { updateRaid, subscribeRaid, subscribePlayers, kickPlayer, saveRoom, HOST_KEY } from '../../raid/raidStore.js'
 import { heroOf } from '../../data/raidHeroes.js'
 import { flyEmoji, popText, spark, flashScreen } from '../../raid/raidFx.js'
+import { HeroArt, shotOf } from '../../raid/raidArt.jsx'
+import { raidSfx, playRaidMusic, stopRaidMusic, fightTrack, preloadRaidAudio, RAID_TRACKS } from '../../raid/raidAudio.js'
 import { HpBar, Boss, Bubble, BossIntro, BossDots, RaidLobby, RaidEnd, HeroTile, medal } from './raidUi.jsx'
 
 // 반 전체 보스전 · 각자 속도 모드 — 진행 화면(교실 TV).
-// 문제는 학생 기기에만 나온다. TV에는 보스와 우리 반 용사들이 나오고, 누가 맞힐 때마다 그 친구 자리에서 공격이 날아간다.
+// 문제는 학생 기기에만 나온다. TV에는 보스와 우리 반 공격대가 나오고, 누가 맞힐 때마다 그 친구 자리에서 공격이 날아간다.
 // 대기실 → (보스 등장 → 싸움 → 결과) × 보스 수 → 끝
 // 보스 체력은 학생들의 기록(그 보스에게 준 피해)을 더해서 계산한다 — TV가 끊겼다 돌아와도, 같은 기록을 두 번 받아도 어긋나지 않는다.
 const INTRO_MS = 3400 // 보스 등장 장면
@@ -41,7 +42,7 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack 
   const writing = useRef(false)
   const lastTick = useRef(0)
   const sentHp = useRef(null)
-  const sound = useRef({ shot: 0, hit: 0, special: 0, flash: 0, n: 0 })
+  const sound = useRef({ flash: 0 })
 
   useEffect(() => subscribeRaid(code, setRaid, (e) => setErr(e.message)), [code])
   useEffect(() => subscribePlayers(code, setList, (e) => setErr(e.message)), [code])
@@ -50,6 +51,7 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack 
   const boss = raid?.boss
   const st = raid?.stats
   const fightSecs = raid?.fightSecs || 180
+  const quota = raid?.quota || RUSH_QUOTA
   const fighting = phase === 'fight'
   useEffect(() => {
     if (!fighting) return
@@ -81,16 +83,16 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack 
   const startBoss = (idx) =>
     run(async () => {
       const b = bosses[idx]
-      const maxHp = rushHp(Math.max(1, listRef.current.length), questions.slice(b.from, b.to), fightSecs, raid.target)
+      const maxHp = rushHp(Math.max(1, listRef.current.length), questions.slice(b.from, b.to), quota)
       await updateRaid(code, {
         phase: 'intro', stats: null, startedAt: null, left: fightSecs,
-        boss: { index: idx, count: bosses.length, name: b.name, emoji: b.emoji, unit: b.unit || '', from: b.from, to: b.to, hp: maxHp, maxHp },
+        boss: { index: idx, count: bosses.length, name: b.name, emoji: b.emoji || '', art: b.art || null, unit: b.unit || '', from: b.from, to: b.to, hp: maxHp, maxHp },
       })
     })
   // 등장 장면이 끝나면 싸움 시작(TV를 새로고침해도 이어지게 화면 상태가 아니라 방의 단계를 보고 움직인다)
   useEffect(() => {
     if (phase !== 'intro') return
-    sfx.bossAppear()
+    raidSfx.bossAppear()
     const go = () => updateRaid(code, { phase: 'fight', startedAt: Date.now(), left: fightSecs }).catch(() => {})
     const first = setTimeout(go, INTRO_MS)
     const again = setInterval(go, INTRO_MS + 4000) // 못 적었으면 다시
@@ -140,26 +142,15 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack 
       spark(at, special ? { size: 220, color: 'rgba(244, 114, 182, 0.9)' } : undefined)
       popText(at, `−${damage}`, special ? { size: 72, color: '#fde047', rise: 130 } : { size: 40 })
       const tt = Date.now()
-      if (special) {
-        if (tt - snd.special > 500) {
-          snd.special = tt
-          sfx.raidCrit()
-        }
-        if (tt - snd.flash > 1500) {
-          snd.flash = tt
-          flashScreen('rgba(255, 247, 204, 0.35)')
-          shake(stageEl.current, { px: 6, duration: 320 })
-        }
-      } else if (tt - snd.hit > 170) {
-        snd.hit = tt
-        sfx.raidHit()
+      raidSfx.hit(special) // 같은 소리가 몰리면 알아서 건너뛴다
+      if (special && tt - snd.flash > 1500) {
+        snd.flash = tt
+        flashScreen('rgba(255, 247, 204, 0.35)')
+        shake(stageEl.current, { px: 6, duration: 320 })
       }
     }
-    if (t - snd.shot > 90) {
-      snd.shot = t
-      sfx.raidShot(snd.n++)
-    }
-    flyEmoji(tiles.current[p.id], bossEl.current, h.weapon, { size: special ? 58 : 34, duration: 460 + Math.random() * 180, delay: i * 70, onHit: land })
+    setTimeout(() => raidSfx.shot(h.sound, special), i * 70)
+    flyEmoji(tiles.current[p.id], bossEl.current, h.weapon, { ...shotOf(h), size: special ? 58 : 34, duration: 460 + Math.random() * 180, delay: i * 70, onHit: land })
     setTimeout(land, 1600 + i * 70) // 그림이 끝까지 못 갔어도 체력은 줄어야 한다
     if (special) {
       const id = `${p.id}:${t}`
@@ -181,9 +172,9 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack 
     if (hpNow <= 0 || elapsed >= secs + LATE_GRACE / 1000) {
       const b = r.boss
       const defeated = hpNow <= 0
-      const top = rankRush(players, b.index).filter((p) => p.score > 0).slice(0, 5).map((p) => ({ id: p.id, name: p.name, avatar: p.avatar || '🤺', score: p.score, rank: p.rank }))
+      const top = rankRush(players, b.index).filter((p) => p.score > 0).slice(0, 5).map((p) => ({ id: p.id, name: p.name, avatar: p.avatar || '', hero: p.hero || null, score: p.score, rank: p.rank }))
       const log = [...(r.bossLog || [])]
-      if (log.length <= b.index) log.push({ name: b.name, emoji: b.emoji, defeated })
+      if (log.length <= b.index) log.push({ name: b.name, emoji: b.emoji || '', art: b.art || null, defeated })
       writing.current = true
       updateRaid(code, {
         phase: 'clear', 'boss.hp': hpNow, left: 0, bossLog: log,
@@ -242,8 +233,28 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack 
   // 남은 10초 — 째깍
   const sec = Math.ceil(left)
   useEffect(() => {
-    if (fighting && sec > 0 && sec <= 10) sfx.tickUrgent()
+    if (fighting && sec > 0 && sec <= 10) raidSfx.tick(sec <= 5)
   }, [sec, fighting])
+
+  // ─── 음악 — 대기실, 보스마다 전투 곡(마지막 보스는 보스 곡), 막바지에는 빨라진다 ───
+  useEffect(() => {
+    preloadRaidAudio(RAID_TRACKS)
+    return () => stopRaidMusic()
+  }, [])
+  const rage = fighting && frac <= 0.3
+  const hurry = fighting && (rage || left <= 30)
+  useEffect(() => {
+    if (!phase) return
+    if (phase === 'lobby' || phase === 'clear') playRaidMusic('lobby')
+    else if (phase === 'end') playRaidMusic('ending')
+    else if (phase === 'intro') stopRaidMusic() // 등장 장면은 경보음만 — 싸움이 시작될 때 곡이 터진다
+    else if (boss) playRaidMusic(fightTrack(boss.index, bosses.length), hurry ? 1.1 : 1)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase, boss?.index, hurry])
+  // 보스가 화났다(체력 30% 아래로 내려간 순간)
+  useEffect(() => {
+    if (rage) raidSfx.rage()
+  }, [rage])
 
   // 보스 결과 — 쓰러지거나 도망가는 장면
   const clearSeen = useRef(-1)
@@ -252,17 +263,17 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack 
     clearSeen.current = boss.index
     setPending(0)
     if (st.defeated) {
-      sfx.bossDown()
+      raidSfx.bossDown()
       burstAt(bossEl.current, { count: 90, velocity: 38 })
       setTimeout(() => cheer(4), 600)
-    } else sfx.bankrupt()
+    } else raidSfx.escape()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase, boss?.index])
 
   const finish = () =>
     run(async () => {
       const players = listRef.current
-      const ranking = rankRush(players).slice(0, 100).map((p) => ({ id: p.id, name: p.name, avatar: p.avatar || '🤺', score: p.score, best: p.best, right: p.right, tried: p.tried, rank: p.rank }))
+      const ranking = rankRush(players).slice(0, 100).map((p) => ({ id: p.id, name: p.name, avatar: p.avatar || '', hero: p.hero || null, score: p.score, best: p.best, right: p.right, tried: p.tried, rank: p.rank }))
       const log = raid.bossLog || []
       const defeated = log.filter((b) => b.defeated).length
       const { right, accuracy } = rushAccuracy(players)
@@ -272,7 +283,7 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack 
         result: { ...raidGrade(defeated, bosses.length), defeated, total: bosses.length, players: players.length, accuracy, right, damage: players.reduce((n, p) => n + (p.d || 0), 0) },
       })
       saveRoom(HOST_KEY, null)
-      sfx.victory()
+      raidSfx.bossDown(true)
     })
   const next = () => (boss.index + 1 < bosses.length ? startBoss(boss.index + 1) : finish())
 
@@ -295,7 +306,7 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack 
     return (
       <div className="raid-bg grid min-h-[100dvh] place-items-center text-white">
         <div className="text-center">
-          <div className="text-6xl">🐲</div>
+          <div className="text-6xl">⚔️</div>
           <p className="mt-3 font-bold text-white/70">{err || '불러오는 중…'}</p>
           {err && <button onClick={onBack} className="mt-4 rounded-full bg-white/10 px-4 py-2 font-bold">돌아가기</button>}
         </div>
@@ -311,7 +322,7 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack 
   return (
     <div className="raid-bg flex min-h-[100dvh] flex-col text-white">
       <header className="flex flex-wrap items-center gap-3 px-4 py-3 sm:px-8">
-        <div className="text-xl font-black sm:text-2xl">🐲 반 전체 보스전</div>
+        <div className="text-xl font-black sm:text-2xl">⚔️ 반 전체 보스전</div>
         <div className="rounded-xl bg-white/10 px-3 py-1.5 text-sm font-bold sm:text-base">
           입장 번호 <span className="ml-1 text-2xl font-black tracking-[0.2em] text-amber-300 sm:text-3xl">{code}</span>
         </div>
@@ -328,7 +339,7 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack 
             code={code}
             list={list}
             bosses={bosses}
-            note={`보스 ${bosses.length}마리 · 한 마리에 ${Math.round(fightSecs / 60)}분`}
+            note={`보스 ${bosses.length}마리 · 한 명당 ${quota}문제 · 한 마리에 ${Math.round(fightSecs / 60)}분`}
             busy={busy}
             onStart={() => startBoss(0)}
             onKick={(p) => window.confirm(`${p.name} 학생을 내보낼까요?`) && kickPlayer(code, p.id).catch(() => {})}
@@ -356,7 +367,7 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack 
                 <div className={`raid-aura ${frac <= 0.3 ? 'raid-aura-rage' : ''}`} />
                 <Bubble text={clear && st ? bossLine(st, boss.index) : say} />
                 <div ref={bossEl} className="relative">
-                  <Boss key={clear ? 'end' : hitKey} emoji={boss.emoji} state={bossState} className="text-[clamp(7rem,19vw,15rem)]" />
+                  <Boss key={clear ? 'end' : hitKey} boss={boss} state={bossState} className="text-[clamp(9rem,25vw,20rem)]" />
                 </div>
               </div>
               {clear && st?.defeated && <div className="raid-stamp mb-2 rounded-full bg-emerald-500 px-6 py-1.5 text-2xl font-black sm:text-4xl">🎉 물리쳤다!</div>}
@@ -367,10 +378,10 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack 
               </p>
             </section>
 
-            {/* 우리 반 용사들 */}
+            {/* 우리 반 공격대 */}
             <section className="flex min-h-0 flex-col">
               <div className="flex items-center gap-2">
-                <span className="text-lg font-black text-amber-200 sm:text-2xl">⚔️ 우리 반 용사들</span>
+                <span className="text-lg font-black text-amber-200 sm:text-2xl">⚔️ 우리 반 공격대</span>
                 <span className="text-sm font-bold text-white/50 sm:text-base">맞힐 때마다 공격! · 3번 연속이면 필살기</span>
               </div>
               <div className={`mt-2 grid gap-1.5 ${cols}`}>
@@ -404,7 +415,7 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack 
                     {(st.top || []).map((p) => (
                       <li key={p.id} className={`flex items-center gap-2 rounded-xl px-3 py-1.5 text-base font-black sm:text-xl ${p.rank <= 3 ? 'bg-amber-300 text-amber-950' : 'bg-white/90 text-[#1b1440]'}`}>
                         <span className="w-11 shrink-0 text-center">{medal(p.rank)}</span>
-                        <span>{p.avatar}</span>
+                        <span><HeroArt p={p} scale={1.5} /></span>
                         <span className="min-w-0 flex-1 truncate">{p.name}</span>
                         <span className="shrink-0">⚔️ {p.score}</span>
                       </li>

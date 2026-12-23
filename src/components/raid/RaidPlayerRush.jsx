@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import MathText from '../ui/MathText.jsx'
 import ShapeDiagram from '../ui/ShapeDiagram.jsx'
 import FractionInput, { detectInputMode } from '../ui/FractionInput.jsx'
-import { sfx } from '../../utils/sounds.js'
 import { shakeEl, popEl } from '../../utils/juice.js'
 import { isCorrect } from '../../utils/questionPicker.js'
 import { useHideSoundToggle, SoundMini } from '../ui/MuteToggle.jsx'
@@ -10,6 +9,8 @@ import { rushOrder, rushAnswer, answerText, stunMs, readLockMs, SPECIAL_EVERY } 
 import { subscribeRaid, saveProgress, isGone, timed } from '../../raid/raidStore.js'
 import { heroOf } from '../../data/raidHeroes.js'
 import { flyEmoji, popText, spark, flashScreen, buzz } from '../../raid/raidFx.js'
+import { BossArt, HeroArt, shotOf } from '../../raid/raidArt.jsx'
+import { raidSfx } from '../../raid/raidAudio.js'
 import { HpBar, Boss, PlayerEnd, medal } from './raidUi.jsx'
 
 // 반 전체 보스전 · 각자 속도 모드 — 학생 기기 화면.
@@ -93,6 +94,19 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
   const phase = raid?.phase
   const boss = raid?.boss
   const st = raid?.stats
+  // 단계가 바뀔 때의 소리 — 보스 등장(작게), 보스를 쓰러뜨렸거나 놓쳤을 때. 들어오자마자(새로고침)는 조용히.
+  const phaseKey = phase ? `${phase}:${boss?.index ?? -1}` : ''
+  const lastPhase = useRef(null)
+  useEffect(() => {
+    if (!phaseKey) return
+    const first = lastPhase.current === null
+    lastPhase.current = phaseKey
+    if (first) return
+    if (phase === 'intro') raidSfx.bossAppear(true)
+    else if (phase === 'clear' && st) st.defeated ? raidSfx.bossDown(true) : raidSfx.escape()
+    else if (phase === 'end') raidSfx.bossDown(true)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phaseKey])
   const fighting = phase === 'fight'
   useEffect(() => {
     if (!fighting && !result) return
@@ -197,6 +211,7 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
     if (!open || !q || result || answered.current || value == null || value === '') return
     if (q.type !== 'short_answer' && lockLeft > 0) return
     answered.current = true
+    setNow(Date.now()) // 쉬는 시간을 지금부터 센다(화면 시계가 조금 늦어 1초 더 길게 보이지 않게)
     const ok = isCorrect(q, value)
     const r = rushAnswer(statsRef.current, bossIndex, q, ok)
     statsRef.current = r.stats
@@ -208,19 +223,22 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
       setResult({ ok, damage: r.damage, special: r.special, until: Date.now() + (r.special ? 1500 : 950) })
       setLocalHp((h) => Math.max(0, Math.min(h ?? boss.hp, boss.hp) - r.damage))
       if (r.special) {
-        sfx.raidSpecial()
+        raidSfx.special()
         setBanner(`${hero.weapon} 필살기! ${hero.special}`)
         setTimeout(() => setBanner(''), 1400)
         flashScreen('rgba(255, 247, 204, 0.4)')
         buzz(120)
       } else {
-        sfx.correct()
+        raidSfx.correct()
         buzz(35)
       }
+      raidSfx.shot(hero.sound, r.special)
       flyEmoji(answerEl.current, bossEl.current, hero.weapon, {
+        ...shotOf(hero),
         size: r.special ? 52 : 34,
         duration: 420,
         onHit: (pt) => {
+          raidSfx.hit(r.special)
           const at = pt || bossEl.current
           spark(at, { size: r.special ? 150 : 90 })
           popText(at, `−${r.damage}`, { size: r.special ? 46 : 32, rise: 60, color: r.special ? '#fde047' : '#fda4af' })
@@ -230,7 +248,7 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
       })
     } else {
       setResult({ ok, damage: 0, special: false, until: Date.now() + stunMs(r.stats.w) })
-      sfx.wrong()
+      raidSfx.wrong()
       shakeEl(cardEl.current)
       buzz(80)
     }
@@ -240,7 +258,7 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
   if (!raid)
     return (
       <div className="raid-bg grid min-h-[100dvh] place-items-center text-white">
-        <div className="text-5xl">🐲</div>
+        <div className="text-5xl">⚔️</div>
       </div>
     )
 
@@ -255,8 +273,8 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
   return (
     <div className="raid-bg flex min-h-[100dvh] flex-col text-white">
       <header className="flex items-center gap-2 px-4 py-3">
-        <span className="shrink-0 whitespace-nowrap text-lg font-black">🐲 {code}</span>
-        <span className="min-w-0 truncate text-sm font-bold text-white/70">{self.avatar} {self.name}</span>
+        <span className="shrink-0 whitespace-nowrap text-lg font-black">⚔️ {code}</span>
+        <span className="min-w-0 truncate text-sm font-bold text-white/70"><HeroArt p={self} scale={1.5} /> {self.name}</span>
         <span ref={scoreEl} className="ml-auto shrink-0 rounded-full bg-amber-400/20 px-2.5 py-1 text-sm font-black text-amber-200" data-testid="raid-score">⚔️ {stats.d}</span>
         {stats.k >= 2 && <span className="shrink-0 rounded-full bg-rose-500/30 px-2.5 py-1 text-sm font-black text-rose-100">🔥 {stats.k}연속</span>}
         <SoundMini />
@@ -272,7 +290,7 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
       <main className="flex flex-1 flex-col px-4 pb-6">
         {phase === 'lobby' && (
           <div className="flex flex-1 flex-col items-center justify-center text-center">
-            <div className="raid-boss-idle text-7xl">{self.avatar}</div>
+            <div className="raid-boss-idle text-7xl"><HeroArt p={self} scale={1.4} /></div>
             <p className="mt-3 text-2xl font-black">{hero.name} 입장 완료!</p>
             <p className="mt-1 font-bold text-white/70">TV를 보세요. 곧 보스가 나타나요.</p>
             <ul className="mt-5 space-y-1.5 rounded-2xl bg-white/10 px-5 py-4 text-left text-sm font-bold text-white/85">
@@ -287,9 +305,9 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
 
         {phase === 'intro' && boss && (
           <div className="flex flex-1 flex-col items-center justify-center text-center">
-            <p className="raid-intro-title text-xl font-black tracking-widest text-amber-300">⚠️ 보스 등장 ⚠️</p>
+            <p className="raid-intro-title text-xl font-black tracking-widest text-amber-300">{boss.count > 1 && boss.index === boss.count - 1 ? '⚠️ 최종 보스 등장 ⚠️' : '⚠️ 보스 등장 ⚠️'}</p>
             <div className="raid-intro-glow mt-3">
-              <div className="raid-intro-boss text-[8rem] leading-none">{boss.emoji}</div>
+              <div className="raid-intro-boss text-[9rem] leading-none"><BossArt boss={boss} /></div>
             </div>
             <p className="raid-intro-name mt-3 text-4xl font-black">{boss.name}</p>
             <p className="mt-3 font-bold text-white/70">준비… 곧 문제가 나와요!</p>
@@ -304,9 +322,9 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
                 <div ref={bossEl}>
                   <Boss
                     key={phase === 'clear' ? 'end' : hitKey}
-                    emoji={boss.emoji}
+                    boss={boss}
                     state={phase === 'clear' && st ? (st.defeated ? 'down' : 'away') : hitKey > 0 ? 'hit' : hpShown / (boss.maxHp || 1) <= 0.3 ? 'rage' : 'idle'}
-                    className="text-5xl"
+                    className="text-5xl sm:text-6xl"
                   />
                 </div>
                 <div className="min-w-0 flex-1">
@@ -461,7 +479,7 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
                       {st.top.map((p) => (
                         <li key={p.id} className={`flex items-center gap-2 rounded-xl px-3 py-1.5 text-sm font-bold ${p.id === pid ? 'bg-amber-300 text-amber-950' : 'bg-white/10'}`}>
                           <span className="w-9 shrink-0 text-center font-black">{medal(p.rank)}</span>
-                          <span>{p.avatar}</span>
+                          <span><HeroArt p={p} scale={1.5} /></span>
                           <span className="min-w-0 flex-1 truncate font-black">{p.name}</span>
                           <span className="shrink-0 font-black">⚔️ {p.score}</span>
                         </li>

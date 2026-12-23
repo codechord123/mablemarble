@@ -93,7 +93,7 @@ export function saveRoom(key, code) {
   }
 }
 
-export async function createRaid({ hostName = '', title = '반 전체 보스전', questions, bosses, secs, level, target, mode = 'sync', fightSecs = 180 }) {
+export async function createRaid({ hostName = '', title = '반 전체 보스전', questions, bosses, secs, level, target, mode = 'sync', fightSecs = 180, quota = null }) {
   await ensureAuth()
   let code = null
   for (let i = 0; i < 8 && !code; i++) {
@@ -110,7 +110,7 @@ export async function createRaid({ hostName = '', title = '반 전체 보스전'
   })
   await timed(
     setDoc(raidDoc(code), {
-      code, hostName, title, phase: 'lobby', secs, level, target, mode, fightSecs, left: null,
+      code, hostName, title, phase: 'lobby', secs, level, target, mode, fightSecs, quota, left: null,
       total: questions.length, bossCount: bosses.length,
       qi: -1, qJson: null, startedAt: null, answer: null, stats: null,
       boss: null, bossLog: [], board: {}, kicked: [], ranking: null, result: null, createdAt: Date.now(),
