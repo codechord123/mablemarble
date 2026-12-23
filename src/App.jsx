@@ -34,6 +34,7 @@ const WrongReview = lazy(() => import('./components/account/WrongReview.jsx'))
 const TeacherStats = lazy(() => import('./components/account/TeacherStats.jsx'))
 const QuestionBrowser = lazy(() => import('./components/account/QuestionBrowser.jsx'))
 const WorksheetMaker = lazy(() => import('./components/account/WorksheetMaker.jsx'))
+const RaidHome = lazy(() => import('./components/raid/RaidHome.jsx'))
 
 // 굴리기를 누른 순간부터 주사위가 멈추고 합이 뜨기까지(ms). 말은 그다음에 출발한다.
 const DICE_LAND_MS = DICE_SETTLE_MS + 100
@@ -273,6 +274,7 @@ export default function App() {
           onTeacherStats={() => setView('teacher-stats')}
           onCheckQuestions={() => setView('question-check')}
           onWorksheet={() => setView('worksheet')}
+          onRaid={() => setView('raid')}
           onResume={() => { resumeGame() }}
         />
       )
@@ -295,6 +297,13 @@ export default function App() {
       return (
         <Suspense fallback={<FullScreenSpinner label="우리 반 기록 불러오는 중…" />}>
           <TeacherStats onBack={() => setView('menu')} onCheckQuestions={() => setView('question-check')} />
+        </Suspense>
+      )
+    }
+    if (view === 'raid') {
+      return (
+        <Suspense fallback={<FullScreenSpinner label="보스전 준비 중…" />}>
+          <RaidHome onBack={() => setView('menu')} />
         </Suspense>
       )
     }

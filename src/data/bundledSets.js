@@ -11,6 +11,9 @@ import congruenceQuestions from './congruenceQuestions.json'
 import decimalMultiplyQuestions from './decimalMultiplyQuestions.json'
 import averageChanceQuestions from './averageChanceQuestions.json'
 import cuboidQuestions from './cuboidQuestions.json'
+import joseonSocietyQuestions from './joseonSocietyQuestions.json'
+import joseonLateQuestions from './joseonLateQuestions.json'
+import joseonLatePlusQuestions from './joseonLatePlusQuestions.json'
 
 export const BUNDLED_SETS = [
   {
@@ -42,6 +45,25 @@ export const BUNDLED_SETS = [
     name: '✖️ 수학 5-2 · 분수의 곱셈',
     subject: '수학',
     questions: fractionMultiplyQuestions,
+  },
+  // 사회 — 역사 골든벨(탐험의 지도)의 단원 문제를 옮겨 온 것
+  {
+    id: 'bundled:joseon-society-5-2-ch2-1',
+    name: '🏯 사회 5-2 · 2단원 (1) 유교 문화와 조선 사회',
+    subject: '사회',
+    questions: joseonSocietyQuestions,
+  },
+  {
+    id: 'bundled:joseon-late-5-2-ch2-2',
+    name: '📜 사회 5-2 · 2단원 (2) 조선 후기 사회 변화',
+    subject: '사회',
+    questions: joseonLateQuestions,
+  },
+  {
+    id: 'bundled:joseon-late-plus-5-2-ch2-2',
+    name: '🔥 사회 5-2 · 2단원 (2) 도전! 조선 후기~개항 (심화)',
+    subject: '사회',
+    questions: joseonLatePlusQuestions,
   },
   {
     id: 'bundled:korean-dialect-ch3',

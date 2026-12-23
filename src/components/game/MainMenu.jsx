@@ -6,7 +6,7 @@ import Toast from '../ui/Toast.jsx'
 import { useAccount, logoutMe, clearNotice } from '../../account/store.js'
 import { goToLogin } from '../../account/site.js'
 
-export default function MainMenu({ onNewGame, onManageQuestions, onResume, onDrill, onDecimal, onReview, onTeacherStats, onCheckQuestions, onWorksheet }) {
+export default function MainMenu({ onNewGame, onManageQuestions, onResume, onDrill, onDecimal, onReview, onTeacherStats, onCheckQuestions, onWorksheet, onRaid }) {
   const [savedInfo, setSavedInfo] = useState(null)
   const me = useAccount((s) => s.me)
   const checking = useAccount((s) => s.checking)
@@ -77,6 +77,12 @@ export default function MainMenu({ onNewGame, onManageQuestions, onResume, onDri
           <GameButton color="orange" onClick={onNewGame} className="w-full py-4 text-xl">
             🎮 새 게임 시작
           </GameButton>
+          {onRaid && (
+            <GameButton color="red" onClick={onRaid} className="w-full py-4 text-lg">
+              🐲 반 전체 보스전
+              <div className="text-xs font-semibold opacity-90 mt-0.5">TV에 뜬 번호로 들어가 다 함께 보스 잡기</div>
+            </GameButton>
+          )}
           {onDrill && (
             <GameButton color="violet" onClick={onDrill} className="w-full py-4 text-lg">
               🧮 분수 곱셈 수련장

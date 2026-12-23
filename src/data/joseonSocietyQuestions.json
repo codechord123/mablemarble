@@ -1,0 +1,819 @@
+[
+  {
+    "id": "ha001",
+    "category": "조선의 건국",
+    "difficulty": 2,
+    "type": "multiple_choice",
+    "question": "고려 말, 외적의 침입과 □의 횡포, 불교의 부패로 백성의 삶이 매우 힘들어졌어요. □에 들어갈 말은?",
+    "choices": [
+      "신진 사대부",
+      "중인",
+      "의병",
+      "권문세족"
+    ],
+    "answer": 3,
+    "explanation": "정답은 ‘권문세족’이에요. 권문세족은 고려 말 큰 힘을 가지고 백성을 괴롭힌 세력이에요."
+  },
+  {
+    "id": "ha002",
+    "category": "조선의 건국",
+    "difficulty": 2,
+    "type": "multiple_choice",
+    "question": "고려 사회의 문제를 해결하려고 이성계와 함께 조선을 세운 세력은?",
+    "choices": [
+      "권문세족",
+      "무신",
+      "호족",
+      "신진 사대부"
+    ],
+    "answer": 3,
+    "explanation": "정답은 ‘신진 사대부’예요. 이성계와 신진 사대부가 힘을 모아 조선을 건국했어요."
+  },
+  {
+    "id": "ha003",
+    "category": "조선의 건국",
+    "difficulty": 2,
+    "type": "multiple_choice",
+    "question": "신진 사대부와 함께 조선을 세운 사람은?",
+    "choices": [
+      "이성계",
+      "왕건",
+      "이순신",
+      "세종"
+    ],
+    "answer": 0,
+    "explanation": "정답은 ‘이성계’예요."
+  },
+  {
+    "id": "ha004",
+    "category": "조선의 건국",
+    "difficulty": 2,
+    "type": "multiple_choice",
+    "question": "조선이 새로운 수도로 정한 곳은?",
+    "choices": [
+      "평양",
+      "한양",
+      "경주",
+      "개경"
+    ],
+    "answer": 1,
+    "explanation": "정답은 ‘한양’이에요. 한양은 지금의 서울이에요."
+  },
+  {
+    "id": "ha005",
+    "category": "조선의 건국",
+    "difficulty": 2,
+    "type": "multiple_choice",
+    "question": "조선이 나라를 다스리는 바탕으로 삼은 가르침은?",
+    "choices": [
+      "유교",
+      "불교",
+      "천주교",
+      "도교"
+    ],
+    "answer": 0,
+    "explanation": "정답은 ‘유교’예요."
+  },
+  {
+    "id": "ha006",
+    "category": "조선의 건국",
+    "difficulty": 1,
+    "type": "true_false",
+    "question": "조선은 불교를 바탕으로 나라를 다스리고자 했다.",
+    "choices": [
+      "O",
+      "X"
+    ],
+    "answer": 1,
+    "explanation": "조선은 유교를 바탕으로 나라를 다스렸어요."
+  },
+  {
+    "id": "ha007",
+    "category": "조선의 건국",
+    "difficulty": 2,
+    "type": "multiple_choice",
+    "question": "숭례문·돈의문·흥인지문처럼 한양을 설계하고 이름을 붙일 때 반영한 유교의 덕목은?",
+    "choices": [
+      "삼강행실",
+      "홍익인간",
+      "인의예지신",
+      "삼종지도"
+    ],
+    "answer": 2,
+    "explanation": "정답은 ‘인의예지신’이에요. 흥인지문의 인, 돈의문의 의, 숭례문의 예처럼 이름에 덕목을 담았어요."
+  },
+  {
+    "id": "ha008",
+    "category": "조선의 건국",
+    "difficulty": 1,
+    "type": "true_false",
+    "question": "숭례문의 ‘례(예)’는 유교의 덕목인 ‘예’에서 따온 이름이다.",
+    "choices": [
+      "O",
+      "X"
+    ],
+    "answer": 0,
+    "explanation": "맞는 설명이에요."
+  },
+  {
+    "id": "ha009",
+    "category": "유교의 기본 정신",
+    "difficulty": 2,
+    "type": "multiple_choice",
+    "question": "유교에서 강조한 것 — 임금에게는 충성, 부모님께는 □",
+    "choices": [
+      "질서",
+      "효도",
+      "양보",
+      "믿음"
+    ],
+    "answer": 1,
+    "explanation": "정답은 ‘효도’예요."
+  },
+  {
+    "id": "ha010",
+    "category": "유교의 기본 정신",
+    "difficulty": 2,
+    "type": "multiple_choice",
+    "question": "유교에서 임금에게 바쳐야 한다고 강조한 마음은?",
+    "choices": [
+      "믿음",
+      "겸손",
+      "효도",
+      "충성"
+    ],
+    "answer": 3,
+    "explanation": "정답은 ‘충성’이에요."
+  },
+  {
+    "id": "ha011",
+    "category": "유교의 기본 정신",
+    "difficulty": 1,
+    "type": "true_false",
+    "question": "유교에서는 자신의 역할에 맞게 임금은 백성을 위한 정치를 하고, 백성은 부지런해야 한다고 가르쳤다.",
+    "choices": [
+      "O",
+      "X"
+    ],
+    "answer": 0,
+    "explanation": "맞는 설명이에요."
+  },
+  {
+    "id": "ha012",
+    "category": "유교 교육 기관",
+    "difficulty": 2,
+    "type": "multiple_choice",
+    "question": "조선이 한양에 둔 최고 교육 기관은?",
+    "choices": [
+      "성균관",
+      "향교",
+      "서원",
+      "서당"
+    ],
+    "answer": 0,
+    "explanation": "정답은 ‘성균관’이에요."
+  },
+  {
+    "id": "ha013",
+    "category": "유교 교육 기관",
+    "difficulty": 2,
+    "type": "multiple_choice",
+    "question": "조선이 지방에 둔 나라의 교육 기관은?",
+    "choices": [
+      "성균관",
+      "향교",
+      "서원",
+      "집현전"
+    ],
+    "answer": 1,
+    "explanation": "정답은 ‘향교’예요."
+  },
+  {
+    "id": "ha014",
+    "category": "유교 교육 기관",
+    "difficulty": 1,
+    "type": "true_false",
+    "question": "성균관은 지방 곳곳에 세운 교육 기관이다.",
+    "choices": [
+      "O",
+      "X"
+    ],
+    "answer": 1,
+    "explanation": "성균관은 한양에, 향교는 지방에 두었어요."
+  },
+  {
+    "id": "ha015",
+    "category": "유교 교육 기관",
+    "difficulty": 1,
+    "type": "true_false",
+    "question": "유학자들은 서당이나 서원을 만들어 유교의 가르침을 알렸다.",
+    "choices": [
+      "O",
+      "X"
+    ],
+    "answer": 0,
+    "explanation": "맞는 설명이에요."
+  },
+  {
+    "id": "ha016",
+    "category": "삼강행실도",
+    "difficulty": 2,
+    "type": "multiple_choice",
+    "question": "충신·효자·열녀의 이야기를 글과 그림으로 담아 펴낸 책은?",
+    "choices": [
+      "삼강행실도",
+      "훈민정음",
+      "농사직설",
+      "경국대전"
+    ],
+    "answer": 0,
+    "explanation": "정답은 ‘삼강행실도’예요."
+  },
+  {
+    "id": "ha017",
+    "category": "삼강행실도",
+    "difficulty": 1,
+    "type": "true_false",
+    "question": "『삼강행실도』에 그림을 넣은 것은 글을 모르는 백성도 쉽게 알 수 있게 하려는 것이다.",
+    "choices": [
+      "O",
+      "X"
+    ],
+    "answer": 0,
+    "explanation": "맞는 설명이에요."
+  },
+  {
+    "id": "ha018",
+    "category": "경국대전",
+    "difficulty": 2,
+    "type": "multiple_choice",
+    "question": "유교 중심의 나라 질서를 세우려고 만든 조선의 법전은?",
+    "choices": [
+      "훈민정음",
+      "삼강행실도",
+      "농사직설",
+      "경국대전"
+    ],
+    "answer": 3,
+    "explanation": "정답은 ‘경국대전’이에요."
+  },
+  {
+    "id": "ha019",
+    "category": "경국대전",
+    "difficulty": 1,
+    "type": "true_false",
+    "question": "『경국대전』에는 정치, 사회, 경제활동 등에 관한 기본 내용이 담겨 있다.",
+    "choices": [
+      "O",
+      "X"
+    ],
+    "answer": 0,
+    "explanation": "맞는 설명이에요."
+  },
+  {
+    "id": "ha020",
+    "category": "유교 예절",
+    "difficulty": 2,
+    "type": "multiple_choice",
+    "question": "어른이 되었음을 알리는 유교 예절(성인식)은?",
+    "choices": [
+      "관례",
+      "제례",
+      "상례",
+      "혼례"
+    ],
+    "answer": 0,
+    "explanation": "정답은 ‘관례’예요."
+  },
+  {
+    "id": "ha021",
+    "category": "유교 예절",
+    "difficulty": 2,
+    "type": "multiple_choice",
+    "question": "조상에게 제사를 지내는 유교 예절은?",
+    "choices": [
+      "제례",
+      "혼례",
+      "상례",
+      "관례"
+    ],
+    "answer": 0,
+    "explanation": "정답은 ‘제례’예요."
+  },
+  {
+    "id": "ha022",
+    "category": "유교 예절",
+    "difficulty": 1,
+    "type": "true_false",
+    "question": "상례는 결혼식을 치르는 유교 예절이다.",
+    "choices": [
+      "O",
+      "X"
+    ],
+    "answer": 1,
+    "explanation": "결혼은 혼례, 상례는 장례를 치르는 예절이에요."
+  },
+  {
+    "id": "ha023",
+    "category": "유교 예절",
+    "difficulty": 1,
+    "type": "true_false",
+    "question": "조선 시대에는 나라의 행사뿐 아니라 백성의 집안 행사도 유교 예절을 따랐다.",
+    "choices": [
+      "O",
+      "X"
+    ],
+    "answer": 0,
+    "explanation": "맞는 설명이에요."
+  },
+  {
+    "id": "ha024",
+    "category": "신분제",
+    "difficulty": 2,
+    "type": "multiple_choice",
+    "question": "조선 시대 법으로 정한 신분은 양인과 □이에요.",
+    "choices": [
+      "중인",
+      "양반",
+      "상민",
+      "천인"
+    ],
+    "answer": 3,
+    "explanation": "정답은 ‘천인’이에요."
+  },
+  {
+    "id": "ha025",
+    "category": "신분제",
+    "difficulty": 2,
+    "type": "multiple_choice",
+    "question": "실제 조선의 신분 — 양반, 중인, 상민, 그리고 □",
+    "choices": [
+      "천민",
+      "사대부",
+      "무신",
+      "귀족"
+    ],
+    "answer": 0,
+    "explanation": "정답은 ‘천민’이에요."
+  },
+  {
+    "id": "ha026",
+    "category": "신분제",
+    "difficulty": 2,
+    "type": "multiple_choice",
+    "question": "공부를 하거나 나랏일에 참여한 신분은?",
+    "choices": [
+      "천민",
+      "상민",
+      "중인",
+      "양반"
+    ],
+    "answer": 3,
+    "explanation": "정답은 ‘양반’이에요."
+  },
+  {
+    "id": "ha027",
+    "category": "신분제",
+    "difficulty": 2,
+    "type": "multiple_choice",
+    "question": "높은 관리를 돕거나 통역·의술처럼 전문적인 일을 한 신분은?",
+    "choices": [
+      "천민",
+      "상민",
+      "중인",
+      "양반"
+    ],
+    "answer": 2,
+    "explanation": "정답은 ‘중인’이에요."
+  },
+  {
+    "id": "ha028",
+    "category": "신분제",
+    "difficulty": 2,
+    "type": "multiple_choice",
+    "question": "농사를 짓거나 물건을 만들어 팔던 신분은?",
+    "choices": [
+      "중인",
+      "양반",
+      "천민",
+      "상민"
+    ],
+    "answer": 3,
+    "explanation": "정답은 ‘상민’이에요."
+  },
+  {
+    "id": "ha029",
+    "category": "신분제",
+    "difficulty": 2,
+    "type": "multiple_choice",
+    "question": "천민은 대부분 무엇이었나요?",
+    "choices": [
+      "노비",
+      "관리",
+      "상인",
+      "유학자"
+    ],
+    "answer": 0,
+    "explanation": "정답은 ‘노비’예요."
+  },
+  {
+    "id": "ha030",
+    "category": "여성의 지위",
+    "difficulty": 1,
+    "type": "true_false",
+    "question": "조선 시대 여성은 배움의 기회가 많았고 사회 활동도 활발했다.",
+    "choices": [
+      "O",
+      "X"
+    ],
+    "answer": 1,
+    "explanation": "배움의 기회가 매우 적었고, 사회 활동도 활발하지 못했어요."
+  },
+  {
+    "id": "ha031",
+    "category": "여성의 지위",
+    "difficulty": 1,
+    "type": "true_false",
+    "question": "조선 전기에는 아들과 딸이 재산을 똑같이 물려받고, 제사도 돌아가며 지냈다.",
+    "choices": [
+      "O",
+      "X"
+    ],
+    "answer": 0,
+    "explanation": "맞는 설명이에요."
+  },
+  {
+    "id": "ha032",
+    "category": "여성의 지위",
+    "difficulty": 2,
+    "type": "multiple_choice",
+    "question": "조선 후기 여성이 아버지·남편·아들의 뜻을 따르며 살도록 한 가르침은?",
+    "choices": [
+      "삼강행실도",
+      "삼종지도",
+      "인의예지신",
+      "경국대전"
+    ],
+    "answer": 1,
+    "explanation": "정답은 ‘삼종지도’예요."
+  },
+  {
+    "id": "ha033",
+    "category": "세종 때의 발전",
+    "difficulty": 2,
+    "type": "multiple_choice",
+    "question": "세종이 조선의 환경에 맞는 농사법을 정리해 펴낸 책은?",
+    "choices": [
+      "삼강행실도",
+      "동의보감",
+      "농사직설",
+      "경국대전"
+    ],
+    "answer": 2,
+    "explanation": "정답은 ‘농사직설’이에요."
+  },
+  {
+    "id": "ha034",
+    "category": "세종 때의 발전",
+    "difficulty": 2,
+    "type": "multiple_choice",
+    "question": "비가 내린 양을 재는 기구는?",
+    "choices": [
+      "앙부일구",
+      "혼천의",
+      "측우기",
+      "자격루"
+    ],
+    "answer": 2,
+    "explanation": "정답은 ‘측우기’예요."
+  },
+  {
+    "id": "ha035",
+    "category": "세종 때의 발전",
+    "difficulty": 2,
+    "type": "multiple_choice",
+    "question": "해 그림자로 시각을 알려 준 해시계는?",
+    "choices": [
+      "앙부일구",
+      "측우기",
+      "자격루",
+      "혼천의"
+    ],
+    "answer": 0,
+    "explanation": "정답은 ‘앙부일구’예요."
+  },
+  {
+    "id": "ha036",
+    "category": "세종 때의 발전",
+    "difficulty": 2,
+    "type": "multiple_choice",
+    "question": "스스로 종을 쳐서 시각을 알려 준 물시계는?",
+    "choices": [
+      "측우기",
+      "앙부일구",
+      "자격루",
+      "혼천의"
+    ],
+    "answer": 2,
+    "explanation": "정답은 ‘자격루’예요."
+  },
+  {
+    "id": "ha037",
+    "category": "세종 때의 발전",
+    "difficulty": 2,
+    "type": "multiple_choice",
+    "question": "해·달·별의 움직임을 살펴 농사에 도움을 준 천체 관측 기구는?",
+    "choices": [
+      "자격루",
+      "앙부일구",
+      "혼천의",
+      "측우기"
+    ],
+    "answer": 2,
+    "explanation": "정답은 ‘혼천의’예요."
+  },
+  {
+    "id": "ha038",
+    "category": "세종 때의 발전",
+    "difficulty": 1,
+    "type": "true_false",
+    "question": "앙부일구는 비의 양을 재는 기구이다.",
+    "choices": [
+      "O",
+      "X"
+    ],
+    "answer": 1,
+    "explanation": "앙부일구는 해시계예요. 비의 양은 측우기로 쟀어요."
+  },
+  {
+    "id": "ha039",
+    "category": "세종 때의 발전",
+    "difficulty": 2,
+    "type": "multiple_choice",
+    "question": "세종이 백성이 쉽게 읽고 쓸 수 있도록 만든 글자는?",
+    "choices": [
+      "이두",
+      "향찰",
+      "훈민정음",
+      "한자"
+    ],
+    "answer": 2,
+    "explanation": "정답은 ‘훈민정음’이에요."
+  },
+  {
+    "id": "ha040",
+    "category": "주변 나라와의 관계",
+    "difficulty": 2,
+    "type": "multiple_choice",
+    "question": "조선이 좋은 관계를 유지하며 필요한 문물을 받아들인 나라는?",
+    "choices": [
+      "명",
+      "여진",
+      "청",
+      "일본"
+    ],
+    "answer": 0,
+    "explanation": "정답은 ‘명’이에요."
+  },
+  {
+    "id": "ha041",
+    "category": "주변 나라와의 관계",
+    "difficulty": 1,
+    "type": "true_false",
+    "question": "조선은 일본·여진과 무역으로 교류하면서, 필요할 때는 무력을 쓰기도 했다.",
+    "choices": [
+      "O",
+      "X"
+    ],
+    "answer": 0,
+    "explanation": "맞는 설명이에요."
+  },
+  {
+    "id": "ha042",
+    "category": "주변 나라와의 관계",
+    "difficulty": 2,
+    "type": "multiple_choice",
+    "question": "세종 때 왜구에게 항복을 받으려고 공격한 섬은?",
+    "choices": [
+      "쓰시마섬",
+      "강화도",
+      "제주도",
+      "울릉도"
+    ],
+    "answer": 0,
+    "explanation": "정답은 ‘쓰시마섬’이에요."
+  },
+  {
+    "id": "ha043",
+    "category": "주변 나라와의 관계",
+    "difficulty": 2,
+    "type": "multiple_choice",
+    "question": "세종 때 북쪽의 여진을 몰아내고 설치한 것은?",
+    "choices": [
+      "수원 화성",
+      "천리장성",
+      "4군 6진",
+      "남한산성"
+    ],
+    "answer": 2,
+    "explanation": "정답은 ‘4군 6진’이에요."
+  },
+  {
+    "id": "ha044",
+    "category": "임진왜란",
+    "difficulty": 2,
+    "type": "multiple_choice",
+    "question": "조선이 세워진 지 약 200년 뒤, 일본이 조선을 침략한 전쟁은?",
+    "choices": [
+      "병자호란",
+      "살수대첩",
+      "임진왜란",
+      "귀주대첩"
+    ],
+    "answer": 2,
+    "explanation": "정답은 ‘임진왜란’이에요."
+  },
+  {
+    "id": "ha045",
+    "category": "임진왜란",
+    "difficulty": 1,
+    "type": "true_false",
+    "question": "임진왜란은 조선이 세워진 지 약 50년 뒤에 일어났다.",
+    "choices": [
+      "O",
+      "X"
+    ],
+    "answer": 1,
+    "explanation": "약 200년 뒤(1592년)에 일어났어요."
+  },
+  {
+    "id": "ha046",
+    "category": "임진왜란",
+    "difficulty": 2,
+    "type": "multiple_choice",
+    "question": "임진왜란 때 일본군이 갖추고 있던 새로운 무기는?",
+    "choices": [
+      "활",
+      "거북선",
+      "창",
+      "조총"
+    ],
+    "answer": 3,
+    "explanation": "정답은 ‘조총’이에요."
+  },
+  {
+    "id": "ha047",
+    "category": "임진왜란",
+    "difficulty": 2,
+    "type": "multiple_choice",
+    "question": "임진왜란 때 수군을 이끌고 바다에서 일본군을 물리친 장군은?",
+    "choices": [
+      "을지문덕",
+      "김유신",
+      "이순신",
+      "강감찬"
+    ],
+    "answer": 2,
+    "explanation": "정답은 ‘이순신’이에요."
+  },
+  {
+    "id": "ha048",
+    "category": "임진왜란",
+    "difficulty": 2,
+    "type": "multiple_choice",
+    "question": "나라를 지키려고 백성이 스스로 일어나 만든 군대는?",
+    "choices": [
+      "관군",
+      "별무반",
+      "수군",
+      "의병"
+    ],
+    "answer": 3,
+    "explanation": "정답은 ‘의병’이에요."
+  },
+  {
+    "id": "ha049",
+    "category": "임진왜란",
+    "difficulty": 1,
+    "type": "true_false",
+    "question": "임진왜란 때 명나라 군대가 조선을 도왔다.",
+    "choices": [
+      "O",
+      "X"
+    ],
+    "answer": 0,
+    "explanation": "맞는 설명이에요."
+  },
+  {
+    "id": "ha050",
+    "category": "임진왜란",
+    "difficulty": 1,
+    "type": "true_false",
+    "question": "임진왜란으로 궁궐을 비롯한 수많은 문화유산이 불에 타거나 파괴되었다.",
+    "choices": [
+      "O",
+      "X"
+    ],
+    "answer": 0,
+    "explanation": "맞는 설명이에요."
+  },
+  {
+    "id": "ha051",
+    "category": "병자호란",
+    "difficulty": 2,
+    "type": "multiple_choice",
+    "question": "후금이 나라 이름을 바꾸어 세운 나라는?",
+    "choices": [
+      "청",
+      "원",
+      "송",
+      "명"
+    ],
+    "answer": 0,
+    "explanation": "정답은 ‘청’이에요."
+  },
+  {
+    "id": "ha052",
+    "category": "병자호란",
+    "difficulty": 2,
+    "type": "multiple_choice",
+    "question": "임금과 신하의 관계를 거부한 조선을 청이 침략한 전쟁은?",
+    "choices": [
+      "임진왜란",
+      "살수대첩",
+      "귀주대첩",
+      "병자호란"
+    ],
+    "answer": 3,
+    "explanation": "정답은 ‘병자호란’이에요."
+  },
+  {
+    "id": "ha053",
+    "category": "병자호란",
+    "difficulty": 2,
+    "type": "multiple_choice",
+    "question": "병자호란 때 인조가 피신했다가 청군에 포위된 곳은?",
+    "choices": [
+      "수원 화성",
+      "남한산성",
+      "행주산성",
+      "경복궁"
+    ],
+    "answer": 1,
+    "explanation": "정답은 ‘남한산성’이에요."
+  },
+  {
+    "id": "ha054",
+    "category": "병자호란",
+    "difficulty": 1,
+    "type": "true_false",
+    "question": "병자호란 때 남한산성 안의 신하들은 ‘청과 싸우자’와 ‘항복하자’로 의견이 나뉘었다.",
+    "choices": [
+      "O",
+      "X"
+    ],
+    "answer": 0,
+    "explanation": "맞는 설명이에요."
+  },
+  {
+    "id": "ha055",
+    "category": "병자호란",
+    "difficulty": 1,
+    "type": "true_false",
+    "question": "병자호란 때 인조는 청과 끝까지 싸워 이겼다.",
+    "choices": [
+      "O",
+      "X"
+    ],
+    "answer": 1,
+    "explanation": "전쟁 상황이 어려워지자 인조는 청에 항복했어요."
+  },
+  {
+    "id": "ha056",
+    "category": "병자호란",
+    "difficulty": 2,
+    "type": "multiple_choice",
+    "question": "병자호란 뒤 청과 조선이 맺은 관계는?",
+    "choices": [
+      "스승과 제자",
+      "친구",
+      "임금과 신하",
+      "형과 아우"
+    ],
+    "answer": 2,
+    "explanation": "정답은 ‘임금과 신하’예요. 청은 조선에 임금과 신하의 관계를 요구했고, 전쟁 뒤 그 관계를 맺었어요."
+  },
+  {
+    "id": "ha057",
+    "category": "병자호란",
+    "difficulty": 1,
+    "type": "true_false",
+    "question": "병자호란 뒤 왕자를 비롯한 많은 백성이 청에 인질과 포로로 끌려갔다.",
+    "choices": [
+      "O",
+      "X"
+    ],
+    "answer": 0,
+    "explanation": "맞는 설명이에요."
+  }
+]

@@ -1,0 +1,1694 @@
+[
+  {
+    "id": "hc001",
+    "category": "왕으로 보는 조선 후기 · 광해군 ~ 숙종",
+    "difficulty": 3,
+    "type": "multiple_choice",
+    "question": "대동법을 처음 경기도에서 실시한 왕은?",
+    "choices": [
+      "세종",
+      "광해군",
+      "정조",
+      "고종"
+    ],
+    "answer": 1,
+    "explanation": "정답은 ‘광해군’이에요."
+  },
+  {
+    "id": "hc002",
+    "category": "왕으로 보는 조선 후기 · 광해군 ~ 숙종",
+    "difficulty": 3,
+    "type": "multiple_choice",
+    "question": "광해군 때 허준이 완성한 의학책은?",
+    "choices": [
+      "북학의",
+      "열하일기",
+      "목민심서",
+      "동의보감"
+    ],
+    "answer": 3,
+    "explanation": "정답은 ‘동의보감’이에요."
+  },
+  {
+    "id": "hc003",
+    "category": "왕으로 보는 조선 후기 · 광해군 ~ 숙종",
+    "difficulty": 3,
+    "type": "multiple_choice",
+    "question": "명과 후금 사이에서 어느 한쪽 편에 서지 않으려 한 광해군의 외교는?",
+    "choices": [
+      "탕평",
+      "북벌",
+      "척화",
+      "중립 외교"
+    ],
+    "answer": 3,
+    "explanation": "정답은 ‘중립 외교’예요."
+  },
+  {
+    "id": "hc004",
+    "category": "왕으로 보는 조선 후기 · 광해군 ~ 숙종",
+    "difficulty": 3,
+    "type": "multiple_choice",
+    "question": "병자호란 때 남한산성으로 피했다가 결국 청에 항복한 왕은?",
+    "choices": [
+      "숙종",
+      "효종",
+      "인조",
+      "선조"
+    ],
+    "answer": 2,
+    "explanation": "정답은 ‘인조’예요."
+  },
+  {
+    "id": "hc005",
+    "category": "왕으로 보는 조선 후기 · 광해군 ~ 숙종",
+    "difficulty": 3,
+    "type": "multiple_choice",
+    "question": "청에 볼모로 끌려갔다 돌아와 청을 치자는 북벌을 준비한 왕은?",
+    "choices": [
+      "효종",
+      "영조",
+      "숙종",
+      "인조"
+    ],
+    "answer": 0,
+    "explanation": "정답은 ‘효종’이에요."
+  },
+  {
+    "id": "hc006",
+    "category": "왕으로 보는 조선 후기 · 광해군 ~ 숙종",
+    "difficulty": 3,
+    "type": "multiple_choice",
+    "question": "상평통보가 전국에서 널리 쓰이도록 한 왕은?",
+    "choices": [
+      "숙종",
+      "고종",
+      "영조",
+      "세종"
+    ],
+    "answer": 0,
+    "explanation": "정답은 ‘숙종’이에요."
+  },
+  {
+    "id": "hc007",
+    "category": "왕으로 보는 조선 후기 · 광해군 ~ 숙종",
+    "difficulty": 2,
+    "type": "true_false",
+    "question": "숙종 때 안용복은 일본에 건너가 울릉도와 독도가 조선 땅임을 따졌다.",
+    "choices": [
+      "O",
+      "X"
+    ],
+    "answer": 0,
+    "explanation": "맞는 설명이에요."
+  },
+  {
+    "id": "hc008",
+    "category": "농사와 이웃 나라",
+    "difficulty": 3,
+    "type": "multiple_choice",
+    "question": "모내기법을 한자어로 무엇이라 할까요?",
+    "choices": [
+      "견종법",
+      "휴경법",
+      "이앙법",
+      "시비법"
+    ],
+    "answer": 2,
+    "explanation": "정답은 ‘이앙법’이에요."
+  },
+  {
+    "id": "hc009",
+    "category": "농사와 이웃 나라",
+    "difficulty": 3,
+    "type": "multiple_choice",
+    "question": "벼를 거둔 논에 보리를 심어, 같은 땅에서 한 해에 두 번 거두는 농사 방법은?",
+    "choices": [
+      "이모작",
+      "돌려짓기",
+      "이앙법",
+      "화전"
+    ],
+    "answer": 0,
+    "explanation": "정답은 ‘이모작’이에요."
+  },
+  {
+    "id": "hc010",
+    "category": "농사와 이웃 나라",
+    "difficulty": 3,
+    "type": "multiple_choice",
+    "question": "조선 후기 일본에 보내 학문과 문화를 전해 준 외교 사절단은?",
+    "choices": [
+      "보빙사",
+      "영선사",
+      "통신사",
+      "수신사"
+    ],
+    "answer": 2,
+    "explanation": "정답은 ‘통신사’예요."
+  },
+  {
+    "id": "hc011",
+    "category": "농사와 이웃 나라",
+    "difficulty": 3,
+    "type": "multiple_choice",
+    "question": "통신사로 일본에 갔다가 고구마를 들여온 사람은?",
+    "choices": [
+      "정약용",
+      "조엄",
+      "김정호",
+      "박지원"
+    ],
+    "answer": 1,
+    "explanation": "정답은 ‘조엄’이에요."
+  },
+  {
+    "id": "hc012",
+    "category": "조선 후기 나라 살림과 왕의 정치",
+    "difficulty": 3,
+    "type": "multiple_choice",
+    "question": "영조와 정조가 여러 붕당의 인재를 고르게 쓰려고 펼친 정책은?",
+    "choices": [
+      "균역법",
+      "탕평책",
+      "호패법",
+      "대동법"
+    ],
+    "answer": 1,
+    "explanation": "정답은 ‘탕평책’이에요."
+  },
+  {
+    "id": "hc013",
+    "category": "조선 후기 나라 살림과 왕의 정치",
+    "difficulty": 3,
+    "type": "multiple_choice",
+    "question": "지역 특산물 대신 쌀·옷감·동전 등으로 세금을 내게 한 제도는?",
+    "choices": [
+      "균역법",
+      "호패법",
+      "대동법",
+      "탕평책"
+    ],
+    "answer": 2,
+    "explanation": "정답은 ‘대동법’이에요."
+  },
+  {
+    "id": "hc014",
+    "category": "조선 후기 나라 살림과 왕의 정치",
+    "difficulty": 3,
+    "type": "multiple_choice",
+    "question": "영조 때 백성이 내던 군포를 2필에서 1필로 줄여 준 제도는?",
+    "choices": [
+      "대동법",
+      "탕평책",
+      "균역법",
+      "과거제"
+    ],
+    "answer": 2,
+    "explanation": "정답은 ‘균역법’이에요."
+  },
+  {
+    "id": "hc015",
+    "category": "조선 후기 나라 살림과 왕의 정치",
+    "difficulty": 3,
+    "type": "multiple_choice",
+    "question": "정조가 궁궐 안에 세운 왕실 도서관이자 학문 연구 기관은?",
+    "choices": [
+      "향교",
+      "집현전",
+      "규장각",
+      "성균관"
+    ],
+    "answer": 2,
+    "explanation": "정답은 ‘규장각’이에요."
+  },
+  {
+    "id": "hc016",
+    "category": "조선 후기 나라 살림과 왕의 정치",
+    "difficulty": 3,
+    "type": "multiple_choice",
+    "question": "정조가 새로운 도시로 계획해 쌓은 성은?",
+    "choices": [
+      "남한산성",
+      "행주산성",
+      "수원 화성",
+      "북한산성"
+    ],
+    "answer": 2,
+    "explanation": "정답은 ‘수원 화성’이에요."
+  },
+  {
+    "id": "hc017",
+    "category": "조선 후기 나라 살림과 왕의 정치",
+    "difficulty": 3,
+    "type": "multiple_choice",
+    "question": "수원 화성을 쌓을 때 무거운 돌을 쉽게 들어 올리려고 정약용이 설계한 기계는?",
+    "choices": [
+      "혼천의",
+      "자격루",
+      "거중기",
+      "측우기"
+    ],
+    "answer": 2,
+    "explanation": "정답은 ‘거중기’예요."
+  },
+  {
+    "id": "hc018",
+    "category": "조선 후기 나라 살림과 왕의 정치",
+    "difficulty": 2,
+    "type": "true_false",
+    "question": "거중기를 써서 수원 화성을 쌓는 기간과 비용을 줄일 수 있었다.",
+    "choices": [
+      "O",
+      "X"
+    ],
+    "answer": 0,
+    "explanation": "맞는 설명이에요."
+  },
+  {
+    "id": "hc019",
+    "category": "왕으로 보는 조선 후기 · 영조와 정조",
+    "difficulty": 3,
+    "type": "multiple_choice",
+    "question": "조선 왕 가운데 가장 오래(약 52년) 왕위에 있었던 왕은?",
+    "choices": [
+      "세종",
+      "정조",
+      "영조",
+      "고종"
+    ],
+    "answer": 2,
+    "explanation": "정답은 ‘영조’예요."
+  },
+  {
+    "id": "hc020",
+    "category": "왕으로 보는 조선 후기 · 영조와 정조",
+    "difficulty": 3,
+    "type": "multiple_choice",
+    "question": "탕평책의 뜻을 새긴 ‘탕평비’를 성균관 앞에 세운 왕은?",
+    "choices": [
+      "영조",
+      "세종",
+      "숙종",
+      "정조"
+    ],
+    "answer": 0,
+    "explanation": "정답은 ‘영조’예요."
+  },
+  {
+    "id": "hc021",
+    "category": "왕으로 보는 조선 후기 · 영조와 정조",
+    "difficulty": 3,
+    "type": "multiple_choice",
+    "question": "영조가 다시 설치해, 백성이 억울한 일을 알릴 수 있게 한 북은?",
+    "choices": [
+      "신문고",
+      "앙부일구",
+      "측우기",
+      "자격루"
+    ],
+    "answer": 0,
+    "explanation": "정답은 ‘신문고’예요."
+  },
+  {
+    "id": "hc022",
+    "category": "왕으로 보는 조선 후기 · 영조와 정조",
+    "difficulty": 3,
+    "type": "multiple_choice",
+    "question": "영조의 아들로, 뒤주에 갇혀 세상을 떠난 왕세자는?",
+    "choices": [
+      "효명 세자",
+      "사도 세자",
+      "양녕 대군",
+      "소현 세자"
+    ],
+    "answer": 1,
+    "explanation": "정답은 ‘사도 세자’예요."
+  },
+  {
+    "id": "hc023",
+    "category": "왕으로 보는 조선 후기 · 영조와 정조",
+    "difficulty": 3,
+    "type": "multiple_choice",
+    "question": "아버지 사도 세자의 무덤을 옮기고 그 가까이에 화성을 쌓은 왕은?",
+    "choices": [
+      "순조",
+      "고종",
+      "영조",
+      "정조"
+    ],
+    "answer": 3,
+    "explanation": "정답은 ‘정조’예요."
+  },
+  {
+    "id": "hc024",
+    "category": "왕으로 보는 조선 후기 · 영조와 정조",
+    "difficulty": 2,
+    "type": "true_false",
+    "question": "정조는 규장각에서 서얼(서자)도 능력이 있으면 검서관으로 일하게 했다.",
+    "choices": [
+      "O",
+      "X"
+    ],
+    "answer": 0,
+    "explanation": "박제가 같은 서얼 출신 학자들이 규장각 검서관으로 일했어요."
+  },
+  {
+    "id": "hc025",
+    "category": "왕으로 보는 조선 후기 · 영조와 정조",
+    "difficulty": 2,
+    "type": "true_false",
+    "question": "정조는 붕당을 없애려고 반대편 학자들을 모두 귀양 보냈다.",
+    "choices": [
+      "O",
+      "X"
+    ],
+    "answer": 1,
+    "explanation": "정조는 탕평책으로 여러 붕당의 인재를 고르게 썼어요."
+  },
+  {
+    "id": "hc026",
+    "category": "돈과 신분이 흔들리다",
+    "difficulty": 3,
+    "type": "multiple_choice",
+    "question": "나라에서 돈이나 곡식을 받고, 이름 칸을 비워 둔 채 판 관직 임명장은?",
+    "choices": [
+      "공명첩",
+      "호패",
+      "족보",
+      "상평통보"
+    ],
+    "answer": 0,
+    "explanation": "정답은 ‘공명첩’이에요."
+  },
+  {
+    "id": "hc027",
+    "category": "돈과 신분이 흔들리다",
+    "difficulty": 2,
+    "type": "true_false",
+    "question": "조선 후기에는 족보를 사거나 고쳐서 양반 행세를 하는 사람도 있었다.",
+    "choices": [
+      "O",
+      "X"
+    ],
+    "answer": 0,
+    "explanation": "맞는 설명이에요."
+  },
+  {
+    "id": "hc028",
+    "category": "돈과 신분이 흔들리다",
+    "difficulty": 3,
+    "type": "multiple_choice",
+    "question": "개성을 근거지로 전국에 지점(송방)을 두고 활동한 상인은?",
+    "choices": [
+      "송상",
+      "보부상",
+      "만상",
+      "내상"
+    ],
+    "answer": 0,
+    "explanation": "정답은 ‘송상’이에요."
+  },
+  {
+    "id": "hc029",
+    "category": "돈과 신분이 흔들리다",
+    "difficulty": 3,
+    "type": "multiple_choice",
+    "question": "압록강 가의 의주에서 청과 무역하며 큰돈을 번 상인은?",
+    "choices": [
+      "내상",
+      "보부상",
+      "송상",
+      "만상"
+    ],
+    "answer": 3,
+    "explanation": "정답은 ‘만상’이에요."
+  },
+  {
+    "id": "hc030",
+    "category": "돈과 신분이 흔들리다",
+    "difficulty": 3,
+    "type": "multiple_choice",
+    "question": "제주에서 장사로 모은 재산으로 굶주린 백성을 구한 여성 상인은?",
+    "choices": [
+      "김만덕",
+      "허난설헌",
+      "논개",
+      "신사임당"
+    ],
+    "answer": 0,
+    "explanation": "정답은 ‘김만덕’이에요."
+  },
+  {
+    "id": "hc031",
+    "category": "돈과 신분이 흔들리다",
+    "difficulty": 3,
+    "type": "multiple_choice",
+    "question": "나라의 허가를 받아 한양 종로 등에서 물건을 팔던 상인은?",
+    "choices": [
+      "시전 상인",
+      "만상",
+      "송상",
+      "보부상"
+    ],
+    "answer": 0,
+    "explanation": "정답은 ‘시전 상인’이에요."
+  },
+  {
+    "id": "hc032",
+    "category": "돈과 신분이 흔들리다",
+    "difficulty": 3,
+    "type": "multiple_choice",
+    "question": "정조가 시전 상인의 특권을 줄여 누구나 자유롭게 장사할 수 있게 한 조치는?",
+    "choices": [
+      "대동법",
+      "탕평책",
+      "균역법",
+      "신해통공"
+    ],
+    "answer": 3,
+    "explanation": "정답은 ‘신해통공’이에요."
+  },
+  {
+    "id": "hc033",
+    "category": "돈과 신분이 흔들리다",
+    "difficulty": 3,
+    "type": "multiple_choice",
+    "question": "정조가 왕을 지키고 힘을 키우려고 만든 군대는?",
+    "choices": [
+      "별기군",
+      "훈련도감",
+      "삼별초",
+      "장용영"
+    ],
+    "answer": 3,
+    "explanation": "정답은 ‘장용영’이에요."
+  },
+  {
+    "id": "hc034",
+    "category": "돈과 신분이 흔들리다",
+    "difficulty": 3,
+    "type": "multiple_choice",
+    "question": "정조 때 성을 쌓은 과정을 그림과 글로 자세히 남겨, 훗날 그 성을 다시 짓는 데 쓰인 책은?",
+    "choices": [
+      "열하일기",
+      "동의보감",
+      "목민심서",
+      "화성성역의궤"
+    ],
+    "answer": 3,
+    "explanation": "정답은 ‘화성성역의궤’예요."
+  },
+  {
+    "id": "hc035",
+    "category": "실학자들",
+    "difficulty": 3,
+    "type": "multiple_choice",
+    "question": "『목민심서』를 쓰고 거중기를 설계한 실학자는?",
+    "choices": [
+      "박지원",
+      "정약용",
+      "박제가",
+      "김정호"
+    ],
+    "answer": 1,
+    "explanation": "정답은 ‘정약용’이에요."
+  },
+  {
+    "id": "hc036",
+    "category": "실학자들",
+    "difficulty": 2,
+    "type": "true_false",
+    "question": "정약용은 오랫동안 유배(귀양) 생활을 하면서도 많은 책을 썼다.",
+    "choices": [
+      "O",
+      "X"
+    ],
+    "answer": 0,
+    "explanation": "맞는 설명이에요."
+  },
+  {
+    "id": "hc037",
+    "category": "실학자들",
+    "difficulty": 3,
+    "type": "multiple_choice",
+    "question": "청에 다녀와 보고 들은 것을 『열하일기』로 남긴 실학자는?",
+    "choices": [
+      "정약용",
+      "박지원",
+      "김정희",
+      "김정호"
+    ],
+    "answer": 1,
+    "explanation": "정답은 ‘박지원’이에요."
+  },
+  {
+    "id": "hc038",
+    "category": "실학자들",
+    "difficulty": 2,
+    "type": "true_false",
+    "question": "박지원의 『열하일기』는 일본에 다녀온 이야기를 쓴 책이다.",
+    "choices": [
+      "O",
+      "X"
+    ],
+    "answer": 1,
+    "explanation": "청(중국)의 열하에 다녀온 이야기예요."
+  },
+  {
+    "id": "hc039",
+    "category": "실학자들",
+    "difficulty": 3,
+    "type": "multiple_choice",
+    "question": "박지원이 양반의 허세와 잘못을 비꼬아 쓴 소설은?",
+    "choices": [
+      "양반전",
+      "심청전",
+      "홍길동전",
+      "춘향전"
+    ],
+    "answer": 0,
+    "explanation": "정답은 ‘양반전’이에요."
+  },
+  {
+    "id": "hc040",
+    "category": "실학자들",
+    "difficulty": 3,
+    "type": "multiple_choice",
+    "question": "『북학의』를 써서 청의 앞선 문물을 배우고 수레와 배를 널리 쓰자고 한 실학자는?",
+    "choices": [
+      "박제가",
+      "김정호",
+      "정약용",
+      "김정희"
+    ],
+    "answer": 0,
+    "explanation": "정답은 ‘박제가’예요."
+  },
+  {
+    "id": "hc041",
+    "category": "실학자들",
+    "difficulty": 2,
+    "type": "true_false",
+    "question": "실학자 가운데에는 청의 앞선 기술과 문물을 배워야 한다고 주장한 사람도 있었다.",
+    "choices": [
+      "O",
+      "X"
+    ],
+    "answer": 0,
+    "explanation": "맞는 설명이에요."
+  },
+  {
+    "id": "hc042",
+    "category": "실학자들",
+    "difficulty": 3,
+    "type": "multiple_choice",
+    "question": "전국을 살피고 자료를 모아 「대동여지도」를 만든 사람은?",
+    "choices": [
+      "김홍도",
+      "정약용",
+      "정선",
+      "김정호"
+    ],
+    "answer": 3,
+    "explanation": "정답은 ‘김정호’예요."
+  },
+  {
+    "id": "hc043",
+    "category": "실학자들",
+    "difficulty": 2,
+    "type": "true_false",
+    "question": "대동여지도는 목판으로 만들어 여러 장을 찍을 수 있었고, 접어서 들고 다닐 수 있었다.",
+    "choices": [
+      "O",
+      "X"
+    ],
+    "answer": 0,
+    "explanation": "맞는 설명이에요."
+  },
+  {
+    "id": "hc044",
+    "category": "실학자들",
+    "difficulty": 3,
+    "type": "multiple_choice",
+    "question": "『성호사설』을 써서 여러 분야의 지식을 백과사전처럼 정리한 실학자는?",
+    "choices": [
+      "박지원",
+      "김정호",
+      "정약용",
+      "이익"
+    ],
+    "answer": 3,
+    "explanation": "정답은 ‘이익’이에요."
+  },
+  {
+    "id": "hc045",
+    "category": "실학자들",
+    "difficulty": 3,
+    "type": "multiple_choice",
+    "question": "지구가 하루에 한 바퀴씩 돈다고 주장한 실학자는?",
+    "choices": [
+      "김정희",
+      "김정호",
+      "홍대용",
+      "정약용"
+    ],
+    "answer": 2,
+    "explanation": "정답은 ‘홍대용’이에요."
+  },
+  {
+    "id": "hc046",
+    "category": "실학자들",
+    "difficulty": 3,
+    "type": "multiple_choice",
+    "question": "『발해고』를 써서 발해를 우리 역사로 다룬 학자는?",
+    "choices": [
+      "박지원",
+      "이익",
+      "정약용",
+      "유득공"
+    ],
+    "answer": 3,
+    "explanation": "정답은 ‘유득공’이에요."
+  },
+  {
+    "id": "hc047",
+    "category": "그림과 글씨",
+    "difficulty": 3,
+    "type": "multiple_choice",
+    "question": "「서당」, 「씨름」처럼 서민의 생활을 재미있게 그린 화가는?",
+    "choices": [
+      "김홍도",
+      "정선",
+      "김정희",
+      "김정호"
+    ],
+    "answer": 0,
+    "explanation": "정답은 ‘김홍도’예요."
+  },
+  {
+    "id": "hc048",
+    "category": "그림과 글씨",
+    "difficulty": 2,
+    "type": "true_false",
+    "question": "김홍도의 「씨름」에는 씨름을 둘러싸고 구경하는 여러 사람의 모습이 담겨 있다.",
+    "choices": [
+      "O",
+      "X"
+    ],
+    "answer": 0,
+    "explanation": "맞는 설명이에요."
+  },
+  {
+    "id": "hc049",
+    "category": "그림과 글씨",
+    "difficulty": 3,
+    "type": "multiple_choice",
+    "question": "「단오풍정」처럼 여인들의 모습과 양반의 생활을 섬세하게 그린 풍속화가는?",
+    "choices": [
+      "김홍도",
+      "김정희",
+      "정선",
+      "신윤복"
+    ],
+    "answer": 3,
+    "explanation": "정답은 ‘신윤복’이에요."
+  },
+  {
+    "id": "hc050",
+    "category": "그림과 글씨",
+    "difficulty": 3,
+    "type": "multiple_choice",
+    "question": "우리 산천을 직접 보고 「인왕제색도」, 「금강전도」를 그린 화가는?",
+    "choices": [
+      "김홍도",
+      "신윤복",
+      "김정호",
+      "정선"
+    ],
+    "answer": 3,
+    "explanation": "정답은 ‘정선’이에요."
+  },
+  {
+    "id": "hc051",
+    "category": "그림과 글씨",
+    "difficulty": 3,
+    "type": "multiple_choice",
+    "question": "정선처럼 우리나라의 실제 경치를 그린 그림을 무엇이라 할까요?",
+    "choices": [
+      "민화",
+      "풍속화",
+      "진경산수화",
+      "초상화"
+    ],
+    "answer": 2,
+    "explanation": "정답은 ‘진경산수화’예요."
+  },
+  {
+    "id": "hc052",
+    "category": "그림과 글씨",
+    "difficulty": 3,
+    "type": "multiple_choice",
+    "question": "독특한 글씨체 ‘추사체’를 만들고 「세한도」를 그린 사람은?",
+    "choices": [
+      "박지원",
+      "김홍도",
+      "정약용",
+      "김정희"
+    ],
+    "answer": 3,
+    "explanation": "정답은 ‘김정희’예요."
+  },
+  {
+    "id": "hc053",
+    "category": "서민 문화 더 알기",
+    "difficulty": 2,
+    "type": "true_false",
+    "question": "『홍길동전』은 서자를 차별하는 신분 제도의 문제를 비판했다.",
+    "choices": [
+      "O",
+      "X"
+    ],
+    "answer": 0,
+    "explanation": "맞는 설명이에요."
+  },
+  {
+    "id": "hc054",
+    "category": "서민 문화 더 알기",
+    "difficulty": 3,
+    "type": "multiple_choice",
+    "question": "『흥부전』에서 흥부가 다리를 고쳐 주어 박씨를 물어다 준 새는?",
+    "choices": [
+      "참새",
+      "제비",
+      "까치",
+      "두루미"
+    ],
+    "answer": 1,
+    "explanation": "정답은 ‘제비’예요."
+  },
+  {
+    "id": "hc055",
+    "category": "서민 문화 더 알기",
+    "difficulty": 3,
+    "type": "multiple_choice",
+    "question": "『춘향전』에서 춘향과 사랑을 약속한 사람은?",
+    "choices": [
+      "심학규",
+      "홍길동",
+      "이몽룡",
+      "변학도"
+    ],
+    "answer": 2,
+    "explanation": "정답은 ‘이몽룡’이에요."
+  },
+  {
+    "id": "hc056",
+    "category": "서민 문화 더 알기",
+    "difficulty": 3,
+    "type": "multiple_choice",
+    "question": "다음 중 판소리가 아닌 것은?",
+    "choices": [
+      "춘향가",
+      "심청가",
+      "봉산 탈춤",
+      "수궁가"
+    ],
+    "answer": 2,
+    "explanation": "정답은 ‘봉산 탈춤’이에요. 봉산 탈춤은 황해도 봉산에서 전해 오는 탈놀이예요."
+  },
+  {
+    "id": "hc057",
+    "category": "서민 문화 더 알기",
+    "difficulty": 3,
+    "type": "multiple_choice",
+    "question": "경상북도 안동 하회 마을에서 전해 오는 탈놀이는?",
+    "choices": [
+      "하회 별신굿 탈놀이",
+      "봉산 탈춤",
+      "강강술래",
+      "남사당놀이"
+    ],
+    "answer": 0,
+    "explanation": "정답은 ‘하회 별신굿 탈놀이’예요."
+  },
+  {
+    "id": "hc058",
+    "category": "서민 문화 더 알기",
+    "difficulty": 3,
+    "type": "multiple_choice",
+    "question": "조선 후기에 돈을 받고 소설책을 빌려주던 곳은?",
+    "choices": [
+      "세책점",
+      "서원",
+      "향교",
+      "장시"
+    ],
+    "answer": 0,
+    "explanation": "정답은 ‘세책점’이에요."
+  },
+  {
+    "id": "hc059",
+    "category": "서민 문화 더 알기",
+    "difficulty": 3,
+    "type": "multiple_choice",
+    "question": "조선 후기에 돈을 받고 사람들에게 소설을 재미있게 읽어 주던 사람은?",
+    "choices": [
+      "소리꾼",
+      "보부상",
+      "전기수",
+      "사신"
+    ],
+    "answer": 2,
+    "explanation": "정답은 ‘전기수’예요."
+  },
+  {
+    "id": "hc060",
+    "category": "왕으로 보는 조선 후기 · 순조 ~ 철종, 세도 정치",
+    "difficulty": 3,
+    "type": "multiple_choice",
+    "question": "어린 왕이 오르자 왕비 집안 등 몇몇 가문이 권력을 쥐고 휘두른 정치는?",
+    "choices": [
+      "세도 정치",
+      "왕도 정치",
+      "붕당 정치",
+      "탕평 정치"
+    ],
+    "answer": 0,
+    "explanation": "정답은 ‘세도 정치’예요."
+  },
+  {
+    "id": "hc061",
+    "category": "왕으로 보는 조선 후기 · 순조 ~ 철종, 세도 정치",
+    "difficulty": 2,
+    "type": "true_false",
+    "question": "세도 정치 시기에는 관리들의 부정부패가 심해져 백성의 삶이 어려워졌다.",
+    "choices": [
+      "O",
+      "X"
+    ],
+    "answer": 0,
+    "explanation": "맞는 설명이에요."
+  },
+  {
+    "id": "hc062",
+    "category": "왕으로 보는 조선 후기 · 순조 ~ 철종, 세도 정치",
+    "difficulty": 3,
+    "type": "multiple_choice",
+    "question": "홍경래의 난(1811)이 일어났을 때의 왕은?",
+    "choices": [
+      "순조",
+      "고종",
+      "철종",
+      "정조"
+    ],
+    "answer": 0,
+    "explanation": "정답은 ‘순조’예요."
+  },
+  {
+    "id": "hc063",
+    "category": "왕으로 보는 조선 후기 · 순조 ~ 철종, 세도 정치",
+    "difficulty": 3,
+    "type": "multiple_choice",
+    "question": "강화도에서 농사짓다 왕이 되어 ‘강화 도령’이라 불린 왕은?",
+    "choices": [
+      "헌종",
+      "철종",
+      "순조",
+      "고종"
+    ],
+    "answer": 1,
+    "explanation": "정답은 ‘철종’이에요."
+  },
+  {
+    "id": "hc064",
+    "category": "흔들리는 사회와 새로운 종교",
+    "difficulty": 2,
+    "type": "true_false",
+    "question": "조선 후기에 세금 부담과 관리들의 횡포가 심해지자 농민들이 곳곳에서 봉기를 일으켰다.",
+    "choices": [
+      "O",
+      "X"
+    ],
+    "answer": 0,
+    "explanation": "맞는 설명이에요."
+  },
+  {
+    "id": "hc065",
+    "category": "흔들리는 사회와 새로운 종교",
+    "difficulty": 3,
+    "type": "multiple_choice",
+    "question": "1811년 평안도 사람에 대한 차별 등에 맞서 일어난 봉기를 이끈 사람은?",
+    "choices": [
+      "전봉준",
+      "최제우",
+      "김옥균",
+      "홍경래"
+    ],
+    "answer": 3,
+    "explanation": "정답은 ‘홍경래’예요."
+  },
+  {
+    "id": "hc066",
+    "category": "흔들리는 사회와 새로운 종교",
+    "difficulty": 3,
+    "type": "multiple_choice",
+    "question": "천주교 신자들이 박해를 받은 까닭 중 하나 — 조상에게 □를 지내지 않아서",
+    "choices": [
+      "장사",
+      "농사",
+      "시험",
+      "제사"
+    ],
+    "answer": 3,
+    "explanation": "정답은 ‘제사’예요."
+  },
+  {
+    "id": "hc067",
+    "category": "흔들리는 사회와 새로운 종교",
+    "difficulty": 3,
+    "type": "multiple_choice",
+    "question": "동학을 처음 만든 사람은?",
+    "choices": [
+      "김정호",
+      "최제우",
+      "전봉준",
+      "홍경래"
+    ],
+    "answer": 1,
+    "explanation": "정답은 ‘최제우’예요."
+  },
+  {
+    "id": "hc068",
+    "category": "흔들리는 사회와 새로운 종교",
+    "difficulty": 3,
+    "type": "multiple_choice",
+    "question": "1894년 동학 농민 운동을 이끌어 ‘녹두 장군’이라 불린 사람은?",
+    "choices": [
+      "전봉준",
+      "김옥균",
+      "최제우",
+      "홍경래"
+    ],
+    "answer": 0,
+    "explanation": "정답은 ‘전봉준’이에요."
+  },
+  {
+    "id": "hc069",
+    "category": "흔들리는 사회와 새로운 종교",
+    "difficulty": 2,
+    "type": "true_false",
+    "question": "동학 농민군은 탐관오리를 벌하고 신분 차별을 없애자고 주장했다.",
+    "choices": [
+      "O",
+      "X"
+    ],
+    "answer": 0,
+    "explanation": "맞는 설명이에요."
+  },
+  {
+    "id": "hc070",
+    "category": "흔들리는 사회와 새로운 종교",
+    "difficulty": 3,
+    "type": "multiple_choice",
+    "question": "청에서 우리나라 사람으로 처음 천주교 세례를 받고 돌아온 사람은?",
+    "choices": [
+      "최제우",
+      "정약용",
+      "김대건",
+      "이승훈"
+    ],
+    "answer": 3,
+    "explanation": "정답은 ‘이승훈’이에요."
+  },
+  {
+    "id": "hc071",
+    "category": "흔들리는 사회와 새로운 종교",
+    "difficulty": 3,
+    "type": "multiple_choice",
+    "question": "우리나라 최초의 천주교 신부는?",
+    "choices": [
+      "이승훈",
+      "최제우",
+      "전봉준",
+      "김대건"
+    ],
+    "answer": 3,
+    "explanation": "정답은 ‘김대건’이에요."
+  },
+  {
+    "id": "hc072",
+    "category": "서양 세력과 문을 닫은 조선",
+    "difficulty": 3,
+    "type": "multiple_choice",
+    "question": "서양 나라와 통상하지 않겠다는 뜻을 세우고 나라를 이끈 고종의 아버지는?",
+    "choices": [
+      "영조",
+      "정조",
+      "세종",
+      "흥선 대원군"
+    ],
+    "answer": 3,
+    "explanation": "정답은 ‘흥선 대원군’이에요."
+  },
+  {
+    "id": "hc073",
+    "category": "서양 세력과 문을 닫은 조선",
+    "difficulty": 3,
+    "type": "multiple_choice",
+    "question": "흥선 대원군이 전국에 세운, 서양과 화친하지 않겠다는 뜻을 새긴 비석은?",
+    "choices": [
+      "공덕비",
+      "순수비",
+      "척화비",
+      "광개토 대왕릉비"
+    ],
+    "answer": 2,
+    "explanation": "정답은 ‘척화비’예요."
+  },
+  {
+    "id": "hc074",
+    "category": "서양 세력과 문을 닫은 조선",
+    "difficulty": 3,
+    "type": "multiple_choice",
+    "question": "1866년 프랑스 군대가 강화도에 쳐들어온 사건은?",
+    "choices": [
+      "병자호란",
+      "임진왜란",
+      "신미양요",
+      "병인양요"
+    ],
+    "answer": 3,
+    "explanation": "정답은 ‘병인양요’예요."
+  },
+  {
+    "id": "hc075",
+    "category": "서양 세력과 문을 닫은 조선",
+    "difficulty": 2,
+    "type": "true_false",
+    "question": "병인양요 때 프랑스군은 강화도 외규장각에 있던 책들을 빼앗아 갔다.",
+    "choices": [
+      "O",
+      "X"
+    ],
+    "answer": 0,
+    "explanation": "맞는 설명이에요."
+  },
+  {
+    "id": "hc076",
+    "category": "서양 세력과 문을 닫은 조선",
+    "difficulty": 3,
+    "type": "multiple_choice",
+    "question": "1871년 미국 군대가 강화도에 쳐들어온 사건은?",
+    "choices": [
+      "신미양요",
+      "병인양요",
+      "임진왜란",
+      "정묘호란"
+    ],
+    "answer": 0,
+    "explanation": "정답은 ‘신미양요’예요."
+  },
+  {
+    "id": "hc077",
+    "category": "서양 세력과 문을 닫은 조선",
+    "difficulty": 3,
+    "type": "multiple_choice",
+    "question": "신미양요의 계기가 된, 평양 대동강에서 미국 상선이 불탄 사건은?",
+    "choices": [
+      "병인양요",
+      "제너럴셔먼호 사건",
+      "운요호 사건",
+      "임오군란"
+    ],
+    "answer": 1,
+    "explanation": "정답은 ‘제너럴셔먼호 사건’이에요."
+  },
+  {
+    "id": "hc078",
+    "category": "서양 세력과 문을 닫은 조선",
+    "difficulty": 3,
+    "type": "multiple_choice",
+    "question": "흥선 대원군이 백성을 괴롭힌다며 47곳만 남기고 정리한 교육 기관은?",
+    "choices": [
+      "서당",
+      "성균관",
+      "서원",
+      "향교"
+    ],
+    "answer": 2,
+    "explanation": "정답은 ‘서원’이에요."
+  },
+  {
+    "id": "hc079",
+    "category": "서양 세력과 문을 닫은 조선",
+    "difficulty": 3,
+    "type": "multiple_choice",
+    "question": "흥선 대원군이 임진왜란 때 불탄 뒤 다시 지은 궁궐은?",
+    "choices": [
+      "덕수궁",
+      "창덕궁",
+      "경복궁",
+      "창경궁"
+    ],
+    "answer": 2,
+    "explanation": "정답은 ‘경복궁’이에요."
+  },
+  {
+    "id": "hc080",
+    "category": "서양 세력과 문을 닫은 조선",
+    "difficulty": 3,
+    "type": "multiple_choice",
+    "question": "흥선 대원군이 경복궁을 다시 지을 돈을 마련하려고 만든 화폐는?",
+    "choices": [
+      "당백전",
+      "건원중보",
+      "해동통보",
+      "상평통보"
+    ],
+    "answer": 0,
+    "explanation": "정답은 ‘당백전’이에요. 당백전을 많이 찍어 내서 물가가 크게 올랐어요."
+  },
+  {
+    "id": "hc081",
+    "category": "서양 세력과 문을 닫은 조선",
+    "difficulty": 3,
+    "type": "multiple_choice",
+    "question": "흥선 대원군이 양반에게도 군포를 내게 한 제도는?",
+    "choices": [
+      "대동법",
+      "호포제",
+      "과거제",
+      "균역법"
+    ],
+    "answer": 1,
+    "explanation": "정답은 ‘호포제’예요."
+  },
+  {
+    "id": "hc082",
+    "category": "서양 세력과 문을 닫은 조선",
+    "difficulty": 2,
+    "type": "true_false",
+    "question": "병인양요 때 프랑스가 빼앗아 간 외규장각 의궤는 2011년에 우리나라로 돌아왔다.",
+    "choices": [
+      "O",
+      "X"
+    ],
+    "answer": 0,
+    "explanation": "맞는 설명이에요."
+  },
+  {
+    "id": "hc083",
+    "category": "강화도 조약과 개항",
+    "difficulty": 3,
+    "type": "multiple_choice",
+    "question": "일본 군함이 강화도 앞바다에 와서 충돌을 일으켜, 강화도 조약의 계기가 된 사건은?",
+    "choices": [
+      "병인양요",
+      "운요호 사건",
+      "신미양요",
+      "제너럴셔먼호 사건"
+    ],
+    "answer": 1,
+    "explanation": "정답은 ‘운요호 사건’이에요."
+  },
+  {
+    "id": "hc084",
+    "category": "강화도 조약과 개항",
+    "difficulty": 3,
+    "type": "multiple_choice",
+    "question": "강화도 조약이 불평등했던 까닭 — 조선에서 죄를 지은 일본인을 □ 관리가 재판하게 했기 때문",
+    "choices": [
+      "청",
+      "조선",
+      "일본",
+      "미국"
+    ],
+    "answer": 2,
+    "explanation": "정답은 ‘일본’이에요."
+  },
+  {
+    "id": "hc085",
+    "category": "강화도 조약과 개항",
+    "difficulty": 2,
+    "type": "true_false",
+    "question": "강화도 조약으로 조선은 부산 등의 항구를 열었다.",
+    "choices": [
+      "O",
+      "X"
+    ],
+    "answer": 0,
+    "explanation": "맞는 설명이에요."
+  },
+  {
+    "id": "hc086",
+    "category": "강화도 조약과 개항",
+    "difficulty": 3,
+    "type": "multiple_choice",
+    "question": "조선이 서양 나라 가운데 가장 먼저 조약을 맺은 나라는?",
+    "choices": [
+      "러시아",
+      "프랑스",
+      "미국",
+      "영국"
+    ],
+    "answer": 2,
+    "explanation": "정답은 ‘미국’이에요."
+  },
+  {
+    "id": "hc087",
+    "category": "강화도 조약과 개항",
+    "difficulty": 3,
+    "type": "multiple_choice",
+    "question": "강화도 조약 뒤 문을 연 항구가 아닌 것은?",
+    "choices": [
+      "인천",
+      "부산",
+      "목포",
+      "원산"
+    ],
+    "answer": 2,
+    "explanation": "정답은 ‘목포’예요. 강화도 조약으로 부산, 원산, 인천을 차례로 열었어요."
+  },
+  {
+    "id": "hc088",
+    "category": "강화도 조약과 개항",
+    "difficulty": 3,
+    "type": "multiple_choice",
+    "question": "강화도 조약 뒤 조선이 일본에 보내 새 문물을 살펴보게 한 사절단은?",
+    "choices": [
+      "통신사",
+      "보빙사",
+      "영선사",
+      "수신사"
+    ],
+    "answer": 3,
+    "explanation": "정답은 ‘수신사’예요."
+  },
+  {
+    "id": "hc089",
+    "category": "강화도 조약과 개항",
+    "difficulty": 3,
+    "type": "multiple_choice",
+    "question": "1883년 조선이 미국에 보낸 사절단은?",
+    "choices": [
+      "통신사",
+      "영선사",
+      "보빙사",
+      "수신사"
+    ],
+    "answer": 2,
+    "explanation": "정답은 ‘보빙사’예요."
+  },
+  {
+    "id": "hc090",
+    "category": "근대 문물이 바꾼 생활",
+    "difficulty": 3,
+    "type": "multiple_choice",
+    "question": "1883년에 나온 우리나라 최초의 근대 신문은?",
+    "choices": [
+      "한성순보",
+      "황성신문",
+      "독립신문",
+      "제국신문"
+    ],
+    "answer": 0,
+    "explanation": "정답은 ‘한성순보’예요."
+  },
+  {
+    "id": "hc091",
+    "category": "근대 문물이 바꾼 생활",
+    "difficulty": 2,
+    "type": "true_false",
+    "question": "우리나라 최초의 근대 신문인 한성순보는 순 한글로 썼다.",
+    "choices": [
+      "O",
+      "X"
+    ],
+    "answer": 1,
+    "explanation": "한성순보는 한문으로 썼어요. 순 한글 신문은 독립신문이에요."
+  },
+  {
+    "id": "hc092",
+    "category": "근대 문물이 바꾼 생활",
+    "difficulty": 3,
+    "type": "multiple_choice",
+    "question": "서재필이 만든, 순 한글로 쓴 신문은?",
+    "choices": [
+      "황성신문",
+      "대한매일신보",
+      "독립신문",
+      "한성순보"
+    ],
+    "answer": 2,
+    "explanation": "정답은 ‘독립신문’이에요."
+  },
+  {
+    "id": "hc093",
+    "category": "근대 문물이 바꾼 생활",
+    "difficulty": 3,
+    "type": "multiple_choice",
+    "question": "1884년에 세워져 근대 우편 업무를 맡은 곳은?",
+    "choices": [
+      "한성 전기 회사",
+      "광혜원",
+      "우정총국",
+      "규장각"
+    ],
+    "answer": 2,
+    "explanation": "정답은 ‘우정총국’이에요."
+  },
+  {
+    "id": "hc094",
+    "category": "근대 문물이 바꾼 생활",
+    "difficulty": 3,
+    "type": "multiple_choice",
+    "question": "1885년에 세워진 우리나라 최초의 서양식 병원은?",
+    "choices": [
+      "내의원",
+      "혜민서",
+      "광혜원",
+      "활인서"
+    ],
+    "answer": 2,
+    "explanation": "정답은 ‘광혜원’이에요. 광혜원은 곧 이름을 제중원으로 바꾸었어요."
+  },
+  {
+    "id": "hc095",
+    "category": "근대 문물이 바꾼 생활",
+    "difficulty": 3,
+    "type": "multiple_choice",
+    "question": "여성 교육을 위해 세워진 근대 학교는?",
+    "choices": [
+      "육영 공원",
+      "이화 학당",
+      "성균관",
+      "배재 학당"
+    ],
+    "answer": 1,
+    "explanation": "정답은 ‘이화 학당’이에요."
+  },
+  {
+    "id": "hc096",
+    "category": "근대 문물이 바꾼 생활",
+    "difficulty": 2,
+    "type": "true_false",
+    "question": "우리나라에 처음 전등이 켜진 곳은 궁궐(경복궁)이었다.",
+    "choices": [
+      "O",
+      "X"
+    ],
+    "answer": 0,
+    "explanation": "맞는 설명이에요."
+  },
+  {
+    "id": "hc097",
+    "category": "근대 문물이 바꾼 생활",
+    "difficulty": 3,
+    "type": "multiple_choice",
+    "question": "1899년 처음 놓인 철도 경인선은 서울과 어느 곳을 이었을까요?",
+    "choices": [
+      "인천",
+      "평양",
+      "원산",
+      "부산"
+    ],
+    "answer": 0,
+    "explanation": "정답은 ‘인천’이에요."
+  },
+  {
+    "id": "hc098",
+    "category": "근대 문물이 바꾼 생활",
+    "difficulty": 3,
+    "type": "multiple_choice",
+    "question": "1895년에 내려진, 상투를 자르라는 명령은?",
+    "choices": [
+      "대동법",
+      "척화비",
+      "호패법",
+      "단발령"
+    ],
+    "answer": 3,
+    "explanation": "정답은 ‘단발령’이에요."
+  },
+  {
+    "id": "hc099",
+    "category": "근대 문물이 바꾼 생활",
+    "difficulty": 2,
+    "type": "true_false",
+    "question": "고종은 1897년 나라 이름을 ‘대한 제국’으로 바꾸고 황제가 되었다.",
+    "choices": [
+      "O",
+      "X"
+    ],
+    "answer": 0,
+    "explanation": "맞는 설명이에요."
+  },
+  {
+    "id": "hc100",
+    "category": "근대 문물이 바꾼 생활",
+    "difficulty": 3,
+    "type": "multiple_choice",
+    "question": "청의 사신을 맞던 영은문을 헐고, 그 근처에 1897년 새로 세운 문은?",
+    "choices": [
+      "독립문",
+      "흥인지문",
+      "광화문",
+      "숭례문"
+    ],
+    "answer": 0,
+    "explanation": "정답은 ‘독립문’이에요."
+  },
+  {
+    "id": "hc101",
+    "category": "근대 문물이 바꾼 생활",
+    "difficulty": 3,
+    "type": "multiple_choice",
+    "question": "1883년 원산 주민들이 힘을 모아 세운, 우리나라 최초의 근대 사립 학교는?",
+    "choices": [
+      "원산 학사",
+      "이화 학당",
+      "육영 공원",
+      "배재 학당"
+    ],
+    "answer": 0,
+    "explanation": "정답은 ‘원산 학사’예요."
+  },
+  {
+    "id": "hc102",
+    "category": "근대 문물이 바꾼 생활",
+    "difficulty": 3,
+    "type": "multiple_choice",
+    "question": "1886년 나라에서 세워 미국인 교사가 영어 등을 가르친 근대 학교는?",
+    "choices": [
+      "배재 학당",
+      "육영 공원",
+      "서당",
+      "원산 학사"
+    ],
+    "answer": 1,
+    "explanation": "정답은 ‘육영 공원’이에요."
+  },
+  {
+    "id": "hc103",
+    "category": "개항 뒤의 큰 사건들",
+    "difficulty": 3,
+    "type": "multiple_choice",
+    "question": "1881년에 만든 신식 군대는?",
+    "choices": [
+      "장용영",
+      "삼별초",
+      "훈련도감",
+      "별기군"
+    ],
+    "answer": 3,
+    "explanation": "정답은 ‘별기군’이에요."
+  },
+  {
+    "id": "hc104",
+    "category": "개항 뒤의 큰 사건들",
+    "difficulty": 2,
+    "type": "true_false",
+    "question": "임오군란(1882)은 신식 군대에 비해 차별을 받던 구식 군인들이 일으켰다.",
+    "choices": [
+      "O",
+      "X"
+    ],
+    "answer": 0,
+    "explanation": "맞는 설명이에요."
+  },
+  {
+    "id": "hc105",
+    "category": "개항 뒤의 큰 사건들",
+    "difficulty": 3,
+    "type": "multiple_choice",
+    "question": "1884년 우정총국 개국 축하 잔치에서 김옥균 등이 일으킨 정변은?",
+    "choices": [
+      "갑신정변",
+      "을미사변",
+      "동학 농민 운동",
+      "임오군란"
+    ],
+    "answer": 0,
+    "explanation": "정답은 ‘갑신정변’이에요."
+  },
+  {
+    "id": "hc106",
+    "category": "개항 뒤의 큰 사건들",
+    "difficulty": 2,
+    "type": "true_false",
+    "question": "갑신정변은 사흘 만에 실패로 끝나 ‘삼일천하’라고도 부른다.",
+    "choices": [
+      "O",
+      "X"
+    ],
+    "answer": 0,
+    "explanation": "맞는 설명이에요."
+  },
+  {
+    "id": "hc107",
+    "category": "개항 뒤의 큰 사건들",
+    "difficulty": 3,
+    "type": "multiple_choice",
+    "question": "1895년 일본이 명성 황후를 시해한 사건은?",
+    "choices": [
+      "갑신정변",
+      "임오군란",
+      "병인양요",
+      "을미사변"
+    ],
+    "answer": 3,
+    "explanation": "정답은 ‘을미사변’이에요."
+  },
+  {
+    "id": "hc108",
+    "category": "개항 뒤의 큰 사건들",
+    "difficulty": 3,
+    "type": "multiple_choice",
+    "question": "1896년 고종이 러시아 공사관으로 거처를 옮긴 일은?",
+    "choices": [
+      "갑신정변",
+      "아관 파천",
+      "을미사변",
+      "단발령"
+    ],
+    "answer": 1,
+    "explanation": "정답은 ‘아관 파천’이에요."
+  },
+  {
+    "id": "hc109",
+    "category": "개항 뒤의 큰 사건들",
+    "difficulty": 2,
+    "type": "true_false",
+    "question": "동학 농민 운동을 막는다며 청과 일본 군대가 들어오면서 청일 전쟁이 일어났다.",
+    "choices": [
+      "O",
+      "X"
+    ],
+    "answer": 0,
+    "explanation": "맞는 설명이에요."
+  },
+  {
+    "id": "hc110",
+    "category": "개항 뒤의 큰 사건들",
+    "difficulty": 3,
+    "type": "multiple_choice",
+    "question": "1894년 신분 제도를 없애는 등 여러 제도를 크게 고친 개혁은?",
+    "choices": [
+      "아관 파천",
+      "임오군란",
+      "갑오개혁",
+      "갑신정변"
+    ],
+    "answer": 2,
+    "explanation": "정답은 ‘갑오개혁’이에요."
+  },
+  {
+    "id": "hc111",
+    "category": "개항 뒤의 큰 사건들",
+    "difficulty": 3,
+    "type": "multiple_choice",
+    "question": "서재필 등이 만들어, 만민 공동회를 열고 백성과 함께 나랏일을 의논한 단체는?",
+    "choices": [
+      "신민회",
+      "독립 협회",
+      "보안회",
+      "별기군"
+    ],
+    "answer": 1,
+    "explanation": "정답은 ‘독립 협회’예요."
+  },
+  {
+    "id": "hc112",
+    "category": "왕으로 보는 개항 이후 — 고종과 순종",
+    "difficulty": 3,
+    "type": "multiple_choice",
+    "question": "흥선 대원군의 아들로, 어린 나이에 왕이 된 사람은?",
+    "choices": [
+      "순종",
+      "고종",
+      "철종",
+      "순조"
+    ],
+    "answer": 1,
+    "explanation": "정답은 ‘고종’이에요."
+  },
+  {
+    "id": "hc113",
+    "category": "왕으로 보는 개항 이후 — 고종과 순종",
+    "difficulty": 3,
+    "type": "multiple_choice",
+    "question": "강화도 조약(1876)을 맺을 때 조선의 왕은?",
+    "choices": [
+      "고종",
+      "정조",
+      "철종",
+      "순종"
+    ],
+    "answer": 0,
+    "explanation": "정답은 ‘고종’이에요."
+  },
+  {
+    "id": "hc114",
+    "category": "왕으로 보는 개항 이후 — 고종과 순종",
+    "difficulty": 3,
+    "type": "multiple_choice",
+    "question": "대한 제국의 마지막 황제는?",
+    "choices": [
+      "철종",
+      "순종",
+      "고종",
+      "순조"
+    ],
+    "answer": 1,
+    "explanation": "정답은 ‘순종’이에요."
+  },
+  {
+    "id": "hc115",
+    "category": "왕으로 보는 개항 이후 — 고종과 순종",
+    "difficulty": 3,
+    "type": "multiple_choice",
+    "question": "대한 제국 때 고종이 머물던 경운궁의 지금 이름은?",
+    "choices": [
+      "창경궁",
+      "덕수궁",
+      "창덕궁",
+      "경복궁"
+    ],
+    "answer": 1,
+    "explanation": "정답은 ‘덕수궁’이에요."
+  },
+  {
+    "id": "hc116",
+    "category": "왕으로 보는 개항 이후 — 고종과 순종",
+    "difficulty": 2,
+    "type": "true_false",
+    "question": "근대 문물로 생활이 편리해졌지만, 전통을 지키려는 사람들과 갈등도 생겼다.",
+    "choices": [
+      "O",
+      "X"
+    ],
+    "answer": 0,
+    "explanation": "맞는 설명이에요."
+  }
+]

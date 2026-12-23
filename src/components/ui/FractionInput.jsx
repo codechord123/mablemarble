@@ -143,13 +143,13 @@ export default function FractionInput({ mode, onValueChange, onEnter }) {
       const i = fields.indexOf(active)
       if (i > 0) setActive(fields[i - 1])
     }
-  }, [active, vals]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [active, vals, mode]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const move = useCallback((dir) => {
     const i = fields.indexOf(active)
     setActive(fields[(i + dir + fields.length) % fields.length])
     sfx.select()
-  }, [active]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [active, mode]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const clearAll = () => setVals({ int: '', num: '', den: '' })
 

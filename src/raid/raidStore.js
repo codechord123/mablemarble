@@ -1,0 +1,173 @@
+// 반 전체 보스전 — Firestore bossraid/{코드}
+// · 방 문서: 진행 단계(lobby·question·lock·reveal·end), 지금 문제(정답 없이), 보스 체력, 집계, 점수판(board)
+// · bossraid/{코드}/players/{학생}: 이름·이번 답 — 학생은 자기 문서에 답만 쓴다
+// · bossraid/{코드}/secret/key: 정답이 든 전체 문제와 보스 계획 (진행 화면을 새로고침해도 이어서)
+// 읽기·쓰기를 아끼려고(무료 한도는 하루 읽기 5만·쓰기 2만, 다른 게임과 함께 쓴다):
+// · 학생 기기는 방 문서 하나만 구독한다. 모두의 답은 진행 화면(TV)만 받는다.
+// · 판정 결과는 학생 문서마다 적지 않고 방 문서의 점수판에 한 번에 적는다(문제마다 쓰기 1번).
+// 25명이 15문제를 풀면 대략 읽기 1,800번·쓰기 600번.
+// 로그인하지 않은 기기도 쓸 수 있게 'raid' 자리에 익명으로 로그인한다(학생 계정 로그인과는 따로).
+// 문제에는 그림 좌표(배열 속 배열)가 있어 Firestore에 그대로 못 넣는다 — 글자(JSON)로 바꿔 넣는다.
+import { signInAnonymously } from 'firebase/auth'
+import { doc, setDoc, getDoc, updateDoc, deleteDoc, onSnapshot, collection, writeBatch, getDocs, arrayUnion } from 'firebase/firestore'
+import { authOf, dbOf } from '../account/firebase.js'
+
+const SLOT = 'raid'
+const db = () => dbOf(SLOT)
+const raidDoc = (code) => doc(db(), 'bossraid', code)
+const keyDoc = (code) => doc(db(), 'bossraid', code, 'secret', 'key')
+const players = (code) => collection(db(), 'bossraid', code, 'players')
+const playerDoc = (code, id) => doc(db(), 'bossraid', code, 'players', id)
+
+export const HOST_KEY = 'boomarble_raid_host' // 진행 중인 방(TV) — 새로고침해도 이어서
+export const JOIN_KEY = 'boomarble_raid_join' // 들어간 방(학생 기기)
+const PID_KEY = 'boomarble_raid_pid'
+const NAME_KEY = 'boomarble_raid_name'
+const ROOM_TTL = 3 * 3600e3 // 3시간 넘은 방 번호는 다시 써도 된다
+
+export async function ensureAuth() {
+  const auth = authOf(SLOT)
+  await auth.authStateReady?.()
+  if (!auth.currentUser) await signInAnonymously(auth)
+  return auth.currentUser
+}
+
+// 느리거나 막힌 네트워크에서 화면이 멈추지 않게 — 시간 안에 답이 없으면 실패로 본다
+export function timed(promise, ms = 7000) {
+  return Promise.race([promise, new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), ms))])
+}
+
+function explain(e) {
+  const m = String(e?.code || e?.message || '')
+  if (/permission/i.test(m)) return new Error('권한이 없어요. 새로고침한 뒤 다시 해 보세요.')
+  if (/unavailable|timeout|network|offline/i.test(m)) return new Error('인터넷 연결이 느려요. 잠시 뒤 다시 해 보세요.')
+  return e instanceof Error ? e : new Error(String(e))
+}
+
+// 학생 한 명을 가리키는 문서 이름 — 로그인한 학생은 아이디, 아니면 이 기기에 만들어 둔 번호
+export function raidPlayerId(me) {
+  if (me?.username) return `u_${me.username}`.replace(/[/.#$[\]]/g, '_').slice(0, 100)
+  try {
+    let id = localStorage.getItem(PID_KEY)
+    if (!id) {
+      id = `g_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`
+      localStorage.setItem(PID_KEY, id)
+    }
+    return id
+  } catch {
+    return `g_${Math.random().toString(36).slice(2, 10)}`
+  }
+}
+export const recallName = () => {
+  try {
+    return localStorage.getItem(NAME_KEY) || ''
+  } catch {
+    return ''
+  }
+}
+export const rememberName = (name) => {
+  try {
+    localStorage.setItem(NAME_KEY, name)
+  } catch {
+    /* 기억 못 해도 괜찮다 */
+  }
+}
+export function readSaved(key) {
+  try {
+    const s = JSON.parse(localStorage.getItem(key) || 'null')
+    return s && Date.now() - s.at < ROOM_TTL ? s : null
+  } catch {
+    return null
+  }
+}
+export function saveRoom(key, code) {
+  try {
+    if (code) localStorage.setItem(key, JSON.stringify({ code, at: Date.now() }))
+    else localStorage.removeItem(key)
+  } catch {
+    /* 무시 */
+  }
+}
+
+export async function createRaid({ hostName = '', title = '반 전체 보스전', questions, bosses, secs, level, target }) {
+  await ensureAuth()
+  let code = null
+  for (let i = 0; i < 8 && !code; i++) {
+    const c = String(1000 + Math.floor(Math.random() * 9000))
+    const s = await timed(getDoc(raidDoc(c))).catch((e) => {
+      throw explain(e)
+    })
+    if (!s.exists() || Date.now() - (s.data().createdAt || 0) > ROOM_TTL) code = c
+  }
+  if (!code) throw new Error('방 번호를 만들지 못했어요. 다시 해 보세요.')
+  await clearPlayers(code).catch(() => {}) // 같은 번호의 옛날 방 참가자 지우기
+  await timed(setDoc(keyDoc(code), { questionsJson: JSON.stringify(questions), bossesJson: JSON.stringify(bosses) })).catch((e) => {
+    throw explain(e)
+  })
+  await timed(
+    setDoc(raidDoc(code), {
+      code, hostName, title, phase: 'lobby', secs, level, target,
+      total: questions.length, bossCount: bosses.length,
+      qi: -1, qJson: null, startedAt: null, answer: null, stats: null,
+      boss: null, bossLog: [], board: {}, kicked: [], ranking: null, result: null, createdAt: Date.now(),
+    }),
+  ).catch((e) => {
+    throw explain(e)
+  })
+  return code
+}
+
+export async function loadRaidKey(code) {
+  await ensureAuth()
+  const [r, k] = await Promise.all([timed(getDoc(raidDoc(code))), timed(getDoc(keyDoc(code)))])
+  if (!r.exists() || !k.exists()) return null
+  return { raid: r.data(), questions: JSON.parse(k.data().questionsJson), bosses: JSON.parse(k.data().bossesJson) }
+}
+
+export const updateRaid = (code, data) => updateDoc(raidDoc(code), data)
+
+export function subscribeRaid(code, cb, onError) {
+  return onSnapshot(raidDoc(code), (s) => cb(s.exists() ? s.data() : null), (e) => onError?.(explain(e)))
+}
+export function subscribePlayers(code, cb, onError) {
+  return onSnapshot(
+    players(code),
+    (snap) => cb(snap.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0))),
+    (e) => onError?.(explain(e)),
+  )
+}
+// 입장 — 언제든 들어올 수 있다(탈락이 없으니 늦게 와도 다음 문제부터 함께). 다시 들어오면 낸 답도 그대로.
+// 돌려주는 것: { raid, me: { name, avatar, ans } }
+export async function joinRaid(code, id, { name, avatar }) {
+  await ensureAuth()
+  const r = await timed(getDoc(raidDoc(code))).catch((e) => {
+    throw explain(e)
+  })
+  if (!r.exists() || Date.now() - (r.data().createdAt || 0) > ROOM_TTL) throw new Error('그런 번호의 보스전이 없어요. 번호를 다시 확인해 주세요.')
+  if (r.data().phase === 'end') throw new Error('이미 끝난 보스전이에요.')
+  const old = await timed(getDoc(playerDoc(code, id))).catch(() => null)
+  const ans = old?.exists() ? old.data().ans || null : null
+  const data = old?.exists() ? { name, avatar } : { name, avatar, ans: null, joinedAt: Date.now() }
+  await timed(setDoc(playerDoc(code, id), data, { merge: true })).catch((e) => {
+    throw explain(e)
+  })
+  return { raid: r.data(), me: { name, avatar, ans } }
+}
+
+// 답 내기 — k: 문제 번호, c: 고른 보기 번호 또는 쓴 답. 문서가 없으면(선생님이 내보냄) 실패한다.
+export const answerRaid = (code, id, k, c) => updateDoc(playerDoc(code, id), { ans: { k, c, at: Date.now() } })
+export const isGone = (e) => /not-found|No document to update/i.test(String(e?.code || '') + String(e?.message || ''))
+
+// 내보내기 — 학생 문서를 지우고, 방 문서에 적어 그 학생 화면이 처음으로 돌아가게 한다
+export async function kickPlayer(code, id) {
+  await deleteDoc(playerDoc(code, id))
+  await updateDoc(raidDoc(code), { kicked: arrayUnion(id) })
+}
+
+async function clearPlayers(code) {
+  const snap = await getDocs(players(code))
+  if (snap.empty) return
+  const batch = writeBatch(db())
+  snap.docs.forEach((d) => batch.delete(d.ref))
+  await batch.commit()
+}
