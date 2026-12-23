@@ -287,7 +287,7 @@ function Play({ profile: initial, onExit }) {
             <MathText>{`${problem.text} =`}</MathText>
           </div>
 
-          <FractionInput key={`input-${qKey}`} mode="fraction" onValueChange={(str, valid) => setValue({ str, valid })} onEnter={submit} />
+          <FractionInput reduceHint={false} key={`input-${qKey}`} mode="fraction" onValueChange={(str, valid) => setValue({ str, valid })} onEnter={submit} />
 
           <GameButton
             color={value.valid && !feedback ? 'violet' : 'gray'}

@@ -84,7 +84,8 @@ function Key({ children, onPress, tone = 'digit', ariaLabel, wide, order = '' })
   )
 }
 
-export default function FractionInput({ mode, onValueChange, onEnter }) {
+// reduceHint: '약분해서 가장 간단하게' 안내를 함께 보여 준다(약분하지 않은 답은 틀린 답이 된다)
+export default function FractionInput({ mode, onValueChange, onEnter, reduceHint = true }) {
   // 입력 순서는 교과서대로 자연수 → 분모 → 분자. (화면 배치는 분자가 위)
   // '다음 칸', Tab·→, 빈 칸에서 지우기로 되돌아가는 순서 모두 이 순서를 따른다.
   const single = mode === 'integer' || mode === 'decimal'
@@ -220,8 +221,8 @@ export default function FractionInput({ mode, onValueChange, onEnter }) {
   // 자연수 칸은 남는 공간의 가운데, 라벨은 바닥에 붙인다.
   return (
     <div className="flex flex-col items-center">
-      <div className="text-xs font-bold text-amber-500 tracking-wide mb-0.5 sm:mb-1">
-        자연수 → 분모 → 분자 순서로 써요
+      <div className="text-center text-xs font-bold text-amber-500 tracking-wide break-keep mb-0.5 sm:mb-1">
+        자연수 → 분모 → 분자 순서로 써요{reduceHint && ' · 답은 약분해서 가장 간단하게'}
       </div>
       <div className="flex items-stretch justify-center gap-2 sm:gap-3">
         <div className="flex flex-col items-center">

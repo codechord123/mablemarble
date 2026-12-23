@@ -7,6 +7,7 @@ import { isCorrect } from '../../utils/questionPicker.js'
 import { AVATARS } from '../../data/avatars.js'
 import { reviewList, MASTER_STREAK } from '../../account/wrongBook.js'
 import { accountApi, useAccount } from '../../account/store.js'
+import { flushNotes } from '../../raid/raidNotes.js'
 import { sfx } from '../../utils/sounds.js'
 import { formatAnswer } from '../game/ResultBanner.jsx'
 import PrintSheet from './PrintSheet.jsx'
@@ -28,7 +29,10 @@ export default function WrongReview({ onBack }) {
     setError(null)
     // 인터넷이 느리면 '불러오는 중'에서 멈춘 것처럼 보이지 않게 15초 뒤엔 안내
     const slow = setTimeout(() => alive && setError('오답 노트를 불러오는 데 오래 걸려요. 인터넷을 확인하고 다시 들어와 주세요'), 15000)
-    accountApi()
+    // 보스전에서 틀렸는데 아직 못 보낸 문제가 있으면 먼저 보낸다(실패해도 노트는 연다)
+    flushNotes(useAccount.getState().me)
+      .catch(() => {})
+      .then(accountApi)
       // 들어올 때마다 서버에서 새로 읽는다 — 방금 다른 기기(교실 게임)에서 틀린 문제도 바로 보이게
       .then((a) => a.loadProgress(a.ME, { fresh: true }))
       .then((p) => {

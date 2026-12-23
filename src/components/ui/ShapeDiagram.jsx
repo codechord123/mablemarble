@@ -305,13 +305,14 @@ const TONES = {
   a: { fill: '#fef3c7', stroke: '#b45309' },
   b: { fill: '#dbeafe', stroke: '#1d4ed8' },
 }
+// net:true면 전개도 — 접는 선을 점선으로 그린다.
 // grid:[w,h]면 0~w, 0~h 모눈을 깔고(한 칸 = 1), points:[{at:[x,y], label, color}]는 이름이나 값을 그 자리에 쓴다.
 // 길이는 교과서처럼 '길이 표시선'(양 끝이 꺾인 짧은 선, ├──┤)과 함께, 각은 꼭짓점의 '각 표시(호)'와 함께 쓴다.
 //   dims:[{a:[x,y], b:[x,y], t:'12 cm', away:[x,y], far}] — 변이 아닌 선분(대각선·접기 전 변 등)의 길이. away 반대쪽에 표시,
 //     far(px)를 주면 그만큼 바깥으로 빼서 점선 보조선으로 잇는다
 //   arcs:[{at:[x,y], from:[x,y], to:[x,y], t:'?'}] — 도형의 꼭짓점 각이 아닌 각(접은 뒤 생긴 각 등)
 const ANGLE = '#7c3aed'
-function Geo({ polys = [], axis, center, centerLabel = 'ㅇ', segs = [], grid, points = [], dims = [], arcs = [] }) {
+function Geo({ polys = [], axis, center, centerLabel = 'ㅇ', segs = [], grid, points = [], dims = [], arcs = [], net = false }) {
   const all = []
   if (grid) all.push([0, 0], [grid[0], grid[1]])
   polys.forEach((p) => all.push(...p.pts))
@@ -441,6 +442,23 @@ function Geo({ polys = [], axis, center, centerLabel = 'ㅇ', segs = [], grid, p
       angleMark(pts[i], pts[(i + n - 1) % n], pts[(i + 1) % n], text, `${pi}-${i}`)
     })
   })
+  // 전개도: 두 면이 함께 쓰는 변은 접는 선이라 점선으로 그린다(잘린 모서리는 실선)
+  if (net) {
+    const seen = new Map()
+    polys.forEach((poly) =>
+      poly.pts.forEach((p, i) => {
+        const q = poly.pts[(i + 1) % poly.pts.length]
+        const key = [p, q].map((v) => v.join(',')).sort().join('|')
+        seen.set(key, { p, q, n: (seen.get(key)?.n || 0) + 1 })
+      }),
+    )
+    ;[...seen.values()].filter((e) => e.n > 1).forEach((e, i) => {
+      const a = P(e.p), b = P(e.q)
+      const pos = { x1: a[0], y1: a[1], x2: b[0], y2: b[1] }
+      out.push(<line key={'f' + i} {...pos} stroke="#fff" strokeWidth="3" />)
+      out.push(<line key={'g' + i} {...pos} stroke={STROKE} strokeWidth="1.6" strokeDasharray="4 3" />)
+    })
+  }
   dims.forEach((d, i) => {
     const a = P(d.a), b = P(d.b)
     let [nx, ny] = unit(-(b[1] - a[1]), b[0] - a[0])
@@ -504,12 +522,12 @@ export default function ShapeDiagram({ figure, className = '' }) {
     case 'grid': body = <Grid gw={figure.gw} gh={figure.gh} poly={figure.poly} unit={unit} />; break
     case 'fracArea': body = <FracArea an={figure.an} ad={figure.ad} bn={figure.bn} bd={figure.bd} unit={figure.unit} />; break
     case 'array': body = <DotArray rows={figure.rows} cols={figure.cols} group={figure.group} />; break
-    case 'geo': body = <Geo polys={figure.polys} axis={figure.axis} center={figure.center} centerLabel={figure.centerLabel} segs={figure.segs} grid={figure.grid} points={figure.points} dims={figure.dims} arcs={figure.arcs} />; break
+    case 'geo': body = <Geo polys={figure.polys} axis={figure.axis} center={figure.center} centerLabel={figure.centerLabel} segs={figure.segs} grid={figure.grid} points={figure.points} dims={figure.dims} arcs={figure.arcs} net={figure.net} />; break
     default: return null
   }
   return (
     <div className={`flex justify-center ${className}`}>
-      <svg viewBox="0 0 200 150" width="200" height="150" className="max-w-full" role="img" aria-label="도형 그림">
+      <svg viewBox="-14 0 228 150" width="228" height="150" className="max-w-full" role="img" aria-label="도형 그림">
         {body}
       </svg>
     </div>

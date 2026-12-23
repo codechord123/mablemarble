@@ -279,7 +279,7 @@
     "question": "24와 36의 최대공약수는?",
     "choices": [],
     "answer": "12",
-    "explanation": "24 = 2³×3, 36 = 2²×3², 최대공약수는 2²×3 = 12입니다.",
+    "explanation": "24 = 2 × 2 × 2 × 3, 36 = 2 × 2 × 3 × 3입니다. 공통으로 들어 있는 수를 곱하면 2 × 2 × 3 = 12입니다.",
     "inputMode": "integer"
   },
   {
@@ -295,7 +295,7 @@
       "토성"
     ],
     "answer": 2,
-    "explanation": "목성은 태양계에서 가장 큰 행성입니다."
+    "explanation": "목성은 지름이 지구의 약 11배로, 태양계에서 가장 큰 행성입니다."
   },
   {
     "id": "q23",
@@ -368,9 +368,9 @@
     "type": "multiple_choice",
     "question": "'우공이산'의 뜻은?",
     "choices": [
-      "꾸준히 노력하면 큰 일도 이룬다",
+      "꾸준히 노력하면 큰일도 이룬다",
       "우물 안 개구리",
-      "말 한 마디로 천 냥 빚을 갚다",
+      "말 한마디로 천 냥 빚을 갚는다",
       "가는 말이 고와야 오는 말이 곱다"
     ],
     "answer": 0,
@@ -381,10 +381,10 @@
     "category": "수학",
     "difficulty": 3,
     "type": "short_answer",
-    "question": "한 변이 5cm인 정사각형의 둘레는? (숫자만, 단위 제외)",
+    "question": "한 변이 5 cm인 정사각형의 둘레는? (숫자만, 단위 제외)",
     "choices": [],
     "answer": "20",
-    "explanation": "정사각형의 둘레 = 한 변 × 4 = 5 × 4 = 20cm.",
+    "explanation": "정사각형의 둘레 = 한 변 × 4 = 5 × 4 = 20 (cm).",
     "inputMode": "integer"
   },
   {
@@ -392,7 +392,7 @@
     "category": "과학",
     "difficulty": 3,
     "type": "multiple_choice",
-    "question": "물질의 세 가지 상태가 아닌 것은?",
+    "question": "물질의 세 가지 상태에 해당하지 않는 것은?",
     "choices": [
       "고체",
       "액체",

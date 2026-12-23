@@ -3,6 +3,8 @@ import { HEROES, heroOf } from '../../data/raidHeroes.js'
 import { cheer } from '../../utils/fx.js'
 import { rushAwards } from '../../utils/bossRaid.js'
 import { BossArt, HeroArt } from '../../raid/raidArt.jsx'
+import Boss3D from './Boss3D.jsx'
+import { MissedBoard, WrongList } from './RaidNotes.jsx'
 
 // 보스전 공용 — 남은 시간, 보스 모습, 체력 막대, 캐릭터 고르기, 보스 등장 장면, 대기실·결과 화면
 
@@ -57,22 +59,43 @@ export function Bubble({ text }) {
   )
 }
 
+// 등장 장면의 제목 — 각자 속도 모드는 final·bonus를 방 문서에 싣고, 한 문제씩 모드는 마지막 보스가 최종 보스
+export const introTitle = (boss) =>
+  boss.bonus ? '⚠️ 숨은 보스 등장 ⚠️' : boss.final || (boss.count > 1 && boss.index === boss.count - 1) ? '⚠️ 최종 보스 등장 ⚠️' : '⚠️ 보스 등장 ⚠️'
+export const bossNo = (boss) => (boss.count ? `보스 ${boss.index + 1} / ${boss.count}` : `${boss.index + 1}번째 보스`)
+
 // 보스 등장 장면 — 화면 전체를 덮는다(TV). 장면이 끝난 뒤에 싸움이 시작된다.
-export function BossIntro({ boss, hp = 0 }) {
+// three: 3D 장면(있으면 흩어진 블록이 모여 보스가 된다)
+export function BossIntro({ boss, hp = 0, three = null }) {
+  if (three)
+    return (
+      <div className="raid-intro" role="status" aria-label={`보스 등장: ${boss.name}`} data-testid="raid-intro">
+        <Boss3D api={three} boss={boss} scene="intro" />
+        <div className="raid-warn absolute inset-x-0 top-0 h-6 sm:h-9" />
+        <div className="raid-warn absolute inset-x-0 bottom-0 h-6 sm:h-9" />
+        <div className="raid-intro-title absolute inset-x-0 top-[8%] px-4 text-center text-2xl font-black tracking-[0.25em] text-amber-300 sm:text-4xl">{introTitle(boss)}</div>
+        <div className="absolute inset-x-0 bottom-[7%] px-4 text-center">
+          <div className="raid-intro-name text-[clamp(2.2rem,7vw,5.5rem)] font-black leading-tight text-white" style={{ animationDelay: '1.7s', textShadow: '0 4px 0 #000, 0 0 24px rgba(0,0,0,0.9)' }}>{boss.name}</div>
+          <div className="raid-intro-name text-xl font-black text-rose-200 sm:text-3xl" style={{ animationDelay: '2.05s', textShadow: '0 2px 8px #000' }}>
+            {bossNo(boss)}{hp > 0 ? ` · 체력 ${hp}` : ''}
+          </div>
+        </div>
+      </div>
+    )
   return (
     <div className="raid-intro" role="status" aria-label={`보스 등장: ${boss.name}`} data-testid="raid-intro">
       <div className="raid-warn absolute inset-x-0 top-0 h-6 sm:h-9" />
       <div className="raid-warn absolute inset-x-0 bottom-0 h-6 sm:h-9" />
       <div className="px-4 text-center">
         <div className="raid-intro-title text-2xl font-black tracking-[0.25em] text-amber-300 sm:text-4xl">
-          {boss.count > 1 && boss.index === boss.count - 1 ? '⚠️ 최종 보스 등장 ⚠️' : '⚠️ 보스 등장 ⚠️'}
+          {introTitle(boss)}
         </div>
         <div className="raid-intro-glow mt-3">
           <div className="raid-intro-boss text-[clamp(8rem,26vw,17rem)] leading-none"><BossArt boss={boss} /></div>
         </div>
         <div className="raid-intro-name mt-3 text-[clamp(2.2rem,7vw,5.5rem)] font-black leading-tight text-white">{boss.name}</div>
         <div className="raid-intro-name mt-1 text-xl font-black text-rose-200 sm:text-3xl" style={{ animationDelay: '1.45s' }}>
-          보스 {boss.index + 1} / {boss.count}
+          {bossNo(boss)}
           {hp > 0 ? ` · 체력 ${hp}` : ''}
         </div>
       </div>
@@ -80,7 +103,8 @@ export function BossIntro({ boss, hp = 0 }) {
   )
 }
 
-// 캐릭터 고르기 — 힘은 모두 같고, 공격 모양과 필살기 이름이 다르다
+// 캐릭터 고르기 — 기본 공격의 힘은 모두 같고, 에너지를 모아 쓰는 스킬이 다르다
+// skills: 스킬을 쓰는 방식(각자 속도)인지 — 방에 들어가기 전에는 모르니 늘 보여 준다
 export function HeroPicker({ value, onChange }) {
   const picked = HEROES.find((h) => h.id === value) || HEROES[0]
   return (
@@ -104,8 +128,9 @@ export function HeroPicker({ value, onChange }) {
           )
         })}
       </div>
-      <p className="mt-2 text-center text-xs font-bold text-white/70">
-        {picked.weapon} 필살기 <b className="text-amber-200">{picked.special}</b> · 캐릭터마다 힘은 같아요
+      <p className="mt-2 min-h-[3.25rem] rounded-2xl bg-white/10 px-3 py-2 text-center text-sm font-bold leading-snug text-white/85 break-keep" data-testid="raid-skill-info">
+        ✨ <b className="text-amber-200">{picked.special}</b>
+        <span className="block">{picked.skill.text}</span>
       </p>
     </div>
   )
@@ -150,7 +175,8 @@ function Stars({ n, className = '' }) {
 
 // ─── TV: 대기실 ───
 // 번호를 크게 띄우고, 들어온 친구(캐릭터)가 톡톡 나타난다. 오늘의 보스는 그림자로만 보여 준다.
-export function RaidLobby({ code, list, bosses, note, busy, onStart, onKick }) {
+export function RaidLobby({ code, list, bosses, note, busy, onStart, onKick, endless = false }) {
+  const shown = endless ? bosses.slice(0, 4) : bosses
   return (
     <div className="flex flex-1 flex-col items-center justify-center text-center">
       <p className="text-xl font-bold text-white/80 sm:text-3xl">
@@ -159,8 +185,8 @@ export function RaidLobby({ code, list, bosses, note, busy, onStart, onKick }) {
       <div className="mt-3 rounded-3xl bg-white px-10 py-4 text-[clamp(4rem,13vw,8.5rem)] font-black leading-none tracking-[0.15em] text-[#1b1440] shadow-2xl" data-testid="raid-code">
         {code}
       </div>
-      <div className="mt-3 flex items-end justify-center gap-5" aria-label={`오늘의 보스 ${bosses.length}마리`}>
-        {bosses.map((b, i) => (
+      <div className="mt-3 flex items-end justify-center gap-5" aria-label={endless ? '오늘의 보스' : `오늘의 보스 ${bosses.length}마리`}>
+        {shown.map((b, i) => (
           <div key={i} className="text-center">
             <div className="raid-boss-idle text-6xl leading-none sm:text-7xl" style={{ filter: 'brightness(0) drop-shadow(0 0 9px rgba(192, 132, 252, 0.95))', animationDelay: `${i * 0.4}s` }} aria-hidden="true">
               <BossArt boss={b} />
@@ -168,6 +194,7 @@ export function RaidLobby({ code, list, bosses, note, busy, onStart, onKick }) {
             <div className="mt-1 text-xs font-black text-white/50">보스 {i + 1} · ???</div>
           </div>
         ))}
+        {endless && <div className="pb-6 text-xl font-black text-white/50">계속…</div>}
       </div>
       <p className="mt-3 text-lg font-bold text-white/70 sm:text-2xl">
         지금 {list.length}명 들어왔어요{note ? ` · ${note}` : ''}
@@ -188,7 +215,9 @@ export function RaidLobby({ code, list, bosses, note, busy, onStart, onKick }) {
 
 // ─── TV: 결과 ───
 // scoreLabel: 순위의 점수가 무엇인지(맞힌 문제 수 · 준 피해)
-export function RaidEnd({ raid, scoreLabel = '맞힌 문제 수', rankTitle = '기여 순위', onNew }) {
+// missed: 우리 반이 많이 틀린 문제 [{ q, who }] — 있으면 순위와 번갈아 볼 수 있다
+export function RaidEnd({ raid, scoreLabel = '맞힌 문제 수', rankTitle = '기여 순위', missed = [], onNew }) {
+  const [tab, setTab] = useState('rank')
   const res = raid.result
   const ranking = raid.ranking || []
   useEffect(() => {
@@ -231,7 +260,17 @@ export function RaidEnd({ raid, scoreLabel = '맞힌 문제 수', rankTitle = '�
               🔥 가장 긴 연속 정답 {best}번 — {streakers.map((p) => p.name).join(' · ')}
             </p>
           )}
-          {ranking.length > 0 && (
+          {missed.length > 0 && (
+            <div className="mt-3 flex gap-2" role="tablist">
+              {[['rank', '🏅 순위'], ['why', `💡 많이 틀린 문제 풀이 ${missed.length}`]].map(([id, label]) => (
+                <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)} className={`rounded-full px-5 py-2 text-base font-black sm:text-xl ${tab === id ? 'bg-amber-300 text-amber-950' : 'bg-white/15'}`}>
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
+          {tab === 'why' && <MissedBoard items={missed} />}
+          {tab === 'rank' && ranking.length > 0 && (
             <div className="mt-3 w-full rounded-3xl bg-white/10 p-3 text-left">
               <div className="text-center text-lg font-black text-amber-200 sm:text-xl">
                 🏅 {rankTitle} <span className="text-sm font-bold text-white/60">({ranking.length}명 · {scoreLabel})</span>
@@ -258,15 +297,18 @@ export function RaidEnd({ raid, scoreLabel = '맞힌 문제 수', rankTitle = '�
 }
 
 // ─── 학생 기기: 결과 ───
-export function PlayerEnd({ score, scoreTitle = '내가 맞힌 문제', pid, raid, onLeave }) {
+// wrong: 내가 틀린 문제들(RaidNotes의 WrongList), note: 오답 노트에 저장했는지
+export function PlayerEnd({ score, scoreTitle = '내가 맞힌 문제', pid, raid, wrong = [], note = '', onLeave }) {
   const ranking = raid.ranking || []
   const mine = ranking.find((p) => p.id === pid)
   const res = raid.result
-  // 반 친구가 많아도 내 줄이 바로 보이게
+  // 반 친구가 많아도 내 줄이 바로 보이게 — 순위 칸 안에서만 움직인다(화면이 풀이를 지나쳐 내려가지 않게)
   const myRow = useRef(null)
+  const listEl = useRef(null)
   useEffect(() => {
-    const t = setTimeout(() => myRow.current?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 900)
-    return () => clearTimeout(t)
+    const box = listEl.current
+    const row = myRow.current
+    if (box && row) box.scrollTop = row.offsetTop - box.clientHeight / 2 + row.clientHeight / 2
   }, [ranking.length])
   useEffect(() => {
     if (res?.stars >= 1) cheer(res.stars >= 3 ? 3 : 1)
@@ -286,6 +328,7 @@ export function PlayerEnd({ score, scoreTitle = '내가 맞힌 문제', pid, rai
       <div className="mt-3 rounded-2xl bg-white px-6 py-3 text-[#1b1440] shadow-xl">
         <div className="text-sm font-extrabold text-slate-500">{scoreTitle}</div>
         <div className="text-4xl font-black">⭐ {mine?.score ?? score ?? 0}점</div>
+        {mine?.tried > 0 && <div className="mt-0.5 text-base font-extrabold text-slate-600" data-testid="raid-solved">{mine.tried}문제 풀어서 {mine.right}문제 맞혔어요</div>}
         {mine && (
           <div className="mt-1 text-xl font-black text-amber-600">
             {medal(mine.rank)} <span className="text-base font-bold text-slate-500">/ {ranking.length}명</span>
@@ -293,8 +336,9 @@ export function PlayerEnd({ score, scoreTitle = '내가 맞힌 문제', pid, rai
         )}
       </div>
       {!!ranking.length && (
-        <ol className="mt-4 w-full max-w-sm space-y-1 text-left">
-          <li className="pb-1 text-center text-sm font-black text-amber-200">🏅 순위 ({ranking.length}명)</li>
+        <div className="mt-4 w-full max-w-sm">
+        <p className="pb-1 text-center text-sm font-black text-amber-200">🏅 순위 ({ranking.length}명)</p>
+        <ol ref={listEl} className="relative max-h-[42vh] space-y-1 overflow-y-auto rounded-2xl bg-black/20 p-2 text-left">
           {ranking.map((p) => (
             <li key={p.id} ref={p.id === pid ? myRow : undefined} className={`flex items-center gap-2 rounded-xl px-3 py-1.5 text-sm font-bold ${p.id === pid ? 'bg-amber-300 text-amber-950 ring-2 ring-white' : 'bg-white/10 text-white/90'}`}>
               <span className="w-9 shrink-0 text-center font-black">{medal(p.rank)}</span>
@@ -304,17 +348,20 @@ export function PlayerEnd({ score, scoreTitle = '내가 맞힌 문제', pid, rai
             </li>
           ))}
         </ol>
+        </div>
       )}
+      <WrongList items={wrong} note={note} />
       <button onClick={onLeave} className="mt-6 rounded-2xl bg-white/15 px-6 py-3 font-black">처음으로</button>
     </div>
   )
 }
 
-// 캐릭터 한 칸 — TV의 '우리 반 용사들'. 공격이 여기서 날아간다(바깥에서 ref로 자리를 잡는다).
-export function HeroTile({ p, value, sub, dim = false, innerRef, small = false }) {
+// 캐릭터 한 칸 — TV의 '우리 반 용사들'. 공격이 여기서 날아간다(바깥에서 ref로 자리를 잡는다). ready: 에너지가 다 차서 스킬을 쓸 수 있다
+export function HeroTile({ p, value, sub, dim = false, ready = false, innerRef, small = false }) {
   const h = heroOf(p)
   return (
-    <div ref={innerRef} className={`rounded-xl px-1 py-1 text-center transition ${dim ? 'bg-white/5 opacity-45' : 'bg-white/10'}`} style={dim ? undefined : { boxShadow: `inset 0 -3px 0 ${h.color}` }}>
+    <div ref={innerRef} className={`relative rounded-xl px-1 py-1 text-center transition ${dim ? 'bg-white/5 opacity-45' : 'bg-white/10'} ${ready ? 'raid-ready' : ''}`} style={dim ? undefined : { boxShadow: `inset 0 -3px 0 ${h.color}` }}>
+      {ready && <span className="absolute right-0.5 top-0 text-sm" aria-label="스킬 준비">✨</span>}
       <div className={`${small ? 'text-2xl' : 'text-3xl'} leading-none`}><HeroArt p={p} scale={small ? 1.2 : 1.45} /></div>
       <div className="mt-0.5 truncate text-[11px] font-black leading-tight text-white/90">{p.name}</div>
       {value != null && <div className="text-xs font-black leading-tight text-amber-300">{value}{sub || ''}</div>}

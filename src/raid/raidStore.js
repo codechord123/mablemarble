@@ -7,9 +7,9 @@
 // · 판정 결과는 학생 문서마다 적지 않고 방 문서의 점수판에 한 번에 적는다(문제마다 쓰기 1번).
 // 25명이 15문제를 풀면 대략 읽기 1,800번·쓰기 600번.
 // 각자 속도 모드(mode: 'rush')는 학생이 자기 기기에서 바로 채점한다(문제와 정답을 입장할 때 한 번 받는다).
-// · 학생은 자기 기록(맞힌 수·준 피해)만 자기 문서에 적는다 — 답할 때마다가 아니라 1.5초에 한 번까지만.
-// · 진행 화면은 그 기록을 더해 보스 체력을 계산하고, 8초에 한 번만 방 문서에 알린다(방 문서를 한 번 고치면 학생 수만큼 읽기가 든다).
-// 25명이 보스 3마리 × 2분을 해 보니 읽기 1,750번·쓰기 600번쯤(3분이면 1.5배).
+// · 학생은 자기 기록(맞힌 수·준 피해·에너지)만 자기 문서에 적는다 — 답할 때마다가 아니라 1.5초에 한 번까지만.
+// · 진행 화면은 그 기록을 더해 보스 체력을 계산하고, 10초에 한 번만 방 문서에 알린다(방 문서를 한 번 고치면 학생 수만큼 읽기가 든다).
+// 25명이 15분을 하면 읽기 3,500번·쓰기 1,000번쯤(푸는 문제 수에 따라 달라진다).
 // 로그인하지 않은 기기도 쓸 수 있게 'raid' 자리에 익명으로 로그인한다(학생 계정 로그인과는 따로).
 // 문제에는 그림 좌표(배열 속 배열)가 있어 Firestore에 그대로 못 넣는다 — 글자(JSON)로 바꿔 넣는다.
 import { signInAnonymously } from 'firebase/auth'
@@ -93,7 +93,7 @@ export function saveRoom(key, code) {
   }
 }
 
-export async function createRaid({ hostName = '', title = '반 전체 보스전', questions, bosses, secs, level, target, mode = 'sync', fightSecs = 180, quota = null }) {
+export async function createRaid({ hostName = '', title = '반 전체 보스전', questions, bosses, secs, level, target, mode = 'sync', fightSecs = 180, totalSecs = null }) {
   await ensureAuth()
   let code = null
   for (let i = 0; i < 8 && !code; i++) {
@@ -110,7 +110,7 @@ export async function createRaid({ hostName = '', title = '반 전체 보스전'
   })
   await timed(
     setDoc(raidDoc(code), {
-      code, hostName, title, phase: 'lobby', secs, level, target, mode, fightSecs, quota, left: null,
+      code, hostName, title, phase: 'lobby', secs, level, target, mode, fightSecs, totalSecs, left: null,
       total: questions.length, bossCount: bosses.length,
       qi: -1, qJson: null, startedAt: null, answer: null, stats: null,
       boss: null, bossLog: [], board: {}, kicked: [], ranking: null, result: null, createdAt: Date.now(),
@@ -164,7 +164,7 @@ export async function joinRaid(code, id, { name, avatar, hero = null }) {
     key = { questions: JSON.parse(k.data().questionsJson), bosses: JSON.parse(k.data().bossesJson) }
   }
   // 다시 들어왔으면 하던 기록 그대로(맞힌 수·준 피해·어디까지 풀었는지)
-  const stats = was ? { s: was.s || 0, d: was.d || 0, k: was.k || 0, b: was.b || 0, t: was.t || 0, bd: was.bd || {}, qn: was.qn || {} } : null
+  const stats = was ? { s: was.s || 0, d: was.d || 0, k: was.k || 0, b: was.b || 0, t: was.t || 0, w: was.w || 0, bd: was.bd || {}, e: was.e || 0, u: was.u || 0, fx: was.fx || null, x: was.x || {} } : null
   return { raid: r.data(), me: { name, avatar, hero, ans: was?.ans || null, stats }, key }
 }
 

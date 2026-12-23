@@ -3,7 +3,7 @@
 import { unitOfQuestion, latestQuestion, isBundledId } from '../data/units.js'
 
 export const MASTER_STREAK = 1
-export const MAX_WRONG = 100
+export const MAX_WRONG = 200 // 보스전에서 틀린 문제도 쌓이면서, 예전에 모은 문제가 밀려나지 않게 넉넉히
 export const MAX_DONE = 60 // 정리(졸업)한 문제 기록 — 선생님이 '무엇을 정리했는지' 볼 수 있게 최근 것만 남긴다
 
 // 문제 모양 그대로 저장 (Firestore는 배열 속 배열을 못 담아서 글자로 바꿔 둔다)

@@ -244,18 +244,21 @@ export const bossRaging = (boss) => !!boss && boss.maxHp > 0 && boss.hp > 0 && b
 // ═══════════════ 각자 속도 모드 ═══════════════
 // 같은 문제를 함께 푸는 대신, 학생마다 자기 속도로 문제를 풀어 나간다.
 // 맞히면 바로 보스 체력이 깎이고 다음 문제로 넘어간다 — 빠른 친구는 기다리지 않고, 느린 친구도 쫓기지 않는다.
-// 보스마다 제한 시간이 있다. 그 안에 체력을 0으로 만들면 잡고, 못 하면 도망간다.
 export const RAID_MODES = {
   rush: { id: 'rush', label: '⚡ 각자 속도로', desc: '자기 속도로 풀고, 맞힐 때마다 바로 공격해요' },
   sync: { id: 'sync', label: '📺 다 같이 한 문제씩', desc: 'TV에 뜬 같은 문제를 함께 풀어요' },
 }
-export const RUSH_SECS = [180, 300, 480, 600] // 보스 한 마리의 제한 시간
-// 보스 체력 = 학생 수 × '한 명이 맞혀야 하는 문제 수' — 반이 몇 명이든 한 명이 푸는 양은 같다
-export const RUSH_QUOTAS = [6, 10, 15, 20]
-export const RUSH_QUOTA = 10
-// 보스 한 마리가 가진 문제 수(학생마다 차례가 다르다) — 빨리 푸는 친구도 같은 문제를 다시 만나지 않을 만큼
-export const rushPool = (quota = RUSH_QUOTA) => Math.max(30, Math.min(60, Math.round(quota * 4)))
-export const SPECIAL_EVERY = 3 // 연속 정답 3번마다 필살기(+1)
+// 선생님은 전투 시간만 정한다. 시간이 끝날 때까지 보스가 계속 나온다 — 쓰러뜨릴수록 더 센 보스가 나오고,
+// 문제도 끝이 없다. 빨리 푸는 친구는 그만큼 더 풀고, 반이 많이 풀수록 보스를 더 많이 잡는다.
+export const RUSH_TOTALS = [600, 900, 1200, 1800]
+export const RUSH_TOTAL = 900
+export const RUSH_POOL = 300 // 한 판에 싣는 문제 수(많아야) — 학생마다 차례가 다르고, 다 풀면 새 차례로 다시 돈다
+export const RUSH_MIN_LEFT = 40 // 이보다 적게 남았으면 새 보스를 부르지 않고 끝낸다
+// ─── 에너지와 스킬 ───
+// 맞히면 에너지가 1칸, 연속 정답 3번째마다 1칸 더 찬다. 틀려도 모은 에너지는 줄지 않는다.
+// 다 차면 학생이 스킬 단추를 눌러 쓴다(언제 쓸지는 스스로 고른다). 효과는 직업마다 다르다(data/raidHeroes.js).
+export const ENERGY_MAX = 5
+export const STREAK_BONUS = 3
 
 // ─── 마구 찍기 막기 ───
 // 찍어서 맞히는 것이 제대로 푸는 것보다 이득이면 아이들은 금방 찍기 시작한다. 그래서:
@@ -275,26 +278,65 @@ export function expectedSecs(q) {
   const base = q.type === 'true_false' ? 8 : q.type === 'multiple_choice' ? 14 : 28
   return base + (q.figure ? 5 : 0) + Math.min(10, Math.floor(String(q.question || '').length / 20))
 }
-// 맞힌 답 하나의 평균 피해 — 기본 피해에 필살기(연속 3번마다 +1 → 답 하나에 0.3쯤)를 더한다
+// 맞힌 답 하나의 평균 피해 — 기본 피해에 스킬 몫을 더한다(에너지 5칸 = 정답 4개쯤에 피해 4쯤, 바로 안 쓰는 때가 있어 조금 낮춰 잡는다)
 export function avgDamage(pool) {
-  return (pool.length ? pool.reduce((n, q) => n + baseDamage(q), 0) / pool.length : 1) + 0.3
+  return (pool.length ? pool.reduce((n, q) => n + baseDamage(q), 0) / pool.length : 1) + 0.8
 }
-// 보스 체력 = 학생 수 × 한 명이 맞혀야 하는 문제 수(quota) × 맞힌 답 하나의 평균 피해. 적어도 학생 수만큼.
-export function rushHp(players, pool, quota = RUSH_QUOTA) {
-  return Math.max(1, players, Math.round(players * quota * avgDamage(pool)))
-}
-// 제한 시간 동안 한 명이 풀 만한 문제 수 — 설정 화면에서 '빠듯한지 넉넉한지'를 알려 줄 때 쓴다
+// secs초 동안 한 명이 풀 만한 문제 수
 export function rushReach(pool, secs) {
   const avg = pool.length ? pool.reduce((n, q) => n + expectedSecs(q), 0) / pool.length : 20
   return secs / (avg + 2)
 }
-// 한 명당 quota문제를 secs초 안에 맞히기가 얼마나 빠듯한가 — 풀 만한 문제 수의 몇 %를 맞혀야 하는지로
-export function rushPace(pool, secs, quota) {
-  const need = quota / Math.max(1, rushReach(pool, secs))
-  if (need <= 0.5) return { id: 'easy', label: '넉넉해요', need }
-  if (need <= 0.75) return { id: 'normal', label: '알맞아요', need }
-  if (need <= 1) return { id: 'hard', label: '빠듯해요', need }
-  return { id: 'extreme', label: '아주 빠듯해요', need }
+
+// ─── 끝없이 나오는 보스 ───
+// 보스 한 마리를 잡는 데 걸렸으면 하는 시간(초) — 뒤로 갈수록 길어진다
+export const rushBossSecs = (index) => Math.min(320, 200 + index * 40)
+// 지금까지 쓴 시간·남은 시간 — 보스 기록(bossLog)에서. 등장·결과 장면은 전투 시간에 넣지 않는다.
+export const rushLeft = (total, log = []) => Math.max(0, total - log.reduce((n, b) => n + (b.usedSecs || 0), 0))
+// 한 명이 1초에 줄 만한 피해(어림) — 정답률 75%로 본다
+const guessPace = (pool) => (rushReach(pool, 60) / 60) * 0.75 * avgDamage(pool)
+// 이 반의 실제 속도가 어림의 몇 배인가 — 가장 최근 보스와 싸운 기록에서
+export function rushSpeed(pool, log = []) {
+  const last = [...log].reverse().find((b) => b.usedSecs > 0 && b.players > 0 && b.dealt > 0)
+  if (!last) return null
+  return Math.max(0.25, Math.min(4, last.dealt / last.usedSecs / last.players / guessPace(pool)))
+}
+// 다음 보스 — 돌려주는 것: { index, final, bonus, maxHp, name, art, emoji, tier }. 시간이 거의 없으면 null(끝).
+// · 체력 = 학생 수 × 한 명의 속도 × 목표 시간. 반이 빨랐으면 체력도 오르지만 절반만(제곱근) 따라간다
+//   — 그래서 빨리 푸는 반일수록 보스를 더 많이 만난다.
+// · 최종 보스까지 잡고도 시간이 남으면 숨은 보스(bonus)가 나온다.
+// · 남은 시간이 보스 한 마리 몫밖에 안 되면 최종 보스(용) — 반의 속도로 시간 안에 잡을 만한 체력으로 맞춘다.
+export function nextRushBoss({ bosses, log = [], total, players, pool }) {
+  const left = rushLeft(total, log)
+  if (left < RUSH_MIN_LEFT || !bosses.length) return null
+  const index = log.length
+  const want = rushBossSecs(index)
+  const final = left <= want * 1.3
+  const speed = rushSpeed(pool, log)
+  const pace = guessPace(pool) * (speed == null ? 1 : final ? speed : Math.sqrt(speed))
+  const secs = final ? left * 0.8 : want
+  const maxHp = Math.max(1, players, Math.round(Math.max(1, players) * pace * secs))
+  const met = new Set(log.map((b) => b.art))
+  const fresh = bosses.filter((b) => !met.has(b.art))
+  const who = (final && (fresh.find((b) => b.tier === 3) || bosses.find((b) => b.tier === 3))) || fresh[0] || bosses[index % bosses.length]
+  return { index, final, bonus: log.some((b) => b.final), maxHp, name: who.name, art: who.art, emoji: who.emoji, tier: who.tier }
+}
+// 나올 보스의 차례 — 모두 다른 25마리. 문지기 → 강적 → 용이 되풀이된다.
+export function planRushBosses(seed = 1) {
+  const rnd = seededRandom(seed)
+  const pools = [1, 2, 3].map((t) => shuffled(BOSS_ROSTER.filter((b) => b.tier === t), rnd))
+  const out = []
+  while (pools.some((p) => p.length)) for (const p of pools) if (p.length) out.push(p.shift())
+  return out.map(({ name, art, emoji, tier }) => ({ name, art, emoji, tier }))
+}
+// 끝난 뒤 별 — 최종 보스를 잡았거나 나타난 보스를 모두 잡았으면 별 셋
+export function rushGrade(log) {
+  const n = log.filter((b) => b.defeated).length
+  if (!n) return { stars: 0, title: '다음엔 꼭!', text: '보스가 끝까지 버텼어요. 다시 도전해요' }
+  if (n === log.length) return { stars: 3, title: '완벽한 승리!', text: `나타난 보스 ${n}마리를 모두 물리쳤어요` }
+  if (log.some((b) => b.final && b.defeated)) return { stars: 3, title: '완벽한 승리!', text: `최종 보스까지 ${n}마리를 물리쳤어요` }
+  if (n >= 2) return { stars: 2, title: '승리!', text: `보스 ${n}마리를 물리쳤어요` }
+  return { stars: 1, title: '아슬아슬!', text: '보스 1마리를 물리쳤어요' }
 }
 
 function hashText(text) {
@@ -302,37 +344,76 @@ function hashText(text) {
   for (const ch of String(text)) h = Math.imul(h ^ ch.codePointAt(0), 16777619)
   return (h >>> 0) % 2147483646 + 1
 }
-// 학생마다 다른 문제 차례 — 쉬운 문제부터, 같은 난이도 안에서는 학생마다 섞어서.
-// 돌려주는 것은 questions의 번호 목록. 같은 학생·같은 보스면 언제나 같은 차례(새로고침해도 그대로).
-export function rushOrder(questions, boss, who) {
-  const rnd = seededRandom(hashText(`${who}:${boss.index}`))
-  const list = []
-  for (let i = boss.from; i < boss.to; i++) list.push({ i, t: Number(questions[i]?.difficulty) || 2, r: rnd() })
-  return list.sort((a, b) => a.t - b.t || a.r - b.r).map((x) => x.i)
+// 학생마다 다른 문제 차례 — 돌려주는 것은 questions의 번호 목록.
+// 고른 단원을 모두 섞고, 10문제마다 쉬운 것에서 어려운 것으로 간다.
+// 같은 학생이면 언제나 같은 차례(새로고침해도 그대로). lap: 다 풀고 다시 도는 바퀴 — 바퀴마다 차례가 새로 섞인다.
+export function rushOrder(questions, who, lap = 0) {
+  const all = shuffled(questions.map((_, i) => i), seededRandom(hashText(`${who}:${lap}`)))
+  const out = []
+  for (let s = 0; s < all.length; s += 10) out.push(...all.slice(s, s + 10).sort((a, b) => (Number(questions[a].difficulty) || 2) - (Number(questions[b].difficulty) || 2)))
+  return out
+}
+// 이 학생이 t번째(0부터)로 풀 문제의 번호 — 끝이 없다
+export function rushQuestionAt(questions, who, t) {
+  const n = questions.length
+  if (!n) return -1
+  let order = null
+  // 바퀴가 바뀌는 자리에서 방금 푼 문제가 바로 또 나오지 않게, 겹치면 맨 뒤로 보낸다
+  for (let lap = 0; lap <= Math.floor(t / n); lap++) {
+    const last = order?.[n - 1]
+    order = rushOrder(questions, who, lap)
+    if (n > 1 && order[0] === last) order.push(order.shift())
+  }
+  return order[t % n]
 }
 
+// 그 보스에게 피해를 더한 기록
+function hurt(st, bossIndex, damage) {
+  const key = String(bossIndex)
+  return { d: (st.d || 0) + damage, bd: { ...(st.bd || {}), [key]: (st.bd?.[key] || 0) + damage } }
+}
 // 한 문제에 답한 뒤의 내 기록.
 // s 맞힌 수 · d 준 피해 · k 지금 연속 정답 · b 가장 긴 연속 · t 푼 문제 수 · w 지금 연달아 틀린 수
-// bd[보스] 그 보스에게 준 피해 · qn[보스] 그 보스에서 푼 문제 수
-export function rushAnswer(stats, bossIndex, q, ok) {
+// bd[보스] 그 보스에게 준 피해 · e 에너지 · u 스킬을 쓴 횟수 · fx 걸려 있는 스킬 효과 { n 남은 문제 수, plus, double, guard }
+// x[문제 번호] 그 문제를 틀린 횟수 — 끝난 뒤 '많이 틀린 문제'와 내 오답 보기에 쓴다
+// 돌려주는 것: damage 준 피해 · power 스킬 효과로 더해진 피해 · energy 이번에 찬 에너지 · kept 틀렸지만 연속이 지켜졌는지
+export function rushAnswer(stats, bossIndex, q, ok, qIndex = null) {
   const st = stats || {}
-  const key = String(bossIndex)
-  const k = ok ? (st.k || 0) + 1 : 0
-  const special = ok && k % SPECIAL_EVERY === 0
-  const damage = ok ? baseDamage(q) + (special ? 1 : 0) : 0
+  const fx = st.fx?.n > 0 ? st.fx : null
+  const kept = !ok && !!fx?.guard && (st.k || 0) > 0
+  const k = ok ? (st.k || 0) + 1 : kept ? st.k : 0
+  const base = ok ? baseDamage(q) : 0
+  const damage = ok ? base * (fx?.double ? 2 : 1) + (fx?.plus || 0) : 0
+  const e = Math.min(ENERGY_MAX, (st.e || 0) + (ok ? 1 + (k % STREAK_BONUS === 0 ? 1 : 0) : 0))
+  const x = { ...(st.x || {}) }
+  if (!ok && qIndex != null) x[String(qIndex)] = (x[String(qIndex)] || 0) + 1
   return {
     damage,
-    special,
+    power: damage - base,
+    energy: e - (st.e || 0),
+    kept,
     stats: {
       s: (st.s || 0) + (ok ? 1 : 0),
-      d: (st.d || 0) + damage,
       k,
       b: Math.max(st.b || 0, k),
       t: (st.t || 0) + 1,
       w: ok ? 0 : (st.w || 0) + 1,
-      bd: { ...(st.bd || {}), [key]: (st.bd?.[key] || 0) + damage },
-      qn: { ...(st.qn || {}), [key]: (st.qn?.[key] || 0) + 1 },
+      ...hurt(st, bossIndex, damage),
+      e,
+      u: st.u || 0,
+      fx: fx && fx.n > 1 ? { ...fx, n: fx.n - 1 } : null,
+      x,
     },
+  }
+}
+// 스킬 쓰기 — skill: 직업의 스킬(data/raidHeroes.js), hpFrac: 보스의 남은 체력(0~1). 에너지가 덜 찼으면 null.
+export function castSkill(stats, bossIndex, skill, hpFrac = 1) {
+  const st = stats || {}
+  if ((st.e || 0) < ENERGY_MAX || !skill) return null
+  const damage = (skill.now || 0) + (hpFrac > 0.5 ? skill.high || 0 : skill.low || 0) + Math.min(skill.streak || 0, st.k || 0)
+  return {
+    damage,
+    stats: { ...st, ...hurt(st, bossIndex, damage), e: skill.back || 0, u: (st.u || 0) + 1, fx: skill.next ? { ...skill.next } : st.fx || null },
   }
 }
 // 그 보스가 지금까지 받은 피해(모두의 합)
@@ -341,7 +422,7 @@ export const rushDealt = (players, bossIndex) => players.reduce((n, p) => n + (p
 export function rankRush(players, bossIndex = null) {
   const dmg = (p) => (bossIndex == null ? p.d || 0 : p.bd?.[String(bossIndex)] || 0)
   const list = players
-    .map((p) => ({ id: p.id, name: p.name, avatar: p.avatar, hero: p.hero || null, joinedAt: p.joinedAt || 0, score: dmg(p), right: p.s || 0, tried: p.t || 0, best: p.b || 0 }))
+    .map((p) => ({ id: p.id, name: p.name, avatar: p.avatar, hero: p.hero || null, joinedAt: p.joinedAt || 0, score: dmg(p), right: p.s || 0, tried: p.t || 0, best: p.b || 0, skills: p.u || 0 }))
     .sort((a, b) => b.score - a.score || b.right - a.right || a.joinedAt - b.joinedAt)
   return list.map((p) => ({ ...p, rank: 1 + list.filter((o) => o.score > p.score).length }))
 }
@@ -365,6 +446,9 @@ export function rushAwards(ranking) {
   const out = []
   const top = ranking.filter((p) => p.rank === 1 && p.score > 0)
   if (top.length) out.push({ icon: '⚔️', title: '공격왕', names: top.slice(0, 3).map((p) => p.name), text: `피해 ${top[0].score}` })
+  // 문제왕 — 가장 많이 맞힌 친구(찍은 문제는 세지 않는다)
+  const most = ranking.reduce((m, p) => Math.max(m, p.right || 0), 0)
+  if (most >= 5) out.push({ icon: '📚', title: '문제왕', names: ranking.filter((p) => p.right === most).slice(0, 3).map((p) => p.name), text: `${most}문제 맞힘` })
   // 정확왕 — 5문제 이상 푼 친구 가운데 정답률이 가장 높은 친구
   const acc = ranking.filter((p) => (p.tried || 0) >= 5).map((p) => ({ ...p, rate: p.right / p.tried }))
   const bestRate = acc.reduce((m, p) => Math.max(m, p.rate), 0)
@@ -374,5 +458,20 @@ export function rushAwards(ranking) {
   }
   const bestRun = ranking.reduce((m, p) => Math.max(m, p.best || 0), 0)
   if (bestRun >= 3) out.push({ icon: '🔥', title: '연속왕', names: ranking.filter((p) => p.best === bestRun).slice(0, 3).map((p) => p.name), text: `${bestRun}번 연속` })
+  const skills = ranking.reduce((m, p) => Math.max(m, p.skills || 0), 0)
+  if (skills >= 2) out.push({ icon: '✨', title: '스킬왕', names: ranking.filter((p) => p.skills === skills).slice(0, 3).map((p) => p.name), text: `${skills}번 사용` })
   return out
+}
+// 우리 반이 많이 틀린 문제 — 틀린 친구가 많은 순(같으면 틀린 횟수가 많은 순). 두 명 이상 틀린 문제만, 이름은 싣지 않는다.
+// 돌려주는 것: [{ i: 문제 번호, who: 틀린 사람 수, n: 틀린 횟수 }]
+export function mostMissed(players, limit = 5) {
+  const by = new Map()
+  for (const p of players)
+    for (const [i, n] of Object.entries(p.x || {})) {
+      const e = by.get(i) || { i: Number(i), who: 0, n: 0 }
+      e.who += 1
+      e.n += n
+      by.set(i, e)
+    }
+  return [...by.values()].filter((e) => e.who >= 2).sort((a, b) => b.who - a.who || b.n - a.n || a.i - b.i).slice(0, limit)
 }

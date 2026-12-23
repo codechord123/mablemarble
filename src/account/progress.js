@@ -75,6 +75,14 @@ export function recordResult(slot, question, correct, { key = null } = {}) {
   return update(slot, (cur) => ({ ...cur, ...applyResult(cur, question, correct, Date.now(), key), stats: applyStats(cur.stats, question, correct) }))
 }
 
+// 여러 문제를 한 번에 — 보스전은 빨리 많이 풀어서, 문제마다 적으면 읽기·쓰기가 너무 많다
+// items: [{ q, ok, at }] (푼 차례대로)
+export function recordBatch(slot, items) {
+  return update(slot, (cur) =>
+    items.reduce((c, { q, ok, at }) => ({ ...c, ...applyResult(c, q, ok, at || Date.now()), stats: applyStats(c.stats, q, ok, at || Date.now()) }), cur),
+  )
+}
+
 export function saveDrill(slot, drill) {
   return update(slot, (cur) => ({ ...cur, drill })).catch((e) => {
     console.warn('수련장 기록 저장 실패', e)

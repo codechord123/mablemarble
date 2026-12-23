@@ -4,7 +4,8 @@ import { HEROES, heroById, heroOf } from '../src/data/raidHeroes.js'
 import { BUNDLED_SETS } from '../src/data/bundledSets.js'
 import {
   pickRaidQuestions, planBosses, pickBosses, bossTiers, BOSS_ROSTER, bossHp, judgeRaid, raidDamage, applyRound, rankRaid, boardAccuracy, raidGrade, publicQuestion, answerText, bossLine, bossTaunt, bossRaging,
-  expectedSecs, rushHp, avgDamage, rushPool, rushReach, rushPace, RUSH_QUOTAS, RUSH_QUOTA, RUSH_SECS, baseDamage, rushOrder, rushAnswer, rushDealt, rankRush, rushAccuracy, SPECIAL_EVERY, stunMs, readLockMs, rushTaunt, rushAwards,
+  expectedSecs, avgDamage, rushReach, baseDamage, rushOrder, rushQuestionAt, rushAnswer, castSkill, rushDealt, rankRush, rushAccuracy, mostMissed, stunMs, readLockMs, rushTaunt, rushAwards,
+  RUSH_TOTALS, RUSH_TOTAL, RUSH_MIN_LEFT, ENERGY_MAX, STREAK_BONUS, rushBossSecs, rushLeft, rushSpeed, nextRushBoss, planRushBosses, rushGrade,
   RAID_LEVELS, CRIT_RATE,
 } from '../src/utils/bossRaid.js'
 
@@ -254,51 +255,124 @@ describe('보스의 한마디', () => {
 })
 
 describe('각자 속도 모드', () => {
-  const qs = Array.from({ length: 12 }, (_, i) => ({ id: `q${i}`, type: i % 3 === 0 ? 'true_false' : i % 3 === 1 ? 'multiple_choice' : 'short_answer', question: '문제 '.repeat(i + 1), difficulty: (i % 3) + 1 }))
-  const boss = { index: 1, from: 2, to: 11 }
+  const qs = Array.from({ length: 25 }, (_, i) => ({ id: `q${i}`, type: i % 3 === 0 ? 'true_false' : i % 3 === 1 ? 'multiple_choice' : 'short_answer', question: '문제 '.repeat(i + 1), difficulty: (i % 3) + 1 }))
+  const easy = { difficulty: 1 }
+  const hard = { difficulty: 3 }
 
-  it('문제 차례: 학생마다 다르고, 쉬운 것부터, 같은 학생은 언제나 같다', () => {
-    const a = rushOrder(qs, boss, 'g_가람')
-    const b = rushOrder(qs, boss, 'g_나래')
-    expect([...a].sort((x, y) => x - y)).toEqual([2, 3, 4, 5, 6, 7, 8, 9, 10]) // 그 보스의 문제만, 빠짐없이
-    expect(a).toEqual(rushOrder(qs, boss, 'g_가람'))
-    const tiers = a.map((i) => qs[i].difficulty)
-    expect(tiers).toEqual([...tiers].sort((x, y) => x - y))
-    const many = new Set(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].map((w) => rushOrder(qs, boss, w).join()))
-    expect(many.size).toBeGreaterThan(3)
-    expect(a.join()).not.toBe(rushOrder(qs, { ...boss, index: 2 }, 'g_가람').join() + 'x')
-    expect(b.length).toBe(9)
+  it('문제 차례: 학생마다 다르고, 10문제마다 쉬운 것부터, 같은 학생은 언제나 같다', () => {
+    const a = rushOrder(qs, 'g_가람')
+    expect([...a].sort((x, y) => x - y)).toEqual(qs.map((_, i) => i)) // 빠짐없이
+    expect(a).toEqual(rushOrder(qs, 'g_가람'))
+    for (let s = 0; s < a.length; s += 10) {
+      const tiers = a.slice(s, s + 10).map((i) => qs[i].difficulty)
+      expect(tiers).toEqual([...tiers].sort((x, y) => x - y))
+    }
+    expect(new Set(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].map((w) => rushOrder(qs, w).join())).size).toBe(8)
   })
-  it('피해: 맞히면 1, 어려운 문제는 2, 연속 3번마다 필살기 +1, 틀리면 0이고 연속이 끊긴다', () => {
-    const easy = { difficulty: 1 }
-    const hard = { difficulty: 3 }
-    expect(baseDamage(easy)).toBe(1)
-    expect(baseDamage({ difficulty: 2 })).toBe(1)
-    expect(baseDamage(hard)).toBe(2)
-    expect(baseDamage({})).toBe(1)
+  it('문제는 끝이 없다: 다 풀 때까지 겹치지 않고, 다 풀면 새 차례로 다시, 같은 문제가 바로 이어 나오지 않는다', () => {
+    for (const who of ['g_가람', 'g_나래', 'u_12', 'x']) {
+      const seq = Array.from({ length: 100 }, (_, t) => rushQuestionAt(qs, who, t))
+      for (let lap = 0; lap < 4; lap++) expect(new Set(seq.slice(lap * 25, lap * 25 + 25)).size).toBe(25)
+      expect(seq.slice(0, 25)).not.toEqual(seq.slice(25, 50))
+      for (let t = 1; t < seq.length; t++) expect(seq[t]).not.toBe(seq[t - 1])
+    }
+    expect(rushQuestionAt([], 'a', 0)).toBe(-1)
+    expect([0, 1, 7].map((t) => rushQuestionAt([easy], 'a', t))).toEqual([0, 0, 0])
+  })
+  it('피해: 맞히면 1, 어려운 문제는 2, 틀리면 0이고 연속이 끊긴다. 에너지는 3번 연속마다 1칸 더, 틀려도 줄지 않는다', () => {
+    expect([baseDamage(easy), baseDamage({ difficulty: 2 }), baseDamage(hard), baseDamage({})]).toEqual([1, 1, 2, 1])
     let st = null
     const log = []
-    for (const [q, ok] of [[easy, true], [easy, true], [easy, true], [hard, true], [easy, false], [hard, true], [easy, true], [hard, true]]) {
-      const r = rushAnswer(st, 0, q, ok)
+    for (const [q, ok] of [[easy, true], [easy, true], [easy, false], [hard, true], [easy, true], [easy, true], [easy, true]]) {
+      const r = rushAnswer(st, 0, q, ok, 4)
       st = r.stats
-      log.push(`${r.damage}${r.special ? '!' : ''}`)
+      log.push(`${r.damage}/${st.e}`)
     }
-    expect(log).toEqual(['1', '1', '2!', '2', '0', '2', '1', '3!'])
-    expect(st).toEqual({ s: 7, d: 12, k: 3, b: 4, t: 8, w: 0, bd: { 0: 12 }, qn: { 0: 8 } })
-    expect(SPECIAL_EVERY).toBe(3)
+    // 넷째 정답에서 연속 3이 되어 2칸이 찬다. 다 차면(5칸) 더 차지 않는다.
+    expect(log).toEqual(['1/1', '1/2', '0/2', '2/3', '1/4', '1/5', '1/5'])
+    expect(st).toEqual({ s: 6, d: 7, k: 4, b: 4, t: 7, w: 0, bd: { 0: 7 }, e: ENERGY_MAX, u: 0, fx: null, x: { 4: 1 } })
+    expect(STREAK_BONUS).toBe(3)
   })
-  it('보스가 바뀌면 그 보스의 피해·푼 문제 수를 따로 센다(기록은 덮어쓰지 않는다)', () => {
-    const first = rushAnswer(null, 0, { difficulty: 1 }, true).stats
-    const frozen = Object.freeze({ ...first, bd: Object.freeze(first.bd), qn: Object.freeze(first.qn) })
-    const next = rushAnswer(frozen, 1, { difficulty: 3 }, true).stats
-    expect(next.bd).toEqual({ 0: 1, 1: 2 })
-    expect(next.qn).toEqual({ 0: 1, 1: 1 })
-    expect(next.d).toBe(3)
-    expect(frozen.bd).toEqual({ 0: 1 })
+  it('보스가 바뀌면 그 보스의 피해를 따로 센다(기록은 덮어쓰지 않는다)', () => {
+    const first = rushAnswer(null, 0, easy, true).stats
+    const frozen = Object.freeze({ ...first, bd: Object.freeze(first.bd), x: Object.freeze(first.x) })
+    const next = rushAnswer(frozen, 1, hard, false, 3).stats
+    expect(next.bd).toEqual({ 0: 1, 1: 0 })
+    expect(next.x).toEqual({ 3: 1 })
+    expect(frozen.x).toEqual({})
   })
+
+  describe('스킬', () => {
+    const full = { s: 5, d: 5, k: 4, b: 4, t: 5, w: 0, bd: { 0: 5 }, e: ENERGY_MAX, u: 0, fx: null, x: {} }
+    const skill = (id) => heroById(id).skill
+    it('에너지가 다 차야 쓸 수 있고, 쓰면 비워진다', () => {
+      expect(castSkill({ ...full, e: 4 }, 0, skill('knight'))).toBe(null)
+      expect(castSkill(null, 0, skill('knight'))).toBe(null)
+      const r = castSkill(full, 2, skill('knight'))
+      expect(r.damage).toBe(4)
+      expect(r.stats).toMatchObject({ d: 9, bd: { 0: 5, 2: 4 }, e: 0, u: 1, k: 4, t: 5, s: 5 })
+      expect(full.e).toBe(ENERGY_MAX)
+      expect(castSkill(full, 0, skill('cat')).stats.e).toBe(1) // 고양이는 1칸이 남는다
+    })
+    it('직업마다 효과가 다르다', () => {
+      const dmg = (id, frac, k = 4) => castSkill({ ...full, k }, 0, skill(id), frac).damage
+      expect([dmg('flame', 0.9), dmg('flame', 0.4)]).toEqual([5, 3]) // 체력이 많을 때 세다
+      expect([dmg('dwarf', 0.9), dmg('dwarf', 0.4)]).toEqual([3, 5]) // 체력이 적을 때 세다
+      expect([dmg('water', 1, 0), dmg('water', 1, 3), dmg('water', 1, 20)]).toEqual([2, 5, 5]) // 연속 정답만큼
+      // 다음 문제들에 걸리는 효과
+      const play = (id, answers) => {
+        let st = castSkill(full, 0, skill(id), 1).stats
+        return answers.map(([q, ok]) => {
+          const r = rushAnswer(st, 0, q, ok)
+          st = r.stats
+          return r.damage
+        })
+      }
+      expect(play('mage', [[easy, true], [hard, true], [easy, false], [easy, true], [easy, true]])).toEqual([2, 4, 0, 2, 1])
+      expect(play('archer', Array(6).fill([easy, true]))).toEqual([2, 2, 2, 2, 2, 1])
+      expect(play('rogue', [[easy, true], [easy, true]])).toEqual([6, 1])
+      expect(play('rogue', [[easy, false], [easy, true]])).toEqual([0, 1])
+      expect(play('frost', Array(4).fill([easy, true]))).toEqual([2, 2, 2, 1])
+    })
+    it('성기사: 5문제 동안 틀려도 연속이 안 끊긴다', () => {
+      let st = castSkill(full, 0, skill('paladin')).stats
+      const a = rushAnswer(st, 0, easy, false)
+      expect([a.kept, a.stats.k, a.stats.w]).toEqual([true, 4, 1])
+      st = a.stats
+      for (let i = 0; i < 4; i++) st = rushAnswer(st, 0, easy, true).stats
+      expect([st.k, st.fx]).toEqual([8, null])
+      expect(rushAnswer(st, 0, easy, false).stats.k).toBe(0)
+    })
+    it('어느 직업도 유난히 세거나 약하지 않다 — 75% 맞히는 학생이 바로바로 쓸 때', () => {
+      const run = (hero) => {
+        let seed = 7
+        const rnd = () => (seed = (seed * 48271) % 2147483647) / 2147483647
+        let st = null
+        for (let i = 0; i < 6000; i++) {
+          const c = castSkill(st, 0, hero.skill, 1 - (i % 100) / 100)
+          if (c) st = c.stats
+          st = rushAnswer(st, 0, easy, rnd() < 0.75).stats
+        }
+        return st.d / st.s
+      }
+      const power = HEROES.map(run)
+      const mean = power.reduce((a, b) => a + b, 0) / power.length
+      for (const [i, p] of power.entries()) expect(Math.abs(p / mean - 1), `${HEROES[i].name} ${p.toFixed(2)} / ${mean.toFixed(2)}`).toBeLessThan(0.12)
+      // 보스 체력을 정할 때 쓰는 어림값과 크게 다르지 않다
+      expect(Math.abs(mean - avgDamage([easy]))).toBeLessThan(0.35)
+    })
+    it('모든 직업에 스킬 설명과 이름이 있다', () => {
+      for (const h of HEROES) {
+        expect(h.special.length).toBeGreaterThan(1)
+        expect(h.skill.text.length).toBeGreaterThan(5)
+        expect(castSkill(full, 0, h.skill)).toBeTruthy()
+      }
+    })
+  })
+
   it('보스가 받은 피해와 공격 순위', () => {
     const players = [
-      { id: 'a', name: '가', d: 9, s: 7, t: 9, b: 4, bd: { 0: 5, 1: 4 }, joinedAt: 1 },
+      { id: 'a', name: '가', d: 9, s: 7, t: 9, b: 4, u: 2, bd: { 0: 5, 1: 4 }, joinedAt: 1 },
       { id: 'b', name: '나', d: 9, s: 8, t: 10, b: 3, bd: { 0: 9 }, joinedAt: 2 },
       { id: 'c', name: '다', joinedAt: 3 },
     ]
@@ -307,63 +381,88 @@ describe('각자 속도 모드', () => {
     expect(rushDealt(players, 2)).toBe(0)
     expect(rankRush(players).map((p) => `${p.id}${p.rank}:${p.score}`)).toEqual(['b1:9', 'a1:9', 'c3:0'])
     expect(rankRush(players, 1).map((p) => `${p.id}${p.rank}:${p.score}`)).toEqual(['a1:4', 'b2:0', 'c2:0'])
+    expect(rankRush(players).map((p) => p.skills)).toEqual([0, 2, 0])
     expect(rushAccuracy(players)).toEqual({ tried: 19, right: 15, accuracy: 79 })
     expect(rushAccuracy([])).toEqual({ tried: 0, right: 0, accuracy: 0 })
   })
-  it('보스 체력: 학생 수 × 한 명이 맞혀야 하는 문제 수 — 25명이면 한 명당 정한 만큼 풀어야 잡는다', () => {
-    const easy = Array.from({ length: 30 }, () => ({ type: 'true_false', question: '짧은 문제', difficulty: 1 }))
-    const hard = Array.from({ length: 30 }, () => ({ type: 'short_answer', question: '어려운 문제', difficulty: 3 }))
-    expect(avgDamage(easy)).toBeCloseTo(1.3)
-    expect(avgDamage(hard)).toBeCloseTo(2.3)
-    for (const quota of RUSH_QUOTAS) {
-      // 쉬운 문제(피해 1)만 있을 때: 한 명이 quota문제쯤 맞혀야 한다(필살기 덕에 조금 덜)
-      const hp = rushHp(25, easy, quota)
-      let st = null
-      let n = 0
-      while ((st?.d || 0) * 25 < hp) {
-        st = rushAnswer(st, 0, easy[0], true).stats
-        n++
-      }
-      expect(n).toBeGreaterThanOrEqual(quota - 1)
-      expect(n).toBeLessThanOrEqual(quota + 1)
-    }
-    expect(rushHp(25, easy, 10)).toBe(325)
-    expect(rushHp(50, easy, 10)).toBe(rushHp(25, easy, 10) * 2) // 학생 수에 비례
-    expect(rushHp(25, easy, 20)).toBe(rushHp(25, easy, 10) * 2) // 문제 수에 비례
-    expect(rushHp(25, hard, 10)).toBeGreaterThan(rushHp(25, easy, 10)) // 어려운 문제는 피해가 커서 체력도 많다
-    expect(rushHp(25, easy)).toBe(rushHp(25, easy, RUSH_QUOTA))
-    expect(rushHp(0, [], 10)).toBe(1)
-    expect(rushHp(3, easy, 0)).toBe(3) // 적어도 한 명이 한 번씩은
-    // 예전(25명·3분·보통)에는 한 명이 3~4번 맞히면 끝났다 — 이제 기본값이 그 두 배가 넘는다
-    expect(rushHp(25, easy, RUSH_QUOTA) / 25 / avgDamage(easy)).toBeGreaterThanOrEqual(10)
+  it('많이 틀린 문제: 두 명 이상 틀린 것만, 틀린 사람이 많은 순', () => {
+    const players = [{ x: { 3: 1, 5: 4 } }, { x: { 3: 2, 7: 1 } }, { x: { 3: 1, 7: 1, 9: 1 } }, {}]
+    expect(mostMissed(players)).toEqual([{ i: 3, who: 3, n: 4 }, { i: 7, who: 2, n: 2 }])
+    expect(mostMissed(players, 1)).toHaveLength(1)
+    expect(mostMissed([])).toEqual([])
   })
-  it('보스 한 마리의 문제 수와 빠듯함 안내', () => {
-    expect(RUSH_QUOTAS.map((q) => rushPool(q))).toEqual([30, 40, 60, 60])
-    expect(rushPool(100)).toBe(60)
-    expect(RUSH_QUOTAS).toContain(RUSH_QUOTA)
+
+  describe('끝없이 나오는 보스', () => {
+    const pool = setOf('bundled:fraction-multiply-5-2-ch1').questions
+    const bosses = planRushBosses(5)
+    // 반의 속도(1인 1초당 피해)가 pace일 때 한 판을 끝까지
+    const play = (total, players, rate) => {
+      const log = []
+      for (;;) {
+        const b = nextRushBoss({ bosses, log, total, players, pool })
+        if (!b) return log
+        const left = rushLeft(total, log)
+        const need = b.maxHp / (players * rate)
+        const defeated = need <= left
+        const usedSecs = defeated ? need : left
+        log.push({ ...b, defeated, usedSecs, players, dealt: defeated ? b.maxHp : players * rate * left })
+        expect(log.length).toBeLessThan(60)
+      }
+    }
+    const base = (rushReach(pool, 60) / 60) * 0.75 * avgDamage(pool)
+
+    it('보스 25마리가 모두 다르고, 문지기 → 강적 → 용이 되풀이된다', () => {
+      expect(bosses).toEqual(planRushBosses(5))
+      expect(new Set(bosses.map((b) => b.art)).size).toBe(BOSS_ROSTER.length)
+      expect(bosses.slice(0, 6).map((b) => b.tier)).toEqual([1, 2, 3, 1, 2, 3])
+      expect(planRushBosses(6)[0].art === bosses[0].art && planRushBosses(7)[0].art === bosses[0].art).toBe(false)
+    })
+    it('빨리 푸는 반일수록 보스를 더 많이 잡고, 마지막은 최종 보스다', () => {
+      const killed = [0.6, 1, 1.6, 2.5].map((m) => play(900, 25, base * m).filter((b) => b.defeated).length)
+      expect(killed).toEqual([...killed].sort((a, b) => a - b))
+      expect(killed[3]).toBeGreaterThan(killed[0])
+      expect(killed[1]).toBeGreaterThanOrEqual(3)
+      for (const total of RUSH_TOTALS) {
+        const log = play(total, 25, base)
+        expect(log.some((b) => b.final)).toBe(true)
+        expect(log.find((b) => b.final).tier).toBe(3)
+        expect(log.reduce((n, b) => n + b.usedSecs, 0)).toBeLessThanOrEqual(total + 1)
+      }
+      expect(play(1800, 25, base).length).toBeGreaterThan(play(600, 25, base).length)
+    })
+    it('느린 반도 첫 보스부터 막히지 않게, 두 번째부터는 반의 속도에 맞춘다', () => {
+      const slow = play(900, 25, base * 0.5)
+      expect(slow[0].defeated).toBe(true)
+      expect(slow[1].maxHp).toBeLessThan(slow[0].maxHp * 1.2)
+      expect(rushSpeed(pool, [])).toBe(null)
+      expect(rushSpeed(pool, slow.slice(0, 1))).toBeCloseTo(0.5, 1)
+    })
+    it('시간이 거의 없으면 새 보스를 부르지 않는다. 학생이 없어도 체력은 1 이상', () => {
+      expect(nextRushBoss({ bosses, log: [{ usedSecs: 900 - RUSH_MIN_LEFT + 1 }], total: 900, players: 25, pool })).toBe(null)
+      expect(nextRushBoss({ bosses: [], total: 900, players: 25, pool })).toBe(null)
+      expect(nextRushBoss({ bosses, total: 900, players: 0, pool }).maxHp).toBeGreaterThanOrEqual(1)
+      expect(nextRushBoss({ bosses, total: 900, players: 25, pool: [] }).maxHp).toBeGreaterThan(1)
+      expect(RUSH_TOTALS).toContain(RUSH_TOTAL)
+      expect(rushBossSecs(0)).toBeLessThan(rushBossSecs(2))
+      expect(rushBossSecs(50)).toBe(320)
+    })
+    it('끝난 뒤 별', () => {
+      const L = (...list) => list.map(([defeated, final]) => ({ defeated: !!defeated, final: !!final }))
+      expect(rushGrade([]).stars).toBe(0)
+      expect(rushGrade(L([0, 1])).stars).toBe(0)
+      expect(rushGrade(L([1], [0, 1])).stars).toBe(1)
+      expect(rushGrade(L([1], [1], [0, 1])).stars).toBe(2)
+      expect(rushGrade(L([1], [1], [1, 1], [0]))).toMatchObject({ stars: 3, text: '최종 보스까지 3마리를 물리쳤어요' })
+      expect(rushGrade(L([1], [1, 1])).stars).toBe(3)
+    })
+  })
+
+  it('한 문제에 걸리는 시간 어림', () => {
     const ox = Array.from({ length: 10 }, () => ({ type: 'true_false', question: '짧은 문제' }))
     const word = Array.from({ length: 10 }, () => ({ type: 'short_answer', figure: {}, question: '아주 긴 문장제 문제 '.repeat(8) }))
     expect(expectedSecs(ox[0])).toBeLessThan(expectedSecs(word[0]))
     expect(rushReach(ox, 300)).toBeGreaterThan(rushReach(word, 300)) // 짧은 문제는 더 많이 푼다
     expect(rushReach(ox, 600)).toBeCloseTo(rushReach(ox, 300) * 2)
-    const ids = (pool, secs) => RUSH_QUOTAS.map((q) => rushPace(pool, secs, q).id)
-    expect(ids(word, 180)).toEqual(['extreme', 'extreme', 'extreme', 'extreme'])
-    const rank = { easy: 0, normal: 1, hard: 2, extreme: 3 }
-    for (const pool of [ox, word]) {
-      for (const secs of RUSH_SECS) {
-        const r = ids(pool, secs).map((id) => rank[id])
-        expect(r).toEqual([...r].sort((a, b) => a - b)) // 문제 수를 늘리면 더 빠듯해진다
-      }
-      for (const q of RUSH_QUOTAS) {
-        const r = RUSH_SECS.map((secs) => rank[rushPace(pool, secs, q).id])
-        expect(r).toEqual([...r].sort((a, b) => b - a)) // 시간을 늘리면 덜 빠듯해진다
-      }
-    }
-    expect(rushPace([], 300, 10).label).toBeTruthy()
-    // 실제 단원으로: 수학 문장제는 한 명당 10문제에 8분이 알맞고, 짧은 사회 문제는 넉넉하다
-    const math = setOf('bundled:cuboid-5-2-ch5').questions
-    expect(rushPace(math, 480, RUSH_QUOTA).id).toBe('normal')
-    expect(rushPace(math, 180, RUSH_QUOTA).id).toBe('extreme')
   })
   it('마구 찍기 막기: 연달아 틀릴수록 오래 쉬고, 고르는 문제는 읽을 시간이 지나야 누를 수 있다', () => {
     expect([1, 2, 3, 4, 9].map(stunMs)).toEqual([4000, 8000, 12000, 12000, 12000])
@@ -399,9 +498,11 @@ describe('각자 속도 모드', () => {
     ]
     expect(rushAwards(ranking)).toEqual([
       { icon: '⚔️', title: '공격왕', names: ['가'], text: '피해 20' },
+      { icon: '📚', title: '문제왕', names: ['가'], text: '12문제 맞힘' },
       { icon: '🎯', title: '정확왕', names: ['나'], text: '정답률 100%' },
       { icon: '🔥', title: '연속왕', names: ['나'], text: '7번 연속' },
     ])
+    expect(rushAwards(ranking.map((p) => ({ ...p, skills: p.id === 'c' ? 4 : 1 }))).at(-1)).toEqual({ icon: '✨', title: '스킬왕', names: ['다'], text: '4번 사용' })
     expect(rushAwards([{ id: 'z', name: '하', rank: 1, score: 0, right: 0, tried: 2, best: 0 }])).toEqual([])
   })
 })

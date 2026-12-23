@@ -5,21 +5,28 @@ import FractionInput, { detectInputMode } from '../ui/FractionInput.jsx'
 import { shakeEl, popEl } from '../../utils/juice.js'
 import { isCorrect } from '../../utils/questionPicker.js'
 import { useHideSoundToggle, SoundMini } from '../ui/MuteToggle.jsx'
-import { rushOrder, rushAnswer, answerText, stunMs, readLockMs, SPECIAL_EVERY } from '../../utils/bossRaid.js'
+import { rushQuestionAt, rushAnswer, castSkill, answerText, stunMs, readLockMs, ENERGY_MAX } from '../../utils/bossRaid.js'
 import { subscribeRaid, saveProgress, isGone, timed } from '../../raid/raidStore.js'
 import { heroOf } from '../../data/raidHeroes.js'
 import { flyEmoji, popText, spark, flashScreen, buzz } from '../../raid/raidFx.js'
 import { BossArt, HeroArt, shotOf } from '../../raid/raidArt.jsx'
 import { raidSfx } from '../../raid/raidAudio.js'
-import { HpBar, Boss, PlayerEnd, medal } from './raidUi.jsx'
+import { noteAnswer, flushNotes } from '../../raid/raidNotes.js'
+import { useAccount } from '../../account/store.js'
+import { HpBar, Boss, PlayerEnd, medal, introTitle } from './raidUi.jsx'
+import { useBoss3d, hitBoss3d } from './Boss3D.jsx'
+import BossStage, { useWide } from './BossStage.jsx'
+import Toggle3D from './Toggle3D.jsx'
 
 // 반 전체 보스전 · 각자 속도 모드 — 학생 기기 화면.
 // 문제를 자기 속도로 푼다. 맞히면 바로 보스를 공격하고 다음 문제로 넘어간다. 틀리면 정답과 풀이를 보고 넘어간다.
+// 맞힐 때마다 에너지가 차고, 다 차면 직업 스킬을 직접 눌러 쓴다. 문제는 끝이 없어서 보스가 바뀌어도 이어서 푼다.
+// 넓은 화면은 왼쪽에 큰 보스, 오른쪽에 문제와 답. 좁은 화면은 보스를 위에 작게 둔다.
 // 채점은 이 기기에서 바로 한다(문제와 정답을 입장할 때 한 번 받았다). 서버에는 내 기록만, 1.5초에 한 번까지만 적는다.
 const CIRCLED = ['①', '②', '③', '④', '⑤', '⑥']
 const CHOICE_BG = ['#e5484d', '#3e63dd', '#2f9e5f', '#e8a317', '#8e4ec6', '#0d9488']
 const SAVE_GAP = 1500
-const EMPTY = { s: 0, d: 0, k: 0, b: 0, t: 0, w: 0, bd: {}, qn: {} }
+const EMPTY = { s: 0, d: 0, k: 0, b: 0, t: 0, w: 0, bd: {}, e: 0, u: 0, fx: null, x: {} }
 const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
 const localKey = (code, pid) => `boomarble_raid_rush_${code}_${pid}`
 
@@ -39,10 +46,29 @@ function writeLocal(code, pid, data) {
   }
 }
 
+// 스킬을 쓴 순간의 장면 — 문제를 가리지 않게 보스 쪽(넓은 화면은 왼쪽 칸, 좁은 화면은 맨 위)에만 나온다
+function CutIn({ hero, self, className = '' }) {
+  return (
+    <div className={`pointer-events-none z-[61] ${className}`} data-testid="raid-cutin" aria-live="polite">
+      <div className="raid-cutin flex h-36 items-center justify-center overflow-hidden" style={{ background: `linear-gradient(90deg, transparent, ${hero.color} 14%, #1b1440 50%, ${hero.color} 86%, transparent)` }}>
+        <div className="raid-cutin-hero flex items-center gap-3">
+          <span className="text-7xl leading-none sm:text-8xl"><HeroArt p={self} scale={1.2} /></span>
+          <span className="whitespace-nowrap text-3xl font-black text-white sm:text-4xl" style={{ textShadow: '0 3px 0 #000' }}>{hero.special}!</span>
+        </div>
+      </div>
+    </div>
+  )
+}
+// 걸려 있는 스킬 효과를 글로
+const fxText = (fx) => (fx?.n > 0 ? `${fx.double ? '피해 2배' : fx.plus ? `맞히면 +${fx.plus}` : '연속 지키기'} · ${fx.n}문제 남음` : '')
+
 export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKicked }) {
   useHideSoundToggle()
   const { questions } = keyData
   const hero = heroOf(self)
+  const me = useAccount((s) => s.me)
+  const wide = useWide()
+  const three = useBoss3d({ on: wide, lite: true })
   const [raid, setRaid] = useState(undefined)
   const [err, setErr] = useState('')
   const [now, setNow] = useState(Date.now())
@@ -53,14 +79,18 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
     const pick = (local?.stats?.t || 0) > (server?.t || 0) ? local.stats : server
     return { ...EMPTY, ...(pick || {}) }
   })
-  const [cur, setCur] = useState(null) // 지금 화면의 문제 { boss, idx(문제 번호), at(보인 때) }
-  const [result, setResult] = useState(null) // 방금 답한 결과 { ok, damage, special, until }
+  // 지금 화면의 문제 { idx(문제 번호), at(보인 때) } — 내가 푼 수(t)만큼 차례를 따라간다
+  const [cur, setCur] = useState(() => ({ idx: rushQuestionAt(questions, pid, stats.t), at: Date.now() }))
+  const [result, setResult] = useState(null) // 방금 답한 결과 { ok, damage, power, kept, until }
+  const [prev, setPrev] = useState(null) // 바로 앞에 푼 문제 { q, ok, mine } — 풀이를 다시 볼 수 있게
+  const [wrongPick] = useState(() => ({ ...(readLocal(code, pid)?.picks || {}) })) // 문제 번호 → 내가 마지막에 낸 틀린 답
   const [pick, setPick] = useState(null)
   const [draft, setDraft] = useState({ str: '', valid: false })
   const [text, setText] = useState('')
   const [localHp, setLocalHp] = useState(null) // 내가 방금 깎은 것까지 반영한 보스 체력(서버 소식은 몇 초 늦다)
   const [hitKey, setHitKey] = useState(0)
-  const [banner, setBanner] = useState('')
+  const [cutin, setCutin] = useState(null) // 스킬을 쓴 순간의 장면 { key, damage }
+  const [note, setNote] = useState('') // 오답 노트에 저장했는지
   const [saveState, setSaveState] = useState('') // '' | 'slow'
   const [restUntil] = useState(() => Number(readLocal(code, pid)?.stunUntil) || 0) // 틀리고 쉬는 중에 새로고침했으면 남은 만큼 마저 쉰다
   const sync = useRef({ at: Date.now(), left: 0 })
@@ -165,39 +195,48 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
+  // ─── 내 오답 노트에 보내기 ─── 보스 한 마리가 끝날 때마다, 그리고 끝났을 때
+  useEffect(() => {
+    if (!me) return phase === 'end' ? setNote('guest') : undefined
+    if (phase !== 'clear' && phase !== 'end') return
+    let alive = true
+    if (phase === 'end') setNote('saving')
+    flushNotes(me)
+      .then(() => alive && phase === 'end' && setNote('saved'))
+      .catch(() => alive && phase === 'end' && setNote('fail'))
+    return () => {
+      alive = false
+    }
+  }, [phase, me])
+
   // ─── 문제 차례 ───
   const bossIndex = boss?.index ?? -1
-  const order = useMemo(() => (boss ? rushOrder(questions, boss, pid) : []), [questions, bossIndex, pid]) // eslint-disable-line react-hooks/exhaustive-deps
-  const posOf = (s) => (order.length ? (s.qn?.[String(bossIndex)] || 0) % order.length : 0)
-  // 새 보스가 나오면 그 보스의 내 차례부터
+  // 새 보스가 나오면 체력을 새로 재고, 답한 문제가 떠 있었으면 다음 문제로
   useEffect(() => {
-    if (!boss || !order.length) return
-    setCur({ boss: bossIndex, idx: order[posOf(statsRef.current)], at: Date.now() })
-    answered.current = false
-    setResult(null)
+    if (!boss) return
     setLocalHp(null)
-    resetInput()
+    if (answered.current) next()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [bossIndex, order])
+  }, [bossIndex])
   // 싸움이 시작되는 순간부터 읽는 시간을 잰다
   useEffect(() => {
-    if (fighting) setCur((c) => (c ? { ...c, at: Date.now() } : c))
+    if (fighting) setCur((c) => ({ ...c, at: Date.now() }))
   }, [fighting])
   function resetInput() {
     setPick(null)
     setDraft({ str: '', valid: false })
     setText('')
   }
-  const q = cur && cur.boss === bossIndex ? questions[cur.idx] : null
+  const q = questions[cur.idx] || null
   const inputMode = useMemo(() => (q?.type === 'short_answer' ? q.inputMode || detectInputMode(q.answer) : null), [q])
-  const lockLeft = q && cur ? Math.max(0, cur.at + readLockMs(q) - now) : 0
+  const lockLeft = q ? Math.max(0, cur.at + readLockMs(q) - now) : 0
   const stunLeft = result && !result.ok ? Math.max(0, result.until - now) : 0
 
   function next() {
     answered.current = false
     setResult(null)
     resetInput()
-    setCur({ boss: bossIndex, idx: order[posOf(statsRef.current)], at: Date.now() })
+    setCur({ idx: rushQuestionAt(questions, pid, statsRef.current.t), at: Date.now() })
   }
   // 맞혔으면 공격 장면 뒤에 저절로 다음 문제
   useEffect(() => {
@@ -213,46 +252,71 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
     answered.current = true
     setNow(Date.now()) // 쉬는 시간을 지금부터 센다(화면 시계가 조금 늦어 1초 더 길게 보이지 않게)
     const ok = isCorrect(q, value)
-    const r = rushAnswer(statsRef.current, bossIndex, q, ok)
-    statsRef.current = r.stats
-    setStats(r.stats)
-    writeLocal(code, pid, { stats: r.stats, stunUntil: ok ? 0 : Date.now() + stunMs(r.stats.w) })
+    const was = statsRef.current
+    const r = rushAnswer(was, bossIndex, q, ok, cur.idx)
+    if (!ok) wrongPick[cur.idx] = value
+    commit(r.stats, ok ? 0 : Date.now() + stunMs(r.stats.w))
+    noteAnswer(me, q, ok)
     setPick(value)
-    queueSave()
+    setPrev({ q, ok, mine: value })
     if (ok) {
-      setResult({ ok, damage: r.damage, special: r.special, until: Date.now() + (r.special ? 1500 : 950) })
-      setLocalHp((h) => Math.max(0, Math.min(h ?? boss.hp, boss.hp) - r.damage))
-      if (r.special) {
-        raidSfx.special()
-        setBanner(`${hero.weapon} 필살기! ${hero.special}`)
-        setTimeout(() => setBanner(''), 1400)
-        flashScreen('rgba(255, 247, 204, 0.4)')
-        buzz(120)
-      } else {
-        raidSfx.correct()
-        buzz(35)
-      }
-      raidSfx.shot(hero.sound, r.special)
-      flyEmoji(answerEl.current, bossEl.current, hero.weapon, {
-        ...shotOf(hero),
-        size: r.special ? 52 : 34,
-        duration: 420,
-        onHit: (pt) => {
-          raidSfx.hit(r.special)
-          const at = pt || bossEl.current
-          spark(at, { size: r.special ? 150 : 90 })
-          popText(at, `−${r.damage}`, { size: r.special ? 46 : 32, rise: 60, color: r.special ? '#fde047' : '#fda4af' })
-          setHitKey((k) => k + 1)
-          popEl(scoreEl.current)
-        },
-      })
+      const big = r.damage >= 4
+      setResult({ ok, damage: r.damage, power: r.power, until: Date.now() + 950 })
+      raidSfx.correct()
+      buzz(35)
+      if (r.stats.e >= ENERGY_MAX && (was.e || 0) < ENERGY_MAX) setTimeout(() => raidSfx.ready(), 350)
+      strike(r.damage, big)
     } else {
-      setResult({ ok, damage: 0, special: false, until: Date.now() + stunMs(r.stats.w) })
+      setResult({ ok, damage: 0, power: 0, kept: r.kept, until: Date.now() + stunMs(r.stats.w) })
       raidSfx.wrong()
       shakeEl(cardEl.current)
       buzz(80)
     }
   }
+  // 내 기록을 이 기기에 남기고 서버에 보낼 차례에 넣는다
+  function commit(nextStats, stunUntil = 0) {
+    statsRef.current = nextStats
+    setStats(nextStats)
+    writeLocal(code, pid, { stats: nextStats, stunUntil, picks: wrongPick })
+    queueSave()
+  }
+  // 공격이 날아가 보스에 닿는다
+  function strike(damage, big) {
+    setLocalHp((h) => Math.max(0, Math.min(h ?? boss.hp, boss.hp) - damage))
+    raidSfx.shot(hero.sound, big)
+    flyEmoji(answerEl.current, bossEl.current, hero.weapon, {
+      ...shotOf(hero),
+      size: big ? 56 : 36,
+      duration: 420,
+      onHit: (pt) => {
+        raidSfx.hit(big)
+        hitBoss3d(big, big ? hero.color : null)
+        const at = pt || bossEl.current
+        spark(at, big ? { size: 190, color: hero.color } : { size: 90 })
+        popText(at, `−${damage}`, { size: big ? 52 : 34, rise: 60, color: big ? '#fde047' : '#fda4af' })
+        setHitKey((k) => k + 1)
+        popEl(scoreEl.current)
+      },
+    })
+  }
+  // 스킬 — 에너지가 다 찼을 때 학생이 직접 누른다. 보스가 이미 쓰러졌으면 아껴 둔다(에너지는 다음 보스까지 남는다).
+  const ready = (stats.e || 0) >= ENERGY_MAX
+  function castNow() {
+    if (!ready || !open || !boss || hpShown <= 0) return
+    const r = castSkill(statsRef.current, bossIndex, hero.skill, hpShown / (boss.maxHp || 1))
+    if (!r) return
+    commit(r.stats, Number(readLocal(code, pid)?.stunUntil) || 0)
+    raidSfx.special()
+    flashScreen('rgba(255, 247, 204, 0.3)')
+    buzz(120)
+    setCutin({ key: r.stats.u, damage: r.damage })
+    if (r.damage > 0) setTimeout(() => strike(r.damage, true), 380)
+  }
+  useEffect(() => {
+    if (!cutin) return
+    const t = setTimeout(() => setCutin(null), 1300)
+    return () => clearTimeout(t)
+  }, [cutin])
   const typed = q?.type === 'short_answer' ? (inputMode === 'text' ? { str: text.trim(), valid: !!text.trim() } : draft) : null
 
   if (!raid)
@@ -264,48 +328,49 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
 
   const mineHere = stats.bd?.[String(bossIndex)] || 0
   const hpShown = boss ? Math.max(0, Math.min(localHp ?? boss.hp, boss.hp)) : 0
-  const gauge = stats.k % SPECIAL_EVERY // 필살기까지 찬 칸
   const shortChoices = q?.type === 'multiple_choice' && q.choices.length % 2 === 0 && q.choices.every((c) => String(c).length <= 9)
   const showAnswer = !!result && !result.ok
   const choiceOff = !open || !!result || lockLeft > 0
   const resting = !result && restUntil > now
 
+  const bossState = phase === 'clear' && st ? (st.defeated ? 'down' : 'away') : hpShown / (boss?.maxHp || 1) <= 0.3 ? 'rage' : 'idle'
+  const fightView = (phase === 'intro' ? wide : fighting || phase === 'clear') && boss
+  const wrongItems = phase === 'end' ? Object.entries(stats.x || {}).filter(([i]) => questions[i]).map(([i, n]) => ({ q: questions[i], mine: wrongPick[i] ?? null, n })) : []
+  const skillBar = <SkillBar hero={hero} stats={stats} ready={ready} disabled={!open || hpShown <= 0} onUse={castNow} wide={wide} />
+  const timer = (
+    <span className="shrink-0 text-2xl font-black tabular-nums lg:text-4xl" style={{ color: fighting && left > 0 && left <= 10 ? '#fb7185' : '#fde68a' }} data-testid="raid-left">
+      {fighting ? (left > 0 ? mmss(Math.ceil(left)) : '끝') : ''}
+    </span>
+  )
+
   return (
-    <div className="raid-bg flex min-h-[100dvh] flex-col text-white">
-      <header className="flex items-center gap-2 px-4 py-3">
+    <div className={`raid-bg flex min-h-[100dvh] flex-col text-white ${fightView ? 'lg:h-[100dvh] lg:overflow-hidden' : ''}`}>
+      <header className="flex shrink-0 items-center gap-2 px-4 py-3 lg:py-2">
         <span className="shrink-0 whitespace-nowrap text-lg font-black">⚔️ {code}</span>
         <span className="min-w-0 truncate text-sm font-bold text-white/70"><HeroArt p={self} scale={1.5} /> {self.name}</span>
         <span ref={scoreEl} className="ml-auto shrink-0 rounded-full bg-amber-400/20 px-2.5 py-1 text-sm font-black text-amber-200" data-testid="raid-score">⚔️ {stats.d}</span>
         {stats.k >= 2 && <span className="shrink-0 rounded-full bg-rose-500/30 px-2.5 py-1 text-sm font-black text-rose-100">🔥 {stats.k}연속</span>}
+        {wide && <Toggle3D lite />}
         <SoundMini />
       </header>
       {err && <p className="mx-4 rounded-xl bg-rose-500/25 px-3 py-2 text-sm font-bold text-rose-100">{err}</p>}
       {saveState === 'slow' && <p className="mx-4 rounded-xl bg-white/10 px-3 py-1.5 text-center text-xs font-bold text-white/70">📡 인터넷이 느려요. 기록은 곧 다시 보내요 — 계속 풀어도 돼요</p>}
-      {banner && (
-        <div className="pointer-events-none fixed inset-x-0 top-[38%] z-[61] flex justify-center px-4">
-          <div className="raid-stamp rounded-2xl bg-amber-300 px-5 py-3 text-2xl font-black text-amber-950 shadow-2xl">{banner}</div>
-        </div>
-      )}
+      {cutin && !wide && <CutIn key={cutin.key} hero={hero} self={self} className="fixed inset-x-0 top-14" />}
 
-      <main className="flex flex-1 flex-col px-4 pb-6">
+      <main className="flex min-h-0 flex-1 flex-col px-4 pb-6 lg:pb-4">
         {phase === 'lobby' && (
           <div className="flex flex-1 flex-col items-center justify-center text-center">
             <div className="raid-boss-idle text-7xl"><HeroArt p={self} scale={1.4} /></div>
             <p className="mt-3 text-2xl font-black">{hero.name} 입장 완료!</p>
             <p className="mt-1 font-bold text-white/70">TV를 보세요. 곧 보스가 나타나요.</p>
-            <ul className="mt-5 space-y-1.5 rounded-2xl bg-white/10 px-5 py-4 text-left text-sm font-bold text-white/85">
-              <li>⚔️ 문제를 맞히면 바로 보스를 공격해요</li>
-              <li>🏃 내 속도로 풀어요. 맞히면 다음 문제로 넘어가요</li>
-              <li>{hero.weapon} 3번 연속 맞히면 필살기 <b className="text-amber-200">{hero.special}</b>!</li>
-              <li>💡 틀리면 풀이를 보고 넘어가요. 찍으면 오래 쉬어요</li>
-            </ul>
+            <HowTo hero={hero} />
             <button onClick={onLeave} className="mt-8 text-sm font-bold text-white/50">나가기</button>
           </div>
         )}
 
-        {phase === 'intro' && boss && (
+        {phase === 'intro' && !wide && boss && (
           <div className="flex flex-1 flex-col items-center justify-center text-center">
-            <p className="raid-intro-title text-xl font-black tracking-widest text-amber-300">{boss.count > 1 && boss.index === boss.count - 1 ? '⚠️ 최종 보스 등장 ⚠️' : '⚠️ 보스 등장 ⚠️'}</p>
+            <p className="raid-intro-title text-xl font-black tracking-widest text-amber-300">{introTitle(boss)}</p>
             <div className="raid-intro-glow mt-3">
               <div className="raid-intro-boss text-[9rem] leading-none"><BossArt boss={boss} /></div>
             </div>
@@ -314,68 +379,81 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
           </div>
         )}
 
-        {(fighting || phase === 'clear') && boss && (
-          <div className="mx-auto w-full max-w-xl flex-1 lg:grid lg:max-w-6xl lg:grid-cols-2 lg:items-start lg:gap-6">
-            <div>
-              {/* 보스 — 작게. 내 공격이 여기로 날아간다 */}
-              <div className="flex items-center gap-3 rounded-2xl bg-black/25 px-3 py-2">
-                <div ref={bossEl}>
-                  <Boss
-                    key={phase === 'clear' ? 'end' : hitKey}
-                    boss={boss}
-                    state={phase === 'clear' && st ? (st.defeated ? 'down' : 'away') : hitKey > 0 ? 'hit' : hpShown / (boss.maxHp || 1) <= 0.3 ? 'rage' : 'idle'}
-                    className="text-5xl sm:text-6xl"
-                  />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="truncate text-sm font-black">{boss.name} <span className="font-bold text-white/50">({boss.index + 1}/{boss.count})</span></div>
-                  <HpBar hp={phase === 'clear' ? boss.hp : hpShown} maxHp={boss.maxHp} className="mt-1 h-5 text-sm" />
-                </div>
-                <span className="shrink-0 text-2xl font-black tabular-nums" style={{ color: fighting && left > 0 && left <= 10 ? '#fb7185' : '#fde68a' }} data-testid="raid-left">
-                  {fighting ? (left > 0 ? mmss(Math.ceil(left)) : '끝') : ''}
-                </span>
-              </div>
-              {/* 필살기 게이지 */}
-              <div className="mt-2 flex items-center gap-2 text-xs font-black text-white/70">
-                <span>{hero.weapon} 필살기</span>
-                {Array.from({ length: SPECIAL_EVERY }, (_, i) => (
-                  <span key={`${i}:${i < gauge}`} className={`h-3 flex-1 rounded-full ${i < gauge ? 'raid-pip-on bg-amber-300' : 'bg-white/15'}`} />
-                ))}
-                <span className="text-amber-200">이번 보스 ⚔️ {mineHere}</span>
-              </div>
-
-              {fighting && open && q && !resting && (
-                <div ref={cardEl} className="mt-3 rounded-2xl bg-white p-4 text-slate-900" data-testid="raid-question" data-qid={q.id}>
-                  {q.figure && (
-                    <div className="mb-2 grid place-items-center">
-                      <ShapeDiagram figure={q.figure} className="w-full max-w-[220px] sm:max-w-[300px] [&>svg]:h-auto [&>svg]:w-full" />
-                    </div>
-                  )}
-                  <div className="text-xl font-extrabold leading-snug break-keep sm:text-2xl">
-                    {(q.difficulty || 1) >= 3 && <span className="mr-1.5 rounded-full bg-rose-100 px-2 py-0.5 align-middle text-xs font-black text-rose-600">어려운 문제 ⚔️×2</span>}
-                    <MathText>{q.question}</MathText>
+        {fightView && (
+          <div className="mx-auto w-full max-w-xl flex-1 lg:grid lg:min-h-0 lg:max-w-[96rem] lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-5">
+            {/* ── 보스 ── 넓은 화면은 왼쪽을 가득 채우고, 좁은 화면은 위에 작게. 내 공격이 여기로 날아간다 */}
+            {wide ? (
+              <BossStage
+                three={three}
+                boss={boss}
+                order={`${boss.index + 1}번째`}
+                right={timer}
+                hp={phase === 'clear' ? boss.hp : hpShown}
+                state={phase !== 'clear' && hitKey > 0 && !three ? 'hit' : bossState}
+                artKey={phase === 'clear' ? 'end' : `${bossIndex}:${hitKey}`}
+                bossEl={bossEl}
+                intro={phase === 'intro' ? introTitle(boss) : ''}
+                badge={<>이번 보스 ⚔️ {mineHere}</>}
+                over={cutin && <CutIn key={cutin.key} hero={hero} self={self} className="absolute inset-x-0 top-[32%]" />}
+              >
+                <div className="mt-2 shrink-0">{skillBar}</div>
+              </BossStage>
+            ) : (
+              <div>
+                <div className="flex items-center gap-3 rounded-2xl bg-black/25 px-3 py-2">
+                  <div ref={bossEl}>
+                    <Boss key={phase === 'clear' ? 'end' : hitKey} boss={boss} state={phase !== 'clear' && hitKey > 0 ? 'hit' : bossState} className="text-6xl sm:text-8xl" />
                   </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-sm font-black sm:text-lg">{boss.name} <span className="font-bold text-white/50">{boss.index + 1}번째</span></div>
+                    <HpBar hp={phase === 'clear' ? boss.hp : hpShown} maxHp={boss.maxHp} className="mt-1 h-5 text-sm sm:h-7 sm:text-base" />
+                    <div className="mt-1 text-xs font-black text-amber-200">이번 보스 ⚔️ {mineHere}</div>
+                  </div>
+                  {timer}
+                </div>
+                <div className="mt-2">{skillBar}</div>
+              </div>
+            )}
+
+            {/* ── 문제와 답 ── */}
+            <section ref={answerEl} className="lg:flex lg:min-h-0 lg:flex-col lg:overflow-y-auto lg:pr-1">
+              {phase === 'intro' && (
+                <div className="my-auto text-center">
+                  <p className="text-3xl font-black text-amber-200">준비… 곧 문제가 나와요!</p>
+                  <HowTo hero={hero} />
                 </div>
               )}
-            </div>
-
-            <div ref={answerEl} className="lg:-mt-3">
               {fighting && open && resting && (
                 <p className="mt-6 rounded-2xl bg-white/10 px-4 py-6 text-center text-lg font-black text-amber-200">잠깐 숨 고르기… {Math.ceil((restUntil - now) / 1000)}</p>
               )}
               {fighting && open && q && !resting && (
                 <>
+                  <div ref={cardEl} className="mt-3 rounded-2xl bg-white p-4 text-slate-900 lg:mt-0 lg:p-5" data-testid="raid-question" data-qid={q.id}>
+                    <div className={q.figure ? 'items-center gap-4 sm:grid sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]' : ''}>
+                      {q.figure && (
+                        <div className="mb-2 grid place-items-center sm:mb-0">
+                          <ShapeDiagram figure={q.figure} className="w-full max-w-[220px] sm:max-w-[300px] [&>svg]:h-auto [&>svg]:w-full" />
+                        </div>
+                      )}
+                      <div className="text-xl font-extrabold leading-snug break-keep sm:text-2xl">
+                        {(q.difficulty || 1) >= 3 && <span className="mr-1.5 rounded-full bg-rose-100 px-2 py-0.5 align-middle text-xs font-black text-rose-600">어려운 문제 ⚔️×2</span>}
+                        <MathText>{q.question}</MathText>
+                      </div>
+                    </div>
+                  </div>
+
                   {q.type === 'multiple_choice' && (
                     <div className={`mt-3 grid gap-2.5 ${shortChoices ? 'grid-cols-2' : ''}`}>
                       {q.choices.map((c, i) => {
                         const mine = pick === i
                         const right = showAnswer && i === q.answer
+                        if (showAnswer && !mine && !right) return null // 틀린 뒤에는 내 답과 정답만 — 풀이가 한눈에 들어오게
                         return (
                           <button
                             key={i}
                             onClick={() => answer(i)}
                             disabled={choiceOff}
-                            className={`flex min-h-[3.75rem] items-center gap-3 rounded-2xl px-4 text-left shadow-lg transition active:scale-[0.98] ${mine ? 'ring-[5px] ring-white' : ''} ${result && !right && !mine ? 'opacity-35' : ''} ${!result && lockLeft > 0 ? 'opacity-60' : ''}`}
+                            className={`flex min-h-[3.75rem] items-center gap-3 rounded-2xl px-4 text-left shadow-lg transition active:scale-[0.98] ${mine ? 'ring-[5px] ring-inset ring-white' : ''} ${result && !right && !mine ? 'opacity-35' : ''} ${!result && lockLeft > 0 ? 'opacity-60' : ''}`}
                             style={{ background: CHOICE_BG[i % CHOICE_BG.length] }}
                           >
                             <span className="text-2xl font-black">{CIRCLED[i]}</span>
@@ -399,12 +477,12 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
                             onClick={() => answer(i)}
                             disabled={choiceOff}
                             aria-label={i === 0 ? 'O' : 'X'}
-                            className={`relative grid min-h-[7rem] place-items-center rounded-2xl text-6xl shadow-lg transition active:scale-[0.98] ${mine ? 'ring-[5px] ring-white' : ''} ${result && !right && !mine ? 'opacity-35' : ''} ${!result && lockLeft > 0 ? 'opacity-60' : ''}`}
+                            className={`relative grid place-items-center rounded-2xl text-6xl shadow-lg transition active:scale-[0.98] ${showAnswer ? 'min-h-[5rem]' : 'min-h-[7rem] lg:min-h-[10rem]'} ${mine ? 'ring-[5px] ring-inset ring-white' : ''} ${result && !right && !mine ? 'opacity-35' : ''} ${!result && lockLeft > 0 ? 'opacity-60' : ''}`}
                             style={{ background: CHOICE_BG[i] }}
                           >
                             {c}
-                            {right && <span className="absolute bottom-2 rounded-full bg-white px-2 py-0.5 text-sm font-black text-emerald-700">정답</span>}
-                            {mine && <span className="absolute top-2 rounded-full bg-black/25 px-2 py-0.5 text-xs font-black">내 답</span>}
+                            {right && <span className="absolute right-3 top-3 rounded-full bg-white px-2 py-0.5 text-sm font-black text-emerald-700">정답</span>}
+                            {mine && <span className="absolute left-3 top-3 rounded-full bg-black/30 px-2 py-0.5 text-xs font-black">내 답</span>}
                           </button>
                         )
                       })}
@@ -425,7 +503,7 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
                           className="w-full rounded-xl border-2 border-amber-200 p-3 text-center text-2xl font-black outline-none focus:border-amber-500"
                         />
                       ) : (
-                        <FractionInput key={`${cur.boss}:${cur.idx}:${cur.at}:${inputMode}`} mode={inputMode} onValueChange={(str, valid) => setDraft({ str, valid })} onEnter={() => typed?.valid && answer(typed.str)} />
+                        <FractionInput key={`${cur.idx}:${stats.t}:${inputMode}`} mode={inputMode} onValueChange={(str, valid) => setDraft({ str, valid })} onEnter={() => typed?.valid && answer(typed.str)} />
                       )}
                       <button onClick={() => typed?.valid && answer(typed.str)} disabled={!typed?.valid} className="mt-3 w-full rounded-2xl bg-amber-400 py-3.5 text-xl font-black text-amber-950 shadow disabled:opacity-40">
                         {hero.weapon} 공격!
@@ -439,22 +517,25 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
 
                   {result?.ok && (
                     <p className="raid-pop mt-4 rounded-2xl bg-emerald-500/30 px-4 py-3 text-center text-xl font-black text-emerald-100" data-testid="raid-result">
-                      ⭕ 정답! 보스에게 −{result.damage}
+                      ⭕ 정답! 보스에게 −{result.damage}{result.power > 0 ? ` (${hero.special} +${result.power})` : ''}
                     </p>
                   )}
                   {showAnswer && (
-                    <div className="mt-4 space-y-2" data-testid="raid-result">
-                      <p className="rounded-2xl bg-rose-500/25 px-4 py-3 text-center text-xl font-black text-rose-100">❌ 아쉬워요!</p>
-                      <p className="rounded-2xl bg-white px-4 py-3 text-center text-lg font-black text-[#1b1440]">
-                        정답: <MathText>{answerText(q)}</MathText>
-                        {q.type === 'short_answer' && pick != null && <span className="mt-0.5 block text-sm font-bold text-slate-500">내가 쓴 답: <MathText>{String(pick)}</MathText></span>}
-                      </p>
-                      {q.explanation && <p className="rounded-2xl bg-white/10 px-4 py-3 text-sm font-bold leading-relaxed text-amber-100">💡 <MathText>{q.explanation}</MathText></p>}
+                    <div className="mt-3 space-y-2" data-testid="raid-result">
+                      <p className="rounded-2xl bg-rose-500/25 px-4 py-2.5 text-center text-xl font-black text-rose-100">❌ 아쉬워요!{result.kept ? ' 심판의 빛이 연속 정답을 지켰어요' : ''}</p>
+                      <div className="rounded-2xl bg-white px-4 py-3 text-[#1b1440]">
+                        <p className="text-center text-lg font-black">
+                          정답: <MathText>{answerText(q)}</MathText>
+                          {q.type === 'short_answer' && pick != null && <span className="ml-3 text-sm font-bold text-slate-500">내가 쓴 답: <MathText>{String(pick)}</MathText></span>}
+                        </p>
+                        {q.explanation && <p className="mt-1.5 border-t border-slate-200 pt-2 text-base font-bold leading-relaxed text-slate-700">💡 <MathText>{q.explanation}</MathText></p>}
+                      </div>
                       <button onClick={next} disabled={stunLeft > 0} className="w-full rounded-2xl bg-amber-400 py-3.5 text-xl font-black text-amber-950 shadow disabled:opacity-50" data-testid="raid-next">
                         {stunLeft > 0 ? `풀이를 읽어요… ${Math.ceil(stunLeft / 1000)}` : '다음 문제 ▶'}
                       </button>
                     </div>
                   )}
+                  {prev && !result && <PrevWhy prev={prev} />}
                 </>
               )}
 
@@ -466,7 +547,7 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
               )}
 
               {phase === 'clear' && st && (
-                <div className="mt-4 space-y-2 text-center" data-testid="raid-clear">
+                <div className="mt-4 space-y-2 text-center lg:mt-0" data-testid="raid-clear">
                   <p className={`raid-stamp rounded-2xl px-4 py-4 text-2xl font-black ${st.defeated ? 'bg-emerald-500/30 text-emerald-100' : 'bg-white/10 text-white/80'}`}>
                     {st.defeated ? `🎉 ${boss.name} 물리쳤다!` : `💨 ${boss.name} 도망갔어요…`}
                   </p>
@@ -487,14 +568,94 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
                     </ol>
                   )}
                   <p className="pt-1 text-sm font-bold text-white/60">TV를 보세요. 곧 다음으로 넘어가요.</p>
+                  {prev && <PrevWhy prev={prev} />}
                 </div>
               )}
-            </div>
+            </section>
           </div>
         )}
 
-        {phase === 'end' && <PlayerEnd score={stats.d} scoreTitle="내가 준 피해" pid={pid} raid={raid} onLeave={onLeave} />}
+        {phase === 'end' && <PlayerEnd score={stats.d} scoreTitle="내가 준 피해" pid={pid} raid={raid} wrong={wrongItems} note={note} onLeave={onLeave} />}
       </main>
+    </div>
+  )
+}
+
+// 시작하기 전 — 하는 방법
+function HowTo({ hero }) {
+  return (
+    <ul className="mx-auto mt-5 w-fit space-y-1.5 rounded-2xl bg-white/10 px-5 py-4 text-left text-sm font-bold text-white/85 lg:text-lg">
+      <li>⚔️ 문제를 맞히면 바로 보스를 공격해요</li>
+      <li>🏃 내 속도로 풀어요. 많이 풀수록 많이 공격해요</li>
+      <li>⚡ 맞히면 에너지가 1칸, 3번 연속이면 1칸 더 차요</li>
+      <li>✨ 5칸이 차면 스킬 <b className="text-amber-200">{hero.special}</b>! {hero.skill.text}</li>
+      <li>💡 틀리면 풀이를 보고 넘어가요. 찍으면 오래 쉬어요</li>
+    </ul>
+  )
+}
+
+// 에너지 칸 + 스킬 단추. 다 차면 빛나고, 눌러야 나간다.
+function SkillBar({ hero, stats, ready, disabled, onUse, wide }) {
+  const e = stats.e || 0
+  const fx = fxText(stats.fx)
+  return (
+    <div className="flex items-stretch gap-2" data-testid="raid-skill">
+      <div className="flex min-w-0 flex-1 flex-col justify-center rounded-2xl bg-black/30 px-3 py-2">
+        <div className="flex items-center gap-1.5" role="img" aria-label={`에너지 ${e}칸`}>
+          <span className="text-sm">⚡</span>
+          {Array.from({ length: ENERGY_MAX }, (_, i) => (
+            <span key={`${i}:${i < e}`} className={`${wide ? 'h-4' : 'h-3'} flex-1 rounded-full ${i < e ? 'raid-pip-on bg-amber-300' : 'bg-white/15'}`} />
+          ))}
+        </div>
+        <p className={`mt-1 truncate font-bold ${wide ? 'text-sm' : 'text-[11px]'} ${fx ? 'text-emerald-200' : 'text-white/70'}`} data-testid="raid-fx">{fx ? `✨ ${fx}` : hero.skill.text}</p>
+      </div>
+      <button
+        type="button"
+        onClick={onUse}
+        disabled={!ready || disabled}
+        className={`shrink-0 rounded-2xl px-4 font-black transition active:scale-95 ${wide ? 'min-w-[11rem] py-3 text-xl' : 'min-w-[7.5rem] py-2 text-base'} ${ready ? 'raid-skill-on text-white shadow-lg' : 'bg-white/10 text-white/45'} ${ready && disabled ? 'opacity-60' : ''}`}
+        style={ready ? { background: `linear-gradient(135deg, ${hero.color}, #1b1440)`, textShadow: '0 1px 3px #000' } : undefined}
+        data-testid="raid-skill-use"
+      >
+        {ready ? '✨ ' : ''}{hero.special}
+        <span className="block text-xs font-bold opacity-90">{ready ? '눌러서 쓰기!' : `${e} / ${ENERGY_MAX}`}</span>
+      </button>
+    </div>
+  )
+}
+
+// 바로 앞 문제의 풀이 — 맞혀서 넘어간 문제도 다시 볼 수 있다. 한 번 펼쳐 두면 계속 펼쳐진 채로 앞 문제가 바뀐다.
+const WHY_KEY = 'boomarble_raid_why'
+function PrevWhy({ prev }) {
+  const [open, setOpen] = useState(() => {
+    try {
+      return localStorage.getItem(WHY_KEY) === '1'
+    } catch {
+      return false
+    }
+  })
+  const flip = () => {
+    setOpen(!open)
+    try {
+      localStorage.setItem(WHY_KEY, open ? '0' : '1')
+    } catch {
+      /* 기억 못 해도 괜찮다 */
+    }
+  }
+  const { q, ok } = prev
+  return (
+    <div className="mt-3 rounded-2xl bg-white/10 text-left" data-testid="raid-prev">
+      <button type="button" onClick={flip} aria-expanded={open} className="flex w-full items-center justify-between px-4 py-2.5 text-sm font-black text-amber-100 lg:text-base">
+        <span>💡 앞 문제 풀이 {ok ? '⭕' : '❌'}</span>
+        <span className="text-white/60">{open ? '접기 ▲' : '보기 ▼'}</span>
+      </button>
+      {open && (
+        <div className="px-4 pb-3 text-sm font-bold leading-relaxed lg:text-base">
+          <p className="text-white/70"><MathText>{q.question}</MathText></p>
+          <p className="mt-1 text-amber-200">정답 <MathText>{answerText(q)}</MathText></p>
+          {q.explanation && <p className="mt-0.5 text-white"><MathText>{q.explanation}</MathText></p>}
+        </div>
+      )}
     </div>
   )
 }

@@ -1,21 +1,25 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { cheer, burstAt, shake } from '../../utils/fx.js'
 import { useHideSoundToggle, SoundMini } from '../ui/MuteToggle.jsx'
-import { rushHp, rushDealt, rankRush, rushAccuracy, raidGrade, bossLine, rushTaunt, SPECIAL_EVERY, RUSH_QUOTA } from '../../utils/bossRaid.js'
+import { nextRushBoss, rushLeft, rushDealt, rankRush, rushAccuracy, rushGrade, bossLine, rushTaunt, mostMissed, ENERGY_MAX, RUSH_TOTAL } from '../../utils/bossRaid.js'
 import { updateRaid, subscribeRaid, subscribePlayers, kickPlayer, saveRoom, HOST_KEY } from '../../raid/raidStore.js'
 import { heroOf } from '../../data/raidHeroes.js'
 import { flyEmoji, popText, spark, flashScreen } from '../../raid/raidFx.js'
-import { HeroArt, shotOf } from '../../raid/raidArt.jsx'
+import { HeroArt, shotOf, bossArtUrl } from '../../raid/raidArt.jsx'
 import { raidSfx, playRaidMusic, stopRaidMusic, fightTrack, preloadRaidAudio, RAID_TRACKS } from '../../raid/raidAudio.js'
-import { HpBar, Boss, Bubble, BossIntro, BossDots, RaidLobby, RaidEnd, HeroTile, medal } from './raidUi.jsx'
+import { HpBar, Boss, Bubble, BossIntro, RaidLobby, RaidEnd, HeroTile, medal, bossNo } from './raidUi.jsx'
+import Boss3D, { useBoss3d, hitBoss3d } from './Boss3D.jsx'
+import Toggle3D from './Toggle3D.jsx'
 
 // 반 전체 보스전 · 각자 속도 모드 — 진행 화면(교실 TV).
 // 문제는 학생 기기에만 나온다. TV에는 보스와 우리 반 공격대가 나오고, 누가 맞힐 때마다 그 친구 자리에서 공격이 날아간다.
-// 대기실 → (보스 등장 → 싸움 → 결과) × 보스 수 → 끝
+// 대기실 → (보스 등장 → 싸움 → 결과)를 전투 시간이 끝날 때까지 되풀이 → 끝
+// 푸는 문제 수에 한도가 없다. 보스를 쓰러뜨리면 다음 보스가 저절로 나오고, 시간이 끝날 때 남아 있는 보스만 도망간다.
 // 보스 체력은 학생들의 기록(그 보스에게 준 피해)을 더해서 계산한다 — TV가 끊겼다 돌아와도, 같은 기록을 두 번 받아도 어긋나지 않는다.
 const INTRO_MS = 3400 // 보스 등장 장면
-const TICK_MS = 8000 // 학생 기기에 보스 체력·남은 시간을 알리는 간격(방 문서를 한 번 고치면 학생 수만큼 읽기가 든다)
-const SYNC_MS = 16000 // 체력이 그대로여도 이만큼마다 한 번은 남은 시간을 맞춰 준다
+const NEXT_MS = 10000 // 보스를 쓰러뜨린 뒤 다음 보스가 저절로 나오기까지
+const TICK_MS = 10000 // 학생 기기에 보스 체력·남은 시간을 알리는 간격(방 문서를 한 번 고치면 학생 수만큼 읽기가 든다)
+const SYNC_MS = 20000 // 체력이 그대로여도 이만큼마다 한 번은 남은 시간을 맞춰 준다
 const LATE_GRACE = 2500 // 시간이 끝난 뒤에도 이만큼은 기록을 더 받는다 — 마지막 순간에 맞힌 답이 빠지지 않게
 const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
 
@@ -30,7 +34,7 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack 
   const [hitKey, setHitKey] = useState(0)
   const [hitAt, setHitAt] = useState(0)
   const [say, setSay] = useState('')
-  const [feed, setFeed] = useState([]) // 필살기 알림 [{ id, text }]
+  const [feed, setFeed] = useState([]) // 스킬 알림 [{ id, p, h, damage }]
   const listRef = useRef(list)
   listRef.current = list
   const raidRef = useRef(raid)
@@ -38,7 +42,7 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack 
   const bossEl = useRef(null)
   const stageEl = useRef(null)
   const tiles = useRef({})
-  const seen = useRef({ boss: -1, seeded: false, map: new Map() }) // 학생마다 이미 화면에 보여 준 피해
+  const seen = useRef({ boss: -1, seeded: false, map: new Map(), used: new Map() }) // 학생마다 이미 화면에 보여 준 피해 · 스킬 쓴 횟수
   const writing = useRef(false)
   const lastTick = useRef(0)
   const sentHp = useRef(null)
@@ -51,7 +55,8 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack 
   const boss = raid?.boss
   const st = raid?.stats
   const fightSecs = raid?.fightSecs || 180
-  const quota = raid?.quota || RUSH_QUOTA
+  const total = raid?.totalSecs || RUSH_TOTAL // 전투 시간(등장·결과 장면은 빼고 센다)
+  const three = useBoss3d() // 3D를 못 쓰는 기기면 null → 픽셀 그림
   const fighting = phase === 'fight'
   useEffect(() => {
     if (!fighting) return
@@ -79,14 +84,19 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack 
     }
   }
 
-  // 새 보스 — 체력은 지금 들어와 있는 학생 수와 그 보스의 문제에 맞춘다
-  const startBoss = (idx) =>
+  // 다음 보스 — 체력은 지금 들어와 있는 학생 수와 우리 반의 속도에 맞춘다. 남은 시간이 거의 없으면 null
+  const upcoming = (r) => nextRushBoss({ bosses, log: r?.bossLog || [], total, players: listRef.current.length, pool: questions })
+  const startBoss = () =>
     run(async () => {
-      const b = bosses[idx]
-      const maxHp = rushHp(Math.max(1, listRef.current.length), questions.slice(b.from, b.to), quota)
+      const r = raidRef.current
+      if (r?.phase !== 'lobby' && r?.phase !== 'clear') return
+      const b = upcoming(r)
+      if (!b) return finishNow()
+      const secs = Math.round(rushLeft(total, r.bossLog))
       await updateRaid(code, {
-        phase: 'intro', stats: null, startedAt: null, left: fightSecs,
-        boss: { index: idx, count: bosses.length, name: b.name, emoji: b.emoji || '', art: b.art || null, unit: b.unit || '', from: b.from, to: b.to, hp: maxHp, maxHp },
+        phase: 'intro', stats: null, startedAt: null, left: secs, fightSecs: secs,
+        // from·to: 모든 보스가 문제 전체를 함께 쓴다
+        boss: { index: b.index, count: null, final: b.final, bonus: b.bonus, name: b.name, emoji: b.emoji || '', art: b.art || null, unit: '', from: 0, to: questions.length, hp: b.maxHp, maxHp: b.maxHp },
       })
     })
   // 등장 장면이 끝나면 싸움 시작(TV를 새로고침해도 이어지게 화면 상태가 아니라 방의 단계를 보고 움직인다)
@@ -120,15 +130,31 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack 
       const cur = p.bd?.[String(boss.index)] || 0
       const prev = s.map.has(p.id) ? s.map.get(p.id) : fresh ? cur : 0
       s.map.set(p.id, cur)
-      if (cur > prev && fighting) attack(p, cur - prev, n++)
+      const u = p.u || 0
+      const cast = s.used.has(p.id) && u > s.used.get(p.id)
+      s.used.set(p.id, u)
+      if (cast && fighting) showSkill(p, cur - prev)
+      if (cur > prev && fighting) attack(p, cur - prev, n++, cast)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [list, boss?.index, fighting])
 
-  function attack(p, damage, i) {
+  // 스킬을 쓴 친구 — 이름과 스킬을 띄우고, 그 친구 자리가 빛난다
+  function showSkill(p, damage) {
     const h = heroOf(p)
-    const special = (p.k || 0) > 0 && p.k % SPECIAL_EVERY === 0
-    const t = Date.now()
+    const id = `${p.id}:${p.u}`
+    setFeed((f) => [...f.filter((x) => x.id !== id).slice(-2), { id, p, h, damage }])
+    setTimeout(() => setFeed((f) => f.filter((x) => x.id !== id)), 3600)
+    const tile = tiles.current[p.id]
+    if (tile) {
+      spark(tile, { size: 150, color: h.color })
+      popText(tile, h.special, { size: 24, rise: 46, color: '#fde047' })
+    }
+    if (!damage) raidSfx.special()
+  }
+  function attack(p, damage, i, cast) {
+    const h = heroOf(p)
+    const special = cast || damage >= 5
     const snd = sound.current
     setPending((x) => x + damage)
     let landed = false
@@ -138,8 +164,9 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack 
       setPending((x) => Math.max(0, x - damage))
       setHitKey((k) => k + 1)
       setHitAt(Date.now())
+      hitBoss3d(special, special ? h.color : null)
       const at = pt || bossEl.current
-      spark(at, special ? { size: 220, color: 'rgba(244, 114, 182, 0.9)' } : undefined)
+      spark(at, special ? { size: 220, color: h.color } : undefined)
       popText(at, `−${damage}`, special ? { size: 72, color: '#fde047', rise: 130 } : { size: 40 })
       const tt = Date.now()
       raidSfx.hit(special) // 같은 소리가 몰리면 알아서 건너뛴다
@@ -152,15 +179,10 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack 
     setTimeout(() => raidSfx.shot(h.sound, special), i * 70)
     flyEmoji(tiles.current[p.id], bossEl.current, h.weapon, { ...shotOf(h), size: special ? 58 : 34, duration: 460 + Math.random() * 180, delay: i * 70, onHit: land })
     setTimeout(land, 1600 + i * 70) // 그림이 끝까지 못 갔어도 체력은 줄어야 한다
-    if (special) {
-      const id = `${p.id}:${t}`
-      setFeed((f) => [...f.slice(-2), { id, text: `${h.weapon} ${p.name} — ${h.special}! −${damage}` }])
-      setTimeout(() => setFeed((f) => f.filter((x) => x.id !== id)), 3200)
-    }
   }
 
   // ─── 싸움 진행: 0.5초마다 살핀다 ───
-  // 체력이 0이면 바로 끝, 시간이 끝나면 잠깐 더 받고 끝. 그 사이에는 8초에 한 번 학생 기기에 체력·남은 시간을 알린다.
+  // 체력이 0이면 바로 끝, 시간이 끝나면 잠깐 더 받고 끝. 그 사이에는 10초에 한 번 학생 기기에 체력·남은 시간을 알린다.
   function drive() {
     const r = raidRef.current
     if (!r || r.phase !== 'fight' || !r.boss || writing.current) return
@@ -174,7 +196,10 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack 
       const defeated = hpNow <= 0
       const top = rankRush(players, b.index).filter((p) => p.score > 0).slice(0, 5).map((p) => ({ id: p.id, name: p.name, avatar: p.avatar || '', hero: p.hero || null, score: p.score, rank: p.rank }))
       const log = [...(r.bossLog || [])]
-      if (log.length <= b.index) log.push({ name: b.name, emoji: b.emoji || '', art: b.art || null, defeated })
+      if (log.length <= b.index) {
+        // 걸린 시간·준 피해·인원은 다음 보스의 체력을 정할 때 쓴다
+        log.push({ name: b.name, emoji: b.emoji || '', art: b.art || null, defeated, final: !!b.final, usedSecs: defeated ? Math.min(secs, Math.max(1, Math.round(elapsed))) : secs, dealt: b.maxHp - hpNow, players: players.length })
+      }
       writing.current = true
       updateRaid(code, {
         phase: 'clear', 'boss.hp': hpNow, left: 0, bossLog: log,
@@ -248,7 +273,7 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack 
     if (phase === 'lobby' || phase === 'clear') playRaidMusic('lobby')
     else if (phase === 'end') playRaidMusic('ending')
     else if (phase === 'intro') stopRaidMusic() // 등장 장면은 경보음만 — 싸움이 시작될 때 곡이 터진다
-    else if (boss) playRaidMusic(fightTrack(boss.index, bosses.length), hurry ? 1.1 : 1)
+    else if (boss) playRaidMusic(boss.final ? 'boss' : fightTrack(boss.index, 99), hurry ? 1.1 : 1)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase, boss?.index, hurry])
   // 보스가 화났다(체력 30% 아래로 내려간 순간)
@@ -270,22 +295,43 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase, boss?.index])
 
-  const finish = () =>
-    run(async () => {
-      const players = listRef.current
-      const ranking = rankRush(players).slice(0, 100).map((p) => ({ id: p.id, name: p.name, avatar: p.avatar || '', hero: p.hero || null, score: p.score, best: p.best, right: p.right, tried: p.tried, rank: p.rank }))
-      const log = raid.bossLog || []
-      const defeated = log.filter((b) => b.defeated).length
-      const { right, accuracy } = rushAccuracy(players)
-      await updateRaid(code, {
-        phase: 'end',
-        ranking,
-        result: { ...raidGrade(defeated, bosses.length), defeated, total: bosses.length, players: players.length, accuracy, right, damage: players.reduce((n, p) => n + (p.d || 0), 0) },
-      })
-      saveRoom(HOST_KEY, null)
-      raidSfx.bossDown(true)
+  async function finishNow() {
+    const players = listRef.current
+    const ranking = rankRush(players).slice(0, 100).map((p) => ({ id: p.id, name: p.name, avatar: p.avatar || '', hero: p.hero || null, score: p.score, best: p.best, right: p.right, tried: p.tried, skills: p.skills, rank: p.rank }))
+    const log = raidRef.current?.bossLog || []
+    const { right, accuracy, tried } = rushAccuracy(players)
+    await updateRaid(code, {
+      phase: 'end',
+      ranking,
+      result: { ...rushGrade(log), defeated: log.filter((b) => b.defeated).length, total: log.length, players: players.length, accuracy, right, tried, damage: players.reduce((n, p) => n + (p.d || 0), 0) },
     })
-  const next = () => (boss.index + 1 < bosses.length ? startBoss(boss.index + 1) : finish())
+    saveRoom(HOST_KEY, null)
+    raidSfx.bossDown(true)
+  }
+  const finish = () => run(finishNow)
+
+  // ─── 보스를 쓰러뜨리면 잠깐 뒤에 다음 보스가 저절로 — 선생님이 '잠깐 멈추기'를 누르면 기다린다 ───
+  const [nextIn, setNextIn] = useState(null) // 다음 보스까지 남은 초(null: 멈춤)
+  const more = phase === 'clear' && !!upcoming(raid)
+  const startRef = useRef(startBoss)
+  startRef.current = startBoss
+  useEffect(() => {
+    if (!more) return setNextIn(null)
+    setNextIn(Math.round(NEXT_MS / 1000))
+    const t = setInterval(() => setNextIn((n) => (n == null ? null : n - 1)), 1000)
+    return () => clearInterval(t)
+  }, [more, boss?.index])
+  useEffect(() => {
+    if (more && nextIn != null && nextIn <= 0 && !busy) startRef.current()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [nextIn, more])
+  // 다음에 나올 보스 그림을 미리 블록으로 만들어 둔다
+  useEffect(() => {
+    if (!three) return
+    const b = phase === 'lobby' || phase === 'fight' ? nextRushBoss({ bosses, log: phase === 'fight' ? [...(raid.bossLog || []), { art: boss.art, defeated: true, usedSecs: 0 }] : [], total, players: 1, pool: questions }) : null
+    if (b) three.preload(b.art, bossArtUrl(b))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [three, phase, boss?.index])
 
   function close() {
     if (phase !== 'end' && !window.confirm('보스전을 닫을까요? 아이들 화면도 끝나요.')) return
@@ -317,7 +363,7 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack 
   const bossState = clear && st ? (st.defeated ? 'down' : 'away') : fighting && Date.now() - hitAt < 650 ? 'hit' : frac <= 0.3 ? 'rage' : 'idle'
   const cols = list.length > 30 ? 'grid-cols-7' : list.length > 20 ? 'grid-cols-6' : 'grid-cols-5'
   const waiting = fighting && left <= 0
-  const lastBoss = boss && boss.index + 1 >= bosses.length
+  const downed = (raid.bossLog || []).filter((b) => b.defeated).length
 
   return (
     <div className="raid-bg flex min-h-[100dvh] flex-col text-white">
@@ -326,8 +372,9 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack 
         <div className="rounded-xl bg-white/10 px-3 py-1.5 text-sm font-bold sm:text-base">
           입장 번호 <span className="ml-1 text-2xl font-black tracking-[0.2em] text-amber-300 sm:text-3xl">{code}</span>
         </div>
-        {boss && phase !== 'end' && <BossDots count={bosses.length} log={raid.bossLog || []} current={boss.index} />}
+        {boss && phase !== 'end' && <div className="rounded-xl bg-white/10 px-3 py-1.5 text-sm font-bold sm:text-lg" data-testid="raid-downed">🏆 잡은 보스 <b className="text-amber-300">{downed}</b></div>}
         <div className="ml-auto rounded-xl bg-emerald-500/20 px-3 py-1.5 text-base font-black text-emerald-200 sm:text-xl">참가 {list.length}명</div>
+        <Toggle3D />
         <SoundMini />
         <button onClick={close} className="rounded-full bg-white/10 px-3 py-1.5 text-xs font-bold text-white/60 hover:bg-white/20">닫기</button>
       </header>
@@ -339,14 +386,15 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack 
             code={code}
             list={list}
             bosses={bosses}
-            note={`보스 ${bosses.length}마리 · 한 명당 ${quota}문제 · 한 마리에 ${Math.round(fightSecs / 60)}분`}
+            note={`전투 시간 ${Math.round(total / 60)}분 · 시간이 끝날 때까지 보스가 계속 나와요`}
+            endless
             busy={busy}
-            onStart={() => startBoss(0)}
+            onStart={startBoss}
             onKick={(p) => window.confirm(`${p.name} 학생을 내보낼까요?`) && kickPlayer(code, p.id).catch(() => {})}
           />
         )}
 
-        {phase === 'intro' && boss && <BossIntro boss={boss} hp={boss.maxHp} />}
+        {phase === 'intro' && boss && <BossIntro boss={boss} hp={boss.maxHp} three={three} />}
 
         {(fighting || clear || phase === 'intro') && boss && (
           <div ref={stageEl} className="mx-auto grid w-full max-w-7xl flex-1 gap-4 lg:grid-cols-[minmax(0,6fr)_minmax(0,5fr)]">
@@ -354,7 +402,7 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack 
             <section className="relative flex flex-col items-center rounded-3xl bg-black/25 p-4 text-center">
               <div className="flex w-full items-start gap-3">
                 <div className="min-w-0 flex-1 text-left">
-                  <div className="text-sm font-extrabold text-amber-200 sm:text-lg">보스 {boss.index + 1} / {boss.count}</div>
+                  <div className="text-sm font-extrabold text-amber-200 sm:text-lg">{boss.bonus ? '숨은 보스' : boss.final ? '최종 보스' : bossNo(boss)}</div>
                   <div className="truncate text-3xl font-black sm:text-5xl">{boss.name}</div>
                 </div>
                 {fighting && (
@@ -364,17 +412,20 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack 
                 )}
               </div>
               <div className="relative my-2 grid w-full flex-1 place-items-center">
-                <div className={`raid-aura ${frac <= 0.3 ? 'raid-aura-rage' : ''}`} />
+                {/* 등장 장면이 화면을 덮는 동안에는 3D를 그쪽에서 그린다 */}
+                {three && phase !== 'intro' && <Boss3D api={three} boss={boss} state={bossState === 'hit' ? 'idle' : bossState} frac={frac} say={say} />}
+                {!three && <div className={`raid-aura ${frac <= 0.3 ? 'raid-aura-rage' : ''}`} />}
                 <Bubble text={clear && st ? bossLine(st, boss.index) : say} />
+                {/* 공격이 날아와 닿는 자리. 3D일 때는 크기만 있는 빈 칸 */}
                 <div ref={bossEl} className="relative">
-                  <Boss key={clear ? 'end' : hitKey} boss={boss} state={bossState} className="text-[clamp(9rem,25vw,20rem)]" />
+                  {three ? <div className="h-[clamp(8rem,22vw,16rem)] w-[clamp(8rem,22vw,16rem)]" /> : <Boss key={clear ? 'end' : hitKey} boss={boss} state={bossState} className="text-[clamp(9rem,25vw,20rem)]" />}
                 </div>
               </div>
               {clear && st?.defeated && <div className="raid-stamp mb-2 rounded-full bg-emerald-500 px-6 py-1.5 text-2xl font-black sm:text-4xl">🎉 물리쳤다!</div>}
               {clear && st?.escaped && <div className="raid-stamp mb-2 rounded-full bg-white/20 px-6 py-1.5 text-2xl font-black sm:text-4xl">💨 도망갔어요…</div>}
               <HpBar hp={hp} maxHp={boss.maxHp} className="h-10 w-full text-xl sm:h-14 sm:text-2xl" />
               <p className="mt-2 text-base font-bold text-white/70 sm:text-xl">
-                {waiting ? '⏱ 시간 끝! 마지막 공격을 세는 중…' : fighting ? `우리 반이 준 피해 ${boss.maxHp - hp}` : clear && st ? `준 피해 ${st.dealt} · 걸린 시간 ${mmss(st.usedSecs || 0)}` : '곧 시작해요'}
+                {waiting ? '⏱ 시간 끝! 마지막 공격을 세는 중…' : fighting ? `우리 반이 맞힌 문제 ${list.reduce((n, p) => n + (p.s || 0), 0)}개 · 준 피해 ${boss.maxHp - hp}` : clear && st ? `준 피해 ${st.dealt} · 걸린 시간 ${mmss(st.usedSecs || 0)}` : '곧 시작해요'}
               </p>
             </section>
 
@@ -382,7 +433,7 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack 
             <section className="flex min-h-0 flex-col">
               <div className="flex items-center gap-2">
                 <span className="text-lg font-black text-amber-200 sm:text-2xl">⚔️ 우리 반 공격대</span>
-                <span className="text-sm font-bold text-white/50 sm:text-base">맞힐 때마다 공격! · 3번 연속이면 필살기</span>
+                <span className="text-sm font-bold text-white/50 sm:text-base">맞힐 때마다 공격! · 에너지를 모아 스킬 ✨</span>
               </div>
               <div className={`mt-2 grid gap-1.5 ${cols}`}>
                 {list.map((p) => {
@@ -393,6 +444,7 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack 
                       p={p}
                       small={list.length > 30}
                       dim={d === 0}
+                      ready={fighting && (p.e || 0) >= ENERGY_MAX}
                       value={d > 0 ? `${medals[p.id] ? medal(medals[p.id]) : '⚔️'} ${d}` : null}
                       innerRef={(el) => {
                         if (el) tiles.current[p.id] = el
@@ -403,8 +455,10 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack 
                 })}
               </div>
               <div className="mt-2 min-h-[2.2rem] space-y-1" aria-live="polite">
-                {feed.map((f) => (
-                  <p key={f.id} className="raid-pop truncate rounded-full bg-amber-400/25 px-4 py-1 text-base font-black text-amber-100 sm:text-xl">{f.text}</p>
+                {feed.map(({ id, p, h, damage }) => (
+                  <p key={id} className="raid-pop flex items-center gap-2 truncate rounded-full px-4 py-1 text-base font-black text-white sm:text-xl" style={{ background: `linear-gradient(90deg, ${h.color}cc, ${h.color}22)` }} data-testid="raid-skill-feed">
+                    <HeroArt p={p} scale={1.5} /> <span className="truncate">{p.name}</span> <b className="text-amber-200">{h.special}!</b> {damage > 0 && <span>−{damage}</span>}
+                  </p>
                 ))}
               </div>
 
@@ -427,15 +481,17 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack 
 
               <div className="sticky bottom-0 z-10 mt-auto flex flex-wrap items-center justify-center gap-2 rounded-2xl bg-[#15102e]/85 px-2 py-2 pt-3 backdrop-blur">
                 {fighting && <span className="px-4 py-2 text-base font-bold text-white/60 sm:text-lg">문제는 각자 기기에 나와요. 자기 속도로 풀어요.</span>}
-                {clear && (
+                {clear && more && (
                   <>
-                    <button onClick={next} disabled={busy} className="rounded-2xl bg-amber-400 px-8 py-3 text-xl font-black text-amber-950 shadow-lg disabled:opacity-50">
-                      {lastBoss ? '🏆 결과 보기' : '다음 보스 ▶'}
+                    <button onClick={startBoss} disabled={busy} className="rounded-2xl bg-amber-400 px-8 py-3 text-xl font-black text-amber-950 shadow-lg disabled:opacity-50">
+                      다음 보스 ▶{nextIn != null ? ` ${Math.max(0, nextIn)}` : ''}
                     </button>
-                    {!lastBoss && (
-                      <button onClick={finish} disabled={busy} className="rounded-2xl bg-white/10 px-4 py-3 text-sm font-bold text-white/70 hover:bg-white/20">여기서 끝내기</button>
-                    )}
+                    {nextIn != null && <button onClick={() => setNextIn(null)} className="rounded-2xl bg-white/10 px-4 py-3 text-sm font-bold text-white/70 hover:bg-white/20">⏸ 잠깐 멈추기</button>}
+                    <button onClick={finish} disabled={busy} className="rounded-2xl bg-white/10 px-4 py-3 text-sm font-bold text-white/70 hover:bg-white/20">여기서 끝내기</button>
                   </>
+                )}
+                {clear && !more && (
+                  <button onClick={finish} disabled={busy} className="rounded-2xl bg-amber-400 px-8 py-3 text-xl font-black text-amber-950 shadow-lg disabled:opacity-50">🏆 결과 보기</button>
                 )}
               </div>
             </section>
@@ -447,6 +503,7 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack 
             raid={raid}
             rankTitle="공격 순위"
             scoreLabel="준 피해"
+            missed={mostMissed(list).filter((m) => questions[m.i]).map((m) => ({ q: questions[m.i], who: m.who }))}
             onNew={() => {
               saveRoom(HOST_KEY, null)
               onClose()

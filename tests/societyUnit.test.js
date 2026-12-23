@@ -22,14 +22,15 @@ describe('부르마블 · 사회 5-2 2단원 (골든벨에서 옮긴 문제)', (
         expect(['multiple_choice', 'true_false']).toContain(q.type)
         expect([1, 2, 3]).toContain(q.difficulty)
         expect(q.category, q.id).toBeTruthy()
-        expect(q.explanation, q.id).toBeTruthy()
+        // '정답은 …이에요'만 되풀이하지 않고 까닭을 적는다
+        expect(q.explanation.length, `${q.id} ${q.explanation}`).toBeGreaterThan(14)
+        expect(q.explanation, q.id).not.toMatch(/^(맞는|틀린) 설명이에요\.?$|^정답은 ‘[^’]*’(이에요|예요)\.?$/)
         expect(q.question).not.toContain('[ ? ]')
         if (q.type === 'multiple_choice') {
           expect(q.choices.length).toBe(4)
           expect(new Set(q.choices).size, q.id).toBe(4)
           expect(q.answer).toBeGreaterThanOrEqual(0)
           expect(q.answer).toBeLessThan(4)
-          expect(q.explanation).toContain(q.choices[q.answer])
         } else {
           expect(q.choices).toEqual(['O', 'X'])
           expect([0, 1]).toContain(q.answer)

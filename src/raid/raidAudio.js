@@ -118,7 +118,11 @@ export const raidSfx = {
   crit() {
     return play('crit', { volume: 0.9 }) | play('powerup', { volume: 0.5, delay: 120 })
   },
-  // 필살기가 찼다(학생 기기)
+  // 에너지가 다 찼다(학생 기기) — 짧고 높게
+  ready() {
+    return play('powerup', { volume: 0.35, rate: 1.5 })
+  },
+  // 스킬을 쓴다
   special() {
     return play('powerup', { volume: 0.8 })
   },
