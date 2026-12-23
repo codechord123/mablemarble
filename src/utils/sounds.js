@@ -94,6 +94,48 @@ export const sfx = {
     tone(330, 200, 'sawtooth', 0.08)
     tone(220, 300, 'sawtooth', 0.08, 200)
   },
+  // ─── 반 전체 보스전 ───
+  // 보스 등장 — 낮게 깔리는 경고음
+  bossAppear() {
+    tone(110, 520, 'sawtooth', 0.09)
+    tone(82, 760, 'sawtooth', 0.09, 260)
+    ;[220, 208, 220, 208].forEach((f, i) => tone(f, 150, 'square', 0.05, 900 + i * 190))
+    tone(147, 620, 'sawtooth', 0.08, 1700)
+  },
+  // 친구 한 명이 답을 냄(공격 준비) — 낼수록 조금씩 높아진다
+  raidReady(i = 0) {
+    tone(620 + (i % 10) * 55, 50, 'triangle', 0.04)
+  },
+  // 공격이 날아가는 소리
+  raidShot(i = 0) {
+    tone(900 + (i % 6) * 130, 55, 'square', 0.025)
+  },
+  // 보스가 맞음
+  raidHit() {
+    tone(170, 180, 'sawtooth', 0.1)
+    tone(95, 260, 'square', 0.08, 40)
+  },
+  // 치명타 — 묵직한 한 방 뒤에 반짝
+  raidCrit() {
+    tone(210, 130, 'sawtooth', 0.11)
+    tone(100, 420, 'square', 0.1, 60)
+    ;[1319, 1568, 2093, 2637].forEach((f, i) => tone(f, 130, 'triangle', 0.07, 220 + i * 70))
+  },
+  // 필살기 — 기를 모았다가 터뜨린다
+  raidSpecial() {
+    ;[523, 659, 784, 1047, 1319, 1568].forEach((f, i) => tone(f, 70, 'square', 0.05, i * 45))
+    tone(130, 380, 'sawtooth', 0.1, 290)
+    ;[2093, 2637].forEach((f, i) => tone(f, 160, 'triangle', 0.07, 330 + i * 80))
+  },
+  // 하나도 안 맞았을 때 보스가 웃는다
+  bossLaugh() {
+    ;[392, 349, 392, 349, 311].forEach((f, i) => tone(f, 110, 'square', 0.05, i * 125))
+  },
+  // 보스가 쓰러짐 — 무너지는 소리 뒤에 승리 음
+  bossDown() {
+    ;[440, 392, 330, 262, 196, 131].forEach((f, i) => tone(f, 170, 'sawtooth', 0.08, i * 90))
+    ;[523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, 200, 'triangle', 0.1, 700 + i * 120))
+  },
 }
 
 export function setMuted(value) {

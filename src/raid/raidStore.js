@@ -6,6 +6,10 @@
 // · 학생 기기는 방 문서 하나만 구독한다. 모두의 답은 진행 화면(TV)만 받는다.
 // · 판정 결과는 학생 문서마다 적지 않고 방 문서의 점수판에 한 번에 적는다(문제마다 쓰기 1번).
 // 25명이 15문제를 풀면 대략 읽기 1,800번·쓰기 600번.
+// 각자 속도 모드(mode: 'rush')는 학생이 자기 기기에서 바로 채점한다(문제와 정답을 입장할 때 한 번 받는다).
+// · 학생은 자기 기록(맞힌 수·준 피해)만 자기 문서에 적는다 — 답할 때마다가 아니라 1.5초에 한 번까지만.
+// · 진행 화면은 그 기록을 더해 보스 체력을 계산하고, 8초에 한 번만 방 문서에 알린다(방 문서를 한 번 고치면 학생 수만큼 읽기가 든다).
+// 25명이 보스 3마리 × 2분을 해 보니 읽기 1,750번·쓰기 600번쯤(3분이면 1.5배).
 // 로그인하지 않은 기기도 쓸 수 있게 'raid' 자리에 익명으로 로그인한다(학생 계정 로그인과는 따로).
 // 문제에는 그림 좌표(배열 속 배열)가 있어 Firestore에 그대로 못 넣는다 — 글자(JSON)로 바꿔 넣는다.
 import { signInAnonymously } from 'firebase/auth'
@@ -89,7 +93,7 @@ export function saveRoom(key, code) {
   }
 }
 
-export async function createRaid({ hostName = '', title = '반 전체 보스전', questions, bosses, secs, level, target }) {
+export async function createRaid({ hostName = '', title = '반 전체 보스전', questions, bosses, secs, level, target, mode = 'sync', fightSecs = 180 }) {
   await ensureAuth()
   let code = null
   for (let i = 0; i < 8 && !code; i++) {
@@ -106,7 +110,7 @@ export async function createRaid({ hostName = '', title = '반 전체 보스전'
   })
   await timed(
     setDoc(raidDoc(code), {
-      code, hostName, title, phase: 'lobby', secs, level, target,
+      code, hostName, title, phase: 'lobby', secs, level, target, mode, fightSecs, left: null,
       total: questions.length, bossCount: bosses.length,
       qi: -1, qJson: null, startedAt: null, answer: null, stats: null,
       boss: null, bossLog: [], board: {}, kicked: [], ranking: null, result: null, createdAt: Date.now(),
@@ -137,8 +141,8 @@ export function subscribePlayers(code, cb, onError) {
   )
 }
 // 입장 — 언제든 들어올 수 있다(탈락이 없으니 늦게 와도 다음 문제부터 함께). 다시 들어오면 낸 답도 그대로.
-// 돌려주는 것: { raid, me: { name, avatar, ans } }
-export async function joinRaid(code, id, { name, avatar }) {
+// 돌려주는 것: { raid, me: { name, avatar, hero, ans, stats }, key } — key는 각자 속도 모드일 때만(문제와 정답, 보스 계획)
+export async function joinRaid(code, id, { name, avatar, hero = null }) {
   await ensureAuth()
   const r = await timed(getDoc(raidDoc(code))).catch((e) => {
     throw explain(e)
@@ -146,13 +150,26 @@ export async function joinRaid(code, id, { name, avatar }) {
   if (!r.exists() || Date.now() - (r.data().createdAt || 0) > ROOM_TTL) throw new Error('그런 번호의 보스전이 없어요. 번호를 다시 확인해 주세요.')
   if (r.data().phase === 'end') throw new Error('이미 끝난 보스전이에요.')
   const old = await timed(getDoc(playerDoc(code, id))).catch(() => null)
-  const ans = old?.exists() ? old.data().ans || null : null
-  const data = old?.exists() ? { name, avatar } : { name, avatar, ans: null, joinedAt: Date.now() }
+  const was = old?.exists() ? old.data() : null
+  const data = was ? { name, avatar, hero } : { name, avatar, hero, ans: null, joinedAt: Date.now() }
   await timed(setDoc(playerDoc(code, id), data, { merge: true })).catch((e) => {
     throw explain(e)
   })
-  return { raid: r.data(), me: { name, avatar, ans } }
+  let key = null
+  if (r.data().mode === 'rush') {
+    const k = await timed(getDoc(keyDoc(code))).catch((e) => {
+      throw explain(e)
+    })
+    if (!k.exists()) throw new Error('보스전 문제를 받지 못했어요. 다시 해 보세요.')
+    key = { questions: JSON.parse(k.data().questionsJson), bosses: JSON.parse(k.data().bossesJson) }
+  }
+  // 다시 들어왔으면 하던 기록 그대로(맞힌 수·준 피해·어디까지 풀었는지)
+  const stats = was ? { s: was.s || 0, d: was.d || 0, k: was.k || 0, b: was.b || 0, t: was.t || 0, bd: was.bd || {}, qn: was.qn || {} } : null
+  return { raid: r.data(), me: { name, avatar, hero, ans: was?.ans || null, stats }, key }
 }
+
+// 각자 속도 모드 — 내 기록 적기. 문서가 없으면(선생님이 내보냄) 실패한다.
+export const saveProgress = (code, id, stats) => updateDoc(playerDoc(code, id), { ...stats, at: Date.now() })
 
 // 답 내기 — k: 문제 번호, c: 고른 보기 번호 또는 쓴 답. 문서가 없으면(선생님이 내보냄) 실패한다.
 export const answerRaid = (code, id, k, c) => updateDoc(playerDoc(code, id), { ans: { k, c, at: Date.now() } })

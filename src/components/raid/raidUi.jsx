@@ -1,6 +1,9 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { HEROES, heroOf } from '../../data/raidHeroes.js'
+import { cheer } from '../../utils/fx.js'
+import { rushAwards } from '../../utils/bossRaid.js'
 
-// 보스전 공용 — 남은 시간, 보스 모습, 체력 막대
+// 보스전 공용 — 남은 시간, 보스 모습, 체력 막대, 캐릭터 고르기, 보스 등장 장면, 대기실·결과 화면
 
 // 남은 초 — 진행 화면은 방 문서의 시작 시각(startAt)부터, 학생 기기는 문제가 도착한 순간부터 잰다
 // (기기마다 시계가 달라도 어긋나지 않게).
@@ -19,24 +22,88 @@ export function useRemaining(key, secs, running, startAt = null) {
   return { left, frac: secs ? left / secs : 0 }
 }
 
+// 체력 막대 — 깎인 만큼이 잠깐 하얗게 남았다가 뒤따라 줄어든다. 얼마 안 남으면 붉게 깜빡인다.
 export function HpBar({ hp, maxHp, className = '' }) {
   const pct = maxHp ? Math.max(0, Math.min(100, (hp / maxHp) * 100)) : 0
   const color = pct > 50 ? '#22c55e' : pct > 20 ? '#f59e0b' : '#ef4444'
   return (
-    <div className={`relative overflow-hidden rounded-full bg-black/40 ring-2 ring-white/20 ${className}`}>
-      <div className="h-full rounded-full transition-[width] duration-700 ease-out" style={{ width: `${pct}%`, background: color }} />
-      <div className="absolute inset-0 grid place-items-center text-[0.7em] font-black tabular-nums text-white drop-shadow">
+    <div className={`relative overflow-hidden rounded-full bg-black/40 ring-2 ring-white/20 ${pct > 0 && pct <= 20 ? 'raid-hp-low' : ''} ${className}`}>
+      <div className="absolute inset-y-0 left-0 rounded-full bg-white/80 transition-[width] delay-300 duration-700 ease-out" style={{ width: `${pct}%` }} />
+      <div className="absolute inset-y-0 left-0 rounded-full transition-[width] duration-200 ease-out" style={{ width: `${pct}%`, background: color }} />
+      <div className="absolute inset-0 grid place-items-center text-[0.7em] font-black tabular-nums text-white drop-shadow" data-testid="raid-hp">
         {Math.max(0, hp)} / {maxHp}
       </div>
     </div>
   )
 }
 
-// 보스 — 그림 글자를 크게. state: idle(둥실) · hit(맞음) · down(쓰러짐) · away(도망)
+// 보스 — 그림 글자를 크게. state: idle(둥실) · rage(체력이 얼마 안 남음) · hit(맞음) · laugh(안 맞음) · down(쓰러짐) · away(도망)
 export function Boss({ emoji, state = 'idle', className = '' }) {
   return (
     <div className={`raid-boss raid-boss-${state} select-none leading-none ${className}`} aria-hidden="true">
       {emoji}
+    </div>
+  )
+}
+
+// 보스의 말풍선 — 보스 머리 위(부모는 relative)
+export function Bubble({ text }) {
+  if (!text) return null
+  return (
+    <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex justify-center px-2">
+      <div className="raid-bubble max-w-full rounded-2xl bg-white px-4 py-2 text-base font-black text-[#1b1440] shadow-xl sm:text-2xl">{text}</div>
+    </div>
+  )
+}
+
+// 보스 등장 장면 — 화면 전체를 덮는다(TV). 장면이 끝난 뒤에 싸움이 시작된다.
+export function BossIntro({ boss, hp = 0 }) {
+  return (
+    <div className="raid-intro" role="status" aria-label={`보스 등장: ${boss.name}`} data-testid="raid-intro">
+      <div className="raid-warn absolute inset-x-0 top-0 h-6 sm:h-9" />
+      <div className="raid-warn absolute inset-x-0 bottom-0 h-6 sm:h-9" />
+      <div className="px-4 text-center">
+        <div className="raid-intro-title text-2xl font-black tracking-[0.25em] text-amber-300 sm:text-4xl">⚠️ 보스 등장 ⚠️</div>
+        <div className="raid-intro-glow mt-3">
+          <div className="raid-intro-boss text-[clamp(8rem,26vw,17rem)] leading-none">{boss.emoji}</div>
+        </div>
+        <div className="raid-intro-name mt-3 text-[clamp(2.2rem,7vw,5.5rem)] font-black leading-tight text-white">{boss.name}</div>
+        <div className="raid-intro-name mt-1 text-xl font-black text-rose-200 sm:text-3xl" style={{ animationDelay: '1.45s' }}>
+          보스 {boss.index + 1} / {boss.count}
+          {hp > 0 ? ` · 체력 ${hp}` : ''}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// 캐릭터 고르기 — 힘은 모두 같고, 공격 모양과 필살기 이름이 다르다
+export function HeroPicker({ value, onChange }) {
+  const picked = HEROES.find((h) => h.id === value) || HEROES[0]
+  return (
+    <div>
+      <div className="grid grid-cols-4 gap-2" role="radiogroup" aria-label="캐릭터 고르기">
+        {HEROES.map((h) => {
+          const on = h.id === picked.id
+          return (
+            <button
+              key={h.id}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              aria-label={h.name}
+              onClick={() => onChange(h.id)}
+              className={`rounded-2xl px-1 py-2 text-center transition active:scale-95 ${on ? 'bg-amber-300 text-amber-950 shadow-lg ring-4 ring-white' : 'bg-white/10 text-white hover:bg-white/20'}`}
+            >
+              <div className={`text-4xl leading-none ${on ? 'raid-boss-idle' : ''}`}>{h.emoji}</div>
+              <div className="mt-1 text-xs font-black">{h.name}</div>
+            </button>
+          )
+        })}
+      </div>
+      <p className="mt-2 text-center text-xs font-bold text-white/70">
+        {picked.weapon} 필살기 <b className="text-amber-200">{picked.special}</b> · 캐릭터마다 힘은 같아요
+      </p>
     </div>
   )
 }
@@ -64,3 +131,190 @@ export function BossDots({ count, log = [], current }) {
 
 export const medal = (r) => (r === 1 ? '🥇' : r === 2 ? '🥈' : r === 3 ? '🥉' : `${r}등`)
 export const stars = (n) => '★'.repeat(n) + '☆'.repeat(Math.max(0, 3 - n))
+
+// 별이 하나씩 쾅쾅 찍힌다
+function Stars({ n, className = '' }) {
+  return (
+    <div className={`font-black tracking-widest ${className}`} aria-label={`별 ${n}개`}>
+      {[0, 1, 2].map((i) => (
+        <span key={i} className={`raid-stamp inline-block ${i < n ? 'text-amber-300' : 'text-white/25'}`} style={{ animationDelay: `${0.25 + i * 0.3}s` }}>
+          {i < n ? '★' : '☆'}
+        </span>
+      ))}
+    </div>
+  )
+}
+
+// ─── TV: 대기실 ───
+// 번호를 크게 띄우고, 들어온 친구(캐릭터)가 톡톡 나타난다. 오늘의 보스는 그림자로만 보여 준다.
+export function RaidLobby({ code, list, bosses, note, busy, onStart, onKick }) {
+  return (
+    <div className="flex flex-1 flex-col items-center justify-center text-center">
+      <p className="text-xl font-bold text-white/80 sm:text-3xl">
+        각자 기기에서 <b className="text-amber-300">부르마블 → 🐲 보스전 → 번호 입력</b>
+      </p>
+      <div className="mt-3 rounded-3xl bg-white px-10 py-4 text-[clamp(4rem,13vw,8.5rem)] font-black leading-none tracking-[0.15em] text-[#1b1440] shadow-2xl" data-testid="raid-code">
+        {code}
+      </div>
+      <div className="mt-3 flex items-end justify-center gap-5" aria-label={`오늘의 보스 ${bosses.length}마리`}>
+        {bosses.map((b, i) => (
+          <div key={i} className="text-center">
+            <div className="raid-boss-idle text-5xl leading-none sm:text-6xl" style={{ filter: 'brightness(0) drop-shadow(0 0 9px rgba(192, 132, 252, 0.95))', animationDelay: `${i * 0.4}s` }} aria-hidden="true">
+              {b.emoji}
+            </div>
+            <div className="mt-1 text-xs font-black text-white/50">보스 {i + 1} · ???</div>
+          </div>
+        ))}
+      </div>
+      <p className="mt-3 text-lg font-bold text-white/70 sm:text-2xl">
+        지금 {list.length}명 들어왔어요{note ? ` · ${note}` : ''}
+      </p>
+      <div className="mt-2 flex max-h-[20vh] max-w-5xl flex-wrap justify-center gap-1.5 overflow-y-auto">
+        {list.map((p) => (
+          <button key={p.id} onClick={() => onKick(p)} title="눌러서 내보내기" className="raid-pop rounded-full bg-white/90 px-3 py-1 text-sm font-extrabold text-[#1b1440] sm:text-base">
+            {p.avatar} {p.name}
+          </button>
+        ))}
+      </div>
+      <button onClick={onStart} disabled={busy || list.length === 0} className="mt-5 rounded-2xl bg-amber-400 px-10 py-4 text-2xl font-black text-amber-950 shadow-lg active:scale-[0.98] disabled:opacity-40">
+        ⚔️ 보스전 시작
+      </button>
+    </div>
+  )
+}
+
+// ─── TV: 결과 ───
+// scoreLabel: 순위의 점수가 무엇인지(맞힌 문제 수 · 준 피해)
+export function RaidEnd({ raid, scoreLabel = '맞힌 문제 수', rankTitle = '기여 순위', onNew }) {
+  const res = raid.result
+  const ranking = raid.ranking || []
+  useEffect(() => {
+    if (res?.stars >= 1) cheer(res.stars >= 3 ? 6 : res.stars >= 2 ? 3 : 1)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  const best = ranking.reduce((m, p) => Math.max(m, p.best || 0), 0)
+  // 각자 속도 모드(푼 문제 수가 함께 온다)는 공격왕·정확왕·연속왕을, 아니면 가장 긴 연속 정답만
+  const awards = ranking.some((p) => p.tried != null) ? rushAwards(ranking) : []
+  const streakers = !awards.length && best >= 3 ? ranking.filter((p) => p.best === best).slice(0, 4) : []
+  return (
+    <div className="flex flex-1 flex-col items-center text-center">
+      {res ? (
+        <>
+          <Stars n={res.stars} className="text-[clamp(2.2rem,5vw,4rem)] leading-none" />
+          <h2 className="raid-stamp text-[clamp(1.8rem,4.2vw,3.4rem)] font-black leading-tight" style={{ animationDelay: '1.1s' }}>{res.title}</h2>
+          <p className="mt-1 text-lg font-bold text-white/80 sm:text-2xl">{res.text}</p>
+          <div className="mt-3 flex flex-wrap justify-center gap-2">
+            {(raid.bossLog || []).map((b, i) => (
+              <span key={i} className={`rounded-full px-4 py-1.5 text-base font-black sm:text-xl ${b.defeated ? 'bg-emerald-500' : 'bg-white/15 text-white/60'}`}>
+                {b.emoji} {b.name} {b.defeated ? '✔' : '도망'}
+              </span>
+            ))}
+          </div>
+          <p className="mt-3 text-base font-bold text-white/70 sm:text-xl">
+            참가 {res.players}명 · 반 전체 정답률 {res.accuracy}% · 맞힌 답 {res.right}개
+            {res.damage != null ? ` · 준 피해 ${res.damage}` : ''}
+          </p>
+          {awards.length > 0 && (
+            <div className="mt-2 flex flex-wrap justify-center gap-2">
+              {awards.map((a, i) => (
+                <span key={a.title} className="raid-stamp rounded-2xl bg-amber-300 px-4 py-1.5 text-base font-black text-amber-950 sm:text-xl" style={{ animationDelay: `${1.5 + i * 0.3}s` }}>
+                  {a.icon} {a.title} {a.names.join(' · ')} <span className="text-sm font-bold opacity-70">({a.text})</span>
+                </span>
+              ))}
+            </div>
+          )}
+          {streakers.length > 0 && (
+            <p className="mt-1 text-base font-bold text-amber-200 sm:text-xl">
+              🔥 가장 긴 연속 정답 {best}번 — {streakers.map((p) => p.name).join(' · ')}
+            </p>
+          )}
+          {ranking.length > 0 && (
+            <div className="mt-3 w-full rounded-3xl bg-white/10 p-3 text-left">
+              <div className="text-center text-lg font-black text-amber-200 sm:text-xl">
+                🏅 {rankTitle} <span className="text-sm font-bold text-white/60">({ranking.length}명 · {scoreLabel})</span>
+              </div>
+              <ol className="mt-2 grid gap-1.5" style={{ gridTemplateColumns: `repeat(auto-fill, minmax(${ranking.length > 40 ? 170 : 200}px, 1fr))` }}>
+                {ranking.map((p) => (
+                  <li key={p.id} className={`flex items-center gap-1.5 rounded-xl px-2.5 py-1 ${p.rank <= 3 ? 'bg-amber-300 text-amber-950' : 'bg-white/90 text-[#1b1440]'}`}>
+                    <span className="w-11 shrink-0 whitespace-nowrap text-center text-base font-black">{medal(p.rank)}</span>
+                    <span className="text-base">{p.avatar}</span>
+                    <span className="min-w-0 flex-1 truncate text-base font-black">{p.name}</span>
+                    <span className="shrink-0 text-base font-black">{p.score}점</span>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          )}
+        </>
+      ) : (
+        <p className="mt-10 text-2xl font-bold text-white/70">보스전을 닫았어요.</p>
+      )}
+      <button onClick={onNew} className="mt-4 rounded-2xl bg-white/15 px-6 py-2.5 text-base font-black hover:bg-white/25">새 보스전 만들기</button>
+    </div>
+  )
+}
+
+// ─── 학생 기기: 결과 ───
+export function PlayerEnd({ score, scoreTitle = '내가 맞힌 문제', pid, raid, onLeave }) {
+  const ranking = raid.ranking || []
+  const mine = ranking.find((p) => p.id === pid)
+  const res = raid.result
+  // 반 친구가 많아도 내 줄이 바로 보이게
+  const myRow = useRef(null)
+  useEffect(() => {
+    const t = setTimeout(() => myRow.current?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 900)
+    return () => clearTimeout(t)
+  }, [ranking.length])
+  useEffect(() => {
+    if (res?.stars >= 1) cheer(res.stars >= 3 ? 3 : 1)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  return (
+    <div className="flex flex-1 flex-col items-center py-4 text-center">
+      {res ? (
+        <>
+          <Stars n={res.stars} className="text-4xl" />
+          <p className="mt-1 text-3xl font-black">{res.title}</p>
+          <p className="mt-1 text-sm font-bold text-white/70">{res.text} · 반 전체 정답률 {res.accuracy}%</p>
+        </>
+      ) : (
+        <p className="mt-6 text-2xl font-black">보스전이 끝났어요</p>
+      )}
+      <div className="mt-3 rounded-2xl bg-white px-6 py-3 text-[#1b1440] shadow-xl">
+        <div className="text-sm font-extrabold text-slate-500">{scoreTitle}</div>
+        <div className="text-4xl font-black">⭐ {mine?.score ?? score ?? 0}점</div>
+        {mine && (
+          <div className="mt-1 text-xl font-black text-amber-600">
+            {medal(mine.rank)} <span className="text-base font-bold text-slate-500">/ {ranking.length}명</span>
+          </div>
+        )}
+      </div>
+      {!!ranking.length && (
+        <ol className="mt-4 w-full max-w-sm space-y-1 text-left">
+          <li className="pb-1 text-center text-sm font-black text-amber-200">🏅 순위 ({ranking.length}명)</li>
+          {ranking.map((p) => (
+            <li key={p.id} ref={p.id === pid ? myRow : undefined} className={`flex items-center gap-2 rounded-xl px-3 py-1.5 text-sm font-bold ${p.id === pid ? 'bg-amber-300 text-amber-950 ring-2 ring-white' : 'bg-white/10 text-white/90'}`}>
+              <span className="w-9 shrink-0 text-center font-black">{medal(p.rank)}</span>
+              <span>{p.avatar}</span>
+              <span className="min-w-0 flex-1 truncate font-black">{p.name}</span>
+              <span className="shrink-0 font-black">{p.score}점</span>
+            </li>
+          ))}
+        </ol>
+      )}
+      <button onClick={onLeave} className="mt-6 rounded-2xl bg-white/15 px-6 py-3 font-black">처음으로</button>
+    </div>
+  )
+}
+
+// 캐릭터 한 칸 — TV의 '우리 반 용사들'. 공격이 여기서 날아간다(바깥에서 ref로 자리를 잡는다).
+export function HeroTile({ p, value, sub, dim = false, innerRef, small = false }) {
+  const h = heroOf(p)
+  return (
+    <div ref={innerRef} className={`rounded-xl px-1 py-1 text-center transition ${dim ? 'bg-white/5 opacity-45' : 'bg-white/10'}`} style={dim ? undefined : { boxShadow: `inset 0 -3px 0 ${h.color}` }}>
+      <div className={`${small ? 'text-2xl' : 'text-3xl'} leading-none`}>{p.avatar || h.emoji}</div>
+      <div className="mt-0.5 truncate text-[11px] font-black leading-tight text-white/90">{p.name}</div>
+      {value != null && <div className="text-xs font-black leading-tight text-amber-300">{value}{sub || ''}</div>}
+    </div>
+  )
+}

@@ -7,9 +7,9 @@ import { seededRandom } from './worksheet.js'
 // 목표 정답률 — 보스 체력 = 학생 수 × 그 보스의 문제 수 × 목표 정답률.
 // 반 전체가 이 정답률을 넘기면 보스를 잡는다(학생 수와 상관없이 같은 어려움).
 export const RAID_LEVELS = {
-  easy: { id: 'easy', label: '순한 맛', target: 0.5, desc: '반의 절반이 맞히면 이겨요' },
-  normal: { id: 'normal', label: '보통 맛', target: 0.65, desc: '세 명 중 두 명이 맞혀야 해요' },
-  hard: { id: 'hard', label: '매운 맛', target: 0.8, desc: '다섯 명 중 네 명이 맞혀야 해요' },
+  easy: { id: 'easy', label: '순한 맛', target: 0.5, desc: '반의 절반이 맞히면 이겨요', rushDesc: '천천히 풀어도 잡을 수 있어요' },
+  normal: { id: 'normal', label: '보통 맛', target: 0.65, desc: '세 명 중 두 명이 맞혀야 해요', rushDesc: '꾸준히 풀어야 잡아요' },
+  hard: { id: 'hard', label: '매운 맛', target: 0.8, desc: '다섯 명 중 네 명이 맞혀야 해요', rushDesc: '모두 집중해야 잡아요' },
 }
 // 치명타 — 반의 80% 이상이 맞히면 피해가 1.5배
 export const CRIT_RATE = 0.8
@@ -196,4 +196,145 @@ export function answerText(q) {
   if (q.type === 'true_false') return q.answer === 0 ? 'O' : 'X'
   if (q.type === 'multiple_choice') return String(q.choices?.[q.answer] ?? '')
   return String(q.answer).split(/[,，]/)[0].trim()
+}
+
+// ─── 보스의 한마디 (TV 말풍선) ───
+// 반 전체에게 하는 말이다 — 누구 한 사람을 놀리는 말은 넣지 않는다.
+const pickLine = (arr, n) => arr[Math.abs(n | 0) % arr.length]
+// 정답 공개 때 — 판정 결과(stats)에 따라
+export function bossLine(st, qi = 0) {
+  if (!st) return ''
+  if (st.defeated) return pickLine(['으아악…! 내가 지다니…', '분하다…! 너희가 이겼다!', '이럴 수가… 완전히 졌어!'], qi)
+  if (st.escaped) return pickLine(['흥! 오늘은 이만 봐주지!', '다음엔 각오해라! 후다닥!', '휴… 겨우 살았다!'], qi)
+  if (!(st.damage > 0)) return pickLine(['하하하! 하나도 안 아프다!', '어라? 아무 일도 없는데?'], qi)
+  if (st.crit) return pickLine(['아야야! 너무 아파!', '한꺼번에 덤비다니… 반칙이야!', '이, 이럴 수가!'], qi)
+  if (st.players > 0 && st.correct / st.players >= 0.5) return pickLine(['제법인데…?', '꽤 아프군…!', '윽! 방심했다!'], qi)
+  return pickLine(['그 정도로는 안 쓰러져!', '아직 멀었다!', '조금 따끔하군!'], qi)
+}
+// 문제를 푸는 동안 — 새 보스의 첫 문제, 체력이 얼마 안 남았을 때만
+export function bossTaunt(boss, qi = 0) {
+  if (!boss) return ''
+  if (boss.maxHp > 0 && boss.hp / boss.maxHp <= 0.3) return pickLine(['헉… 헉… 아직이야!', '조, 조금만 더 버티면…!'], qi)
+  if (qi === boss.from) return pickLine(['나를 이길 수 있을까?', '어디 한번 맞혀 봐라!', '덤벼라, 용사들아!'], boss.index || 0)
+  return ''
+}
+// 보스가 화난 상태인지(체력 30% 이하) — 붉게 달아오르고 더 빨리 움직인다
+export const bossRaging = (boss) => !!boss && boss.maxHp > 0 && boss.hp > 0 && boss.hp / boss.maxHp <= 0.3
+
+// ═══════════════ 각자 속도 모드 ═══════════════
+// 같은 문제를 함께 푸는 대신, 학생마다 자기 속도로 문제를 풀어 나간다.
+// 맞히면 바로 보스 체력이 깎이고 다음 문제로 넘어간다 — 빠른 친구는 기다리지 않고, 느린 친구도 쫓기지 않는다.
+// 보스마다 제한 시간이 있다. 그 안에 체력을 0으로 만들면 잡고, 못 하면 도망간다.
+export const RAID_MODES = {
+  rush: { id: 'rush', label: '⚡ 각자 속도로', desc: '자기 속도로 풀고, 맞힐 때마다 바로 공격해요' },
+  sync: { id: 'sync', label: '📺 다 같이 한 문제씩', desc: 'TV에 뜬 같은 문제를 함께 풀어요' },
+}
+export const RUSH_SECS = [120, 180, 300] // 보스 한 마리의 제한 시간
+export const RUSH_PER_BOSS = 30 // 보스 한 마리가 가진 문제 수(학생마다 차례가 다르다)
+export const SPECIAL_EVERY = 3 // 연속 정답 3번마다 필살기(+1)
+
+// ─── 마구 찍기 막기 ───
+// 찍어서 맞히는 것이 제대로 푸는 것보다 이득이면 아이들은 금방 찍기 시작한다. 그래서:
+// · 고르는 문제는 문제를 읽을 만한 시간이 지나야 보기를 누를 수 있다(읽는 아이는 느끼지 못하는 길이).
+// · 틀리면 정답과 풀이를 보고 나서 넘어간다. 연달아 틀릴수록 그 시간이 길어진다(4초 → 8초 → 12초).
+const STUN_STEPS = [4000, 8000, 12000]
+export const stunMs = (wrongRun) => STUN_STEPS[Math.min(STUN_STEPS.length, Math.max(1, wrongRun | 0)) - 1]
+export function readLockMs(q) {
+  if (!q || q.type === 'short_answer') return 0
+  return Math.max(1800, Math.min(4500, 1200 + 55 * String(q.question || '').length))
+}
+
+// 문제 하나의 기본 피해 — 어려운 문제(난이도 3)는 2
+export const baseDamage = (q) => ((Number(q?.difficulty) || 1) >= 3 ? 2 : 1)
+// 한 문제를 푸는 데 걸릴 만한 시간(초) — 보스 체력을 정할 때만 쓴다
+export function expectedSecs(q) {
+  const base = q.type === 'true_false' ? 8 : q.type === 'multiple_choice' ? 14 : 28
+  return base + (q.figure ? 5 : 0) + Math.min(10, Math.floor(String(q.question || '').length / 20))
+}
+// 보스 체력 = 학생 수 × (제한 시간 동안 한 명이 풀 만한 문제 수) × 목표 정답률 × (맞힌 답 하나의 평균 피해).
+// 평균 피해에는 필살기(연속 3번마다 +1 → 답 하나에 0.3쯤)를 더한다. 적어도 학생 수만큼은 된다(한 명이 한 번씩은 맞혀야 잡는다).
+export function rushHp(players, pool, secs, target) {
+  const avg = pool.length ? pool.reduce((n, q) => n + expectedSecs(q), 0) / pool.length : 20
+  const per = (pool.length ? pool.reduce((n, q) => n + baseDamage(q), 0) / pool.length : 1) + 0.3
+  return Math.max(1, players, Math.round(players * (secs / (avg + 2)) * target * per))
+}
+
+function hashText(text) {
+  let h = 2166136261
+  for (const ch of String(text)) h = Math.imul(h ^ ch.codePointAt(0), 16777619)
+  return (h >>> 0) % 2147483646 + 1
+}
+// 학생마다 다른 문제 차례 — 쉬운 문제부터, 같은 난이도 안에서는 학생마다 섞어서.
+// 돌려주는 것은 questions의 번호 목록. 같은 학생·같은 보스면 언제나 같은 차례(새로고침해도 그대로).
+export function rushOrder(questions, boss, who) {
+  const rnd = seededRandom(hashText(`${who}:${boss.index}`))
+  const list = []
+  for (let i = boss.from; i < boss.to; i++) list.push({ i, t: Number(questions[i]?.difficulty) || 2, r: rnd() })
+  return list.sort((a, b) => a.t - b.t || a.r - b.r).map((x) => x.i)
+}
+
+// 한 문제에 답한 뒤의 내 기록.
+// s 맞힌 수 · d 준 피해 · k 지금 연속 정답 · b 가장 긴 연속 · t 푼 문제 수 · w 지금 연달아 틀린 수
+// bd[보스] 그 보스에게 준 피해 · qn[보스] 그 보스에서 푼 문제 수
+export function rushAnswer(stats, bossIndex, q, ok) {
+  const st = stats || {}
+  const key = String(bossIndex)
+  const k = ok ? (st.k || 0) + 1 : 0
+  const special = ok && k % SPECIAL_EVERY === 0
+  const damage = ok ? baseDamage(q) + (special ? 1 : 0) : 0
+  return {
+    damage,
+    special,
+    stats: {
+      s: (st.s || 0) + (ok ? 1 : 0),
+      d: (st.d || 0) + damage,
+      k,
+      b: Math.max(st.b || 0, k),
+      t: (st.t || 0) + 1,
+      w: ok ? 0 : (st.w || 0) + 1,
+      bd: { ...(st.bd || {}), [key]: (st.bd?.[key] || 0) + damage },
+      qn: { ...(st.qn || {}), [key]: (st.qn?.[key] || 0) + 1 },
+    },
+  }
+}
+// 그 보스가 지금까지 받은 피해(모두의 합)
+export const rushDealt = (players, bossIndex) => players.reduce((n, p) => n + (p.bd?.[String(bossIndex)] || 0), 0)
+// 공격 순위 — 준 피해가 큰 순. 같으면 같은 등수(그 안에서는 맞힌 수 → 먼저 들어온 순). bossIndex를 주면 그 보스에게 준 피해로.
+export function rankRush(players, bossIndex = null) {
+  const dmg = (p) => (bossIndex == null ? p.d || 0 : p.bd?.[String(bossIndex)] || 0)
+  const list = players
+    .map((p) => ({ id: p.id, name: p.name, avatar: p.avatar, joinedAt: p.joinedAt || 0, score: dmg(p), right: p.s || 0, tried: p.t || 0, best: p.b || 0 }))
+    .sort((a, b) => b.score - a.score || b.right - a.right || a.joinedAt - b.joinedAt)
+  return list.map((p) => ({ ...p, rank: 1 + list.filter((o) => o.score > p.score).length }))
+}
+// 반 전체 정답률 — 학생 기록에서
+export function rushAccuracy(players) {
+  const tried = players.reduce((n, p) => n + (p.t || 0), 0)
+  const right = players.reduce((n, p) => n + (p.s || 0), 0)
+  return { tried, right, accuracy: tried ? Math.round((right / tried) * 100) : 0 }
+}
+
+// 싸우는 동안 보스가 가끔 하는 말 — 남은 체력(0~1)과 남은 시간에 따라. 반 전체에게 하는 말이다.
+export function rushTaunt(frac, leftSecs, n = 0) {
+  if (leftSecs <= 20 && frac > 0.3) return pickLine(['조금만 버티면 내가 이긴다!', '시간이 없을 텐데? 흐흐!'], n)
+  if (frac <= 0.3) return pickLine(['아, 안 돼…! 그만!', '이럴 수가…! 힘이 빠진다!', '잠깐, 잠깐! 쉬었다 하자!'], n)
+  if (frac <= 0.7) return pickLine(['윽… 제법인데?', '어디서 이런 힘이…!', '아직 안 끝났다!'], n)
+  return pickLine(['덤벼라, 꼬마 용사들!', '그 정도로는 간지럽지도 않다!', '이 문제들을 풀 수 있겠느냐?'], n)
+}
+// 끝난 뒤 칭찬 — 빠른 친구만이 아니라 정확한 친구·꾸준한 친구도 이름이 불리게.
+// ranking: [{ id, name, score, right, tried, best }] → [{ icon, title, names, text }]
+export function rushAwards(ranking) {
+  const out = []
+  const top = ranking.filter((p) => p.rank === 1 && p.score > 0)
+  if (top.length) out.push({ icon: '⚔️', title: '공격왕', names: top.slice(0, 3).map((p) => p.name), text: `피해 ${top[0].score}` })
+  // 정확왕 — 5문제 이상 푼 친구 가운데 정답률이 가장 높은 친구
+  const acc = ranking.filter((p) => (p.tried || 0) >= 5).map((p) => ({ ...p, rate: p.right / p.tried }))
+  const bestRate = acc.reduce((m, p) => Math.max(m, p.rate), 0)
+  if (bestRate > 0) {
+    const who = acc.filter((p) => p.rate === bestRate).sort((a, b) => b.tried - a.tried)
+    out.push({ icon: '🎯', title: '정확왕', names: who.slice(0, 3).map((p) => p.name), text: `정답률 ${Math.round(bestRate * 100)}%` })
+  }
+  const bestRun = ranking.reduce((m, p) => Math.max(m, p.best || 0), 0)
+  if (bestRun >= 3) out.push({ icon: '🔥', title: '연속왕', names: ranking.filter((p) => p.best === bestRun).slice(0, 3).map((p) => p.name), text: `${bestRun}번 연속` })
+  return out
 }

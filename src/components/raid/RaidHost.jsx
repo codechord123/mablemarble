@@ -6,26 +6,35 @@ import MathText from '../ui/MathText.jsx'
 import ShapeDiagram from '../ui/ShapeDiagram.jsx'
 import { detectInputMode } from '../ui/FractionInput.jsx'
 import { sfx } from '../../utils/sounds.js'
+import { cheer, burstAt, shake } from '../../utils/fx.js'
 import { useHideSoundToggle, SoundMini } from '../ui/MuteToggle.jsx'
 import {
-  RAID_LEVELS, pickRaidQuestions, planBosses, bossHp, judgeRaid, raidDamage, applyRound, rankRaid, boardAccuracy, raidGrade, publicQuestion, answerText,
+  RAID_LEVELS, RAID_MODES, RUSH_SECS, RUSH_PER_BOSS, pickRaidQuestions, planBosses, bossHp, judgeRaid, raidDamage, applyRound, rankRaid, boardAccuracy, raidGrade, publicQuestion, answerText,
+  bossLine, bossTaunt, bossRaging,
 } from '../../utils/bossRaid.js'
 import { createRaid, loadRaidKey, updateRaid, subscribeRaid, subscribePlayers, kickPlayer, readSaved, saveRoom, HOST_KEY } from '../../raid/raidStore.js'
-import { useRemaining, HpBar, Boss, BossDots, medal, stars } from './raidUi.jsx'
+import { heroOf } from '../../data/raidHeroes.js'
+import { flyEmoji, popText, spark, flashScreen } from '../../raid/raidFx.js'
+import { useRemaining, HpBar, Boss, Bubble, BossIntro, BossDots, RaidLobby, RaidEnd } from './raidUi.jsx'
+import RaidHostRush from './RaidHostRush.jsx'
 
-// 반 전체 보스전 — 진행 화면(교실 TV). 선생님이 여기서 문제를 넘기고, 학생들은 각자 기기로 답한다.
-// 대기실(번호 안내) → 문제(시간 재기) → 마감 → 정답 공개(보스 체력 깎기) → … → 결과
+// 반 전체 보스전 — 진행 화면(교실 TV). 두 가지 방식이 있다.
+// · 각자 속도로(RaidHostRush): 문제는 학생 기기에만 나오고, 맞힐 때마다 바로 보스를 공격한다.
+// · 다 같이 한 문제씩(이 파일의 Live): 선생님이 TV에서 문제를 넘기고, 반 전체가 같은 문제를 푼다.
+//   대기실(번호 안내) → 문제(시간 재기) → 마감 → 정답 공개(보스 체력 깎기) → … → 결과
 // 마감 뒤에도 이만큼은 답을 더 받는다 — 학교 와이파이에서 마지막 순간에 누른 답이 빠지지 않게
 const LATE_GRACE = 2500
+const INTRO_MS = 3400 // 보스 등장 장면
 const SETS = BUNDLED_SETS.filter((s) => s.id !== 'bundled:sample-mixed')
 const CIRCLED = ['①', '②', '③', '④', '⑤', '⑥']
 const CHOICE_BG = ['#e5484d', '#3e63dd', '#2f9e5f', '#e8a317', '#8e4ec6', '#0d9488']
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
 export default function RaidHost({ onBack }) {
-  const [room, setRoom] = useState(null) // { code, questions, bosses }
+  const [room, setRoom] = useState(null) // { code, questions, bosses, mode }
   if (!room) return <Setup onBack={onBack} onReady={setRoom} />
-  return <Live {...room} onClose={() => setRoom(null)} onBack={onBack} />
+  const View = room.mode === 'rush' ? RaidHostRush : Live
+  return <View code={room.code} questions={room.questions} bosses={room.bosses} onClose={() => setRoom(null)} onBack={onBack} />
 }
 
 function Setup({ onBack, onReady }) {
@@ -41,6 +50,8 @@ function Setup({ onBack, onReady }) {
     return ok.length ? ok : [SETS[0].id]
   })
   const [customIds, setCustomIds] = useState([])
+  const [mode, setMode] = useState('rush')
+  const [fightSecs, setFightSecs] = useState(180)
   const [count, setCount] = useState(15)
   const [secs, setSecs] = useState(30)
   const [level, setLevel] = useState('normal')
@@ -48,7 +59,10 @@ function Setup({ onBack, onReady }) {
   const [err, setErr] = useState('')
   const saved = readSaved(HOST_KEY)
   const picked = unitIds.length + customIds.length
-  const minutes = Math.max(1, Math.round((count * (secs + 25)) / 60))
+  const rush = mode === 'rush'
+  // 각자 속도: 단원이 2~6개면 단원마다 보스 한 마리, 아니면 세 마리(아기 → 보통 → 대왕)
+  const rushBosses = picked >= 2 && picked <= 6 ? picked : 3
+  const minutes = rush ? Math.round((rushBosses * (fightSecs + 50)) / 60) : Math.max(1, Math.round((count * (secs + 25)) / 60))
 
   const toggle = (id) => setUnitIds((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : SETS.filter((s) => [...cur, id].includes(s.id)).map((s) => s.id)))
   const toggleCustom = (id) => setCustomIds((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]))
@@ -70,12 +84,14 @@ function Setup({ onBack, onReady }) {
           })),
         })
       }
-      const questions = pickRaidQuestions({ sets, count, seed: (Date.now() % 1000000) + 1 })
-      if (questions.length < 3) throw new Error('문제가 너무 적어요. 단원을 더 골라 주세요.')
+      // 각자 속도 모드는 보스 한 마리에 문제를 넉넉히(빨리 푸는 친구도 모자라지 않게) — 모자라면 있는 만큼, 다 풀면 처음부터 다시 돈다
+      const want = rush ? rushBosses * RUSH_PER_BOSS : count
+      const questions = pickRaidQuestions({ sets, count: want, seed: (Date.now() % 1000000) + 1 })
+      if (questions.length < (rush ? 9 : 3)) throw new Error('문제가 너무 적어요. 단원을 더 골라 주세요.')
       const bosses = planBosses(questions)
-      const code = await createRaid({ questions, bosses, secs, level, target: RAID_LEVELS[level].target })
+      const code = await createRaid({ questions, bosses, secs, level, target: RAID_LEVELS[level].target, mode, fightSecs })
       saveRoom(HOST_KEY, code)
-      onReady({ code, questions, bosses })
+      onReady({ code, questions, bosses, mode })
     } catch (e) {
       setErr(e.message || '보스전을 열지 못했어요.')
     } finally {
@@ -92,7 +108,7 @@ function Setup({ onBack, onReady }) {
         setErr('이어서 할 보스전이 없어요. 새로 열어 주세요.')
         return
       }
-      onReady({ code: saved.code, questions: k.questions, bosses: k.bosses })
+      onReady({ code: saved.code, questions: k.questions, bosses: k.bosses, mode: k.raid.mode || 'sync' })
     } catch (e) {
       setErr(e.message || '불러오지 못했어요.')
     } finally {
@@ -109,7 +125,7 @@ function Setup({ onBack, onReady }) {
         <button onClick={onBack} className="text-sm font-bold text-white/60 hover:text-white">← 뒤로</button>
         <h1 className="mt-3 text-3xl font-black">🐲 반 전체 보스전</h1>
         <p className="mt-1 text-sm font-semibold text-white/70">
-          이 화면을 교실 TV에 띄워요. 반 전체가 각자 기기로 같은 문제를 풀고, 맞힌 친구 수만큼 보스 체력이 깎여요. 탈락은 없어요.
+          이 화면을 교실 TV에 띄워요. 반 전체가 각자 기기로 문제를 풀어 보스를 함께 물리쳐요. 탈락은 없어요.
         </p>
 
         {saved && (
@@ -119,7 +135,17 @@ function Setup({ onBack, onReady }) {
         )}
 
         <div className="mt-4 rounded-3xl bg-white/10 p-5">
-          <div className="text-sm font-extrabold text-amber-200">단원 <span className="font-bold text-white/60">(여러 개 고르면 단원마다 다른 보스가 나와요)</span></div>
+          <div className="text-sm font-extrabold text-amber-200">푸는 방식</div>
+          <div className="mt-2 grid gap-1.5 sm:grid-cols-2" role="radiogroup" aria-label="푸는 방식">
+            {Object.values(RAID_MODES).map((m) => (
+              <button key={m.id} role="radio" aria-checked={mode === m.id} className={`${chip(mode === m.id)} rounded-2xl text-left`} onClick={() => setMode(m.id)}>
+                {m.label}
+                <span className="block text-xs font-bold opacity-75">{m.desc}</span>
+              </button>
+            ))}
+          </div>
+
+          <div className="mt-5 text-sm font-extrabold text-amber-200">단원 <span className="font-bold text-white/60">(여러 개 고르면 단원마다 다른 보스가 나와요)</span></div>
           <div className="mt-2 flex flex-wrap gap-1.5">
             {SETS.map((s) => (
               <button key={s.id} onClick={() => toggle(s.id)} aria-pressed={unitIds.includes(s.id)} className={chip(unitIds.includes(s.id))}>
@@ -140,31 +166,46 @@ function Setup({ onBack, onReady }) {
             </>
           )}
 
-          <Label>문제 수</Label>
-          <div className="mt-2 flex flex-wrap gap-1.5">
-            {[9, 15, 21, 30].map((n) => (
-              <button key={n} className={chip(count === n)} onClick={() => setCount(n)}>{n}문제</button>
-            ))}
-          </div>
+          {rush ? (
+            <>
+              <Label>보스 한 마리와 싸우는 시간 <span className="font-bold text-white/60">(보스 {rushBosses}마리)</span></Label>
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {RUSH_SECS.map((n) => (
+                  <button key={n} className={chip(fightSecs === n)} onClick={() => setFightSecs(n)}>{n / 60}분</button>
+                ))}
+              </div>
+            </>
+          ) : (
+            <>
+              <Label>문제 수</Label>
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {[9, 15, 21, 30].map((n) => (
+                  <button key={n} className={chip(count === n)} onClick={() => setCount(n)}>{n}문제</button>
+                ))}
+              </div>
 
-          <Label>문제마다 푸는 시간</Label>
-          <div className="mt-2 flex flex-wrap gap-1.5">
-            {[20, 30, 45, 60].map((n) => (
-              <button key={n} className={chip(secs === n)} onClick={() => setSecs(n)}>{n}초</button>
-            ))}
-          </div>
+              <Label>문제마다 푸는 시간</Label>
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {[20, 30, 45, 60].map((n) => (
+                  <button key={n} className={chip(secs === n)} onClick={() => setSecs(n)}>{n}초</button>
+                ))}
+              </div>
+            </>
+          )}
 
           <Label>보스 세기</Label>
           <div className="mt-2 grid gap-1.5 sm:grid-cols-3">
             {Object.values(RAID_LEVELS).map((l) => (
               <button key={l.id} className={`${chip(level === l.id)} rounded-2xl text-left`} onClick={() => setLevel(l.id)}>
                 {l.label}
-                <span className="block text-xs font-bold opacity-75">{l.desc}</span>
+                <span className="block text-xs font-bold opacity-75">{rush ? l.rushDesc : l.desc}</span>
               </button>
             ))}
           </div>
           <p className="mt-4 text-xs font-semibold text-white/50">
-            문제는 단원마다 고르게, 쉬운 것부터 나와요. 시간 안에는 답을 바꿀 수 있어요. 예상 시간 약 {minutes}분.
+            {rush
+              ? `학생마다 다른 차례로, 쉬운 것부터 나와요. 맞히면 바로 공격하고 다음 문제로 넘어가요. 틀리면 풀이를 보고 넘어가요. 예상 시간 약 ${minutes}분.`
+              : `문제는 단원마다 고르게, 쉬운 것부터 나와요. 시간 안에는 답을 바꿀 수 있어요. 예상 시간 약 ${minutes}분.`}
           </p>
         </div>
 
@@ -189,6 +230,14 @@ function Live({ code, questions, bosses, onClose, onBack }) {
   const judged = useRef(-1) // 판정한 문제 번호 (두 번 판정 막기)
   const listRef = useRef(list)
   listRef.current = list
+  // 연출 — 화면에서만 일어나는 일이라 서버에는 아무것도 더 적지 않는다
+  const [intro, setIntro] = useState(null) // 등장 장면에 나오는 보스
+  const [fx, setFx] = useState({ qi: -1, hp: 0, done: false }) // 정답 공개 장면: 공격이 닿는 만큼 줄어드는 체력
+  const [hitKey, setHitKey] = useState(0)
+  const [say, setSay] = useState('')
+  const bossEl = useRef(null)
+  const stageEl = useRef(null)
+  const chips = useRef({})
 
   useEffect(() => subscribeRaid(code, setRaid, (e) => setErr(e.message)), [code])
   useEffect(() => subscribePlayers(code, setList, (e) => setErr(e.message)), [code])
@@ -249,8 +298,17 @@ function Live({ code, questions, bosses, onClose, onBack }) {
         const b = bosses[bossIdx]
         const maxHp = bossHp(Math.max(1, listRef.current.length), b.to - b.from, raid.target)
         data.boss = { index: bossIdx, count: bosses.length, name: b.name, emoji: b.emoji, unit: b.unit || '', from: b.from, to: b.to, hp: maxHp, maxHp }
+        // 보스 등장 장면 — 장면이 끝난 뒤에 문제를 낸다(시간은 그때부터 잰다)
+        setIntro(data.boss)
+        sfx.bossAppear()
+        await sleep(INTRO_MS)
+        data.startedAt = Date.now()
       }
-      await updateRaid(code, data)
+      try {
+        await updateRaid(code, data)
+      } finally {
+        setIntro(null)
+      }
       sfx.card()
     })
 
@@ -310,11 +368,6 @@ function Live({ code, questions, bosses, onClose, onBack }) {
         judged.current = -1 // 못 적었으면 다시 판정할 수 있게
         throw e
       })
-      if (defeated) sfx.victory()
-      else if (escaped) sfx.bankrupt()
-      else if (crit) sfx.double()
-      else if (damage > 0) sfx.correct()
-      else sfx.wrong()
     })
 
   const finish = () =>
@@ -361,12 +414,104 @@ function Live({ code, questions, bosses, onClose, onBack }) {
     return () => clearInterval(t)
   }, [judging, qi])
 
+  // 답한 친구가 늘 때마다 '공격 준비' 소리
+  const readyN = useRef(0)
+  useEffect(() => {
+    if (phase === 'question' && answered > readyN.current) sfx.raidReady(answered)
+    readyN.current = answered
+  }, [answered, phase])
+
+  // 문제를 푸는 동안 보스가 한마디(새 보스의 첫 문제, 체력이 얼마 안 남았을 때)
+  useEffect(() => {
+    if (phase !== 'question' || !boss) return
+    const line = bossTaunt(boss, qi)
+    if (!line) return
+    setSay(line)
+    const t = setTimeout(() => setSay(''), 4500)
+    return () => {
+      clearTimeout(t)
+      setSay('')
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase, qi])
+
+  // ─── 정답 공개 장면 ───
+  // 맞힌 친구들의 공격이 하나씩 날아가 닿을 때마다 체력이 줄고, 다 닿으면 피해 숫자와 보스의 반응이 나온다.
+  const fxSeen = useRef(-1)
+  useEffect(() => {
+    if (phase !== 'reveal' || !st || fxSeen.current === qi) return
+    fxSeen.current = qi
+    const shooters = listRef.current.filter((p) => raid.board?.[p.id]?.q === qi && raid.board[p.id].ok)
+    const n = shooters.length
+    const per = n ? st.damage / n : 0
+    let hpNow = st.hpBefore
+    let lastHit = 0
+    let finished = false
+    setFx({ qi, hp: hpNow, done: false })
+    const timers = []
+    shooters.forEach((p, i) => {
+      const delay = 300 + i * 55
+      timers.push(setTimeout(() => i % 2 === 0 && sfx.raidShot(i), delay))
+      flyEmoji(chips.current[p.id], bossEl.current, heroOf(p).weapon, {
+        delay,
+        duration: 480 + (i % 5) * 30,
+        onHit: (pt) => {
+          hpNow = Math.max(st.hpAfter, hpNow - per)
+          setFx((f) => (f.qi === qi && !f.done ? { ...f, hp: Math.round(hpNow) } : f))
+          setHitKey((k) => k + 1)
+          spark(pt || bossEl.current, { size: 110 })
+          const t = Date.now()
+          if (t - lastHit > 150) {
+            lastHit = t
+            sfx.raidHit()
+          }
+        },
+      })
+    })
+    // 마무리 — 피해 숫자, 보스의 반응
+    timers.push(
+      setTimeout(() => {
+        finished = true
+        setFx({ qi, hp: st.hpAfter, done: true })
+        setSay(bossLine(st, qi))
+        if (st.damage > 0) popText(bossEl.current, `−${st.damage}`, st.crit ? { size: 110, color: '#fde047', rise: 150, duration: 1700 } : { size: 80, rise: 130, duration: 1500 })
+        if (st.crit) {
+          flashScreen()
+          shake(stageEl.current, { px: 8, duration: 380 })
+        }
+        if (st.defeated) {
+          sfx.bossDown()
+          burstAt(bossEl.current, { count: 90, velocity: 38 })
+          timers.push(setTimeout(() => cheer(4), 600))
+        } else if (st.escaped) sfx.bankrupt()
+        else if (st.crit) sfx.raidCrit()
+        else if (st.damage > 0) sfx.correct()
+        else sfx.bossLaugh()
+      }, 300 + n * 55 + (n ? 700 : 300)),
+    )
+    return () => {
+      timers.forEach(clearTimeout)
+      if (!finished) fxSeen.current = -1 // 장면이 끝나기 전에 끊겼으면 다시 그릴 수 있게
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase, qi])
+  useEffect(() => {
+    if (phase !== 'reveal') setFx((f) => (f.qi === -1 ? f : { qi: -1, hp: 0, done: false }))
+  }, [phase])
+
+  const revealing = phase === 'reveal' && !!st
+  const fxDone = revealing && fx.qi === qi && fx.done
+  // 공개 장면이 도는 동안은 공격이 닿은 만큼만 줄어든 체력을 보여 준다
+  const hpShown = !revealing ? boss?.hp ?? 0 : fx.qi === qi ? fx.hp : st.hpBefore
   const bossState = useMemo(() => {
-    if (phase !== 'reveal' || !st) return 'idle'
+    if (!boss) return 'idle'
+    if (!revealing) return bossRaging(boss) ? 'rage' : 'idle'
+    if (!fxDone) return hitKey > 0 && fx.qi === qi ? 'hit' : 'idle'
     if (st.defeated) return 'down'
     if (st.escaped) return 'away'
-    return st.damage > 0 ? 'hit' : 'idle'
-  }, [phase, st])
+    return st.damage > 0 ? 'hit' : 'laugh'
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [revealing, fxDone, st, boss, hitKey, fx.qi, qi])
 
   if (!raid)
     return (
@@ -399,44 +544,61 @@ function Live({ code, questions, bosses, onClose, onBack }) {
       {err && <p className="mx-4 rounded-xl bg-rose-500/25 px-3 py-2 text-sm font-bold text-rose-100 sm:mx-8">{err}</p>}
 
       <main className="flex min-h-0 flex-1 flex-col px-4 pb-4 sm:px-8">
+        {intro && <BossIntro boss={intro} hp={intro.maxHp} />}
+
         {phase === 'lobby' && (
-          <div className="flex flex-1 flex-col items-center justify-center text-center">
-            <p className="text-xl font-bold text-white/80 sm:text-3xl">각자 기기에서 <b className="text-amber-300">부르마블 → 🐲 보스전 → 번호 입력</b></p>
-            <div className="mt-4 rounded-3xl bg-white px-10 py-5 text-[clamp(4rem,14vw,9rem)] font-black leading-none tracking-[0.15em] text-[#1b1440] shadow-2xl" data-testid="raid-code">{code}</div>
-            <p className="mt-4 text-lg font-bold text-white/70 sm:text-2xl">지금 {list.length}명 들어왔어요 · 보스 {bosses.length}마리 · 문제 {questions.length}개</p>
-            <div className="mt-3 flex max-h-[22vh] max-w-5xl flex-wrap justify-center gap-1.5 overflow-y-auto">
-              {list.map((p) => (
-                <button key={p.id} onClick={() => window.confirm(`${p.name} 학생을 내보낼까요?`) && kickPlayer(code, p.id).catch(() => {})} title="눌러서 내보내기" className="rounded-full bg-white/90 px-3 py-1 text-sm font-extrabold text-[#1b1440] sm:text-base">
-                  {p.avatar} {p.name}
-                </button>
-              ))}
-            </div>
-            <button onClick={() => begin(bosses[0].from, 0)} disabled={busy || list.length === 0} className="mt-6 rounded-2xl bg-amber-400 px-10 py-4 text-2xl font-black text-amber-950 shadow-lg active:scale-[0.98] disabled:opacity-40">
-              ⚔️ 보스전 시작
-            </button>
-          </div>
+          <RaidLobby
+            code={code}
+            list={list}
+            bosses={bosses}
+            note={`보스 ${bosses.length}마리 · 문제 ${questions.length}개`}
+            busy={busy}
+            onStart={() => begin(bosses[0].from, 0)}
+            onKick={(p) => window.confirm(`${p.name} 학생을 내보낼까요?`) && kickPlayer(code, p.id).catch(() => {})}
+          />
         )}
 
         {(phase === 'question' || phase === 'lock' || phase === 'reveal') && q && boss && (
-          <div className="mx-auto grid w-full max-w-7xl flex-1 gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,9fr)]">
+          <div ref={stageEl} className="mx-auto grid w-full max-w-7xl flex-1 gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,9fr)]">
             {/* 보스 */}
             <section className="relative flex flex-col items-center rounded-3xl bg-black/25 p-4 text-center">
               <div className="text-sm font-extrabold text-amber-200 sm:text-base">보스 {boss.index + 1} / {boss.count}</div>
               <div className="text-2xl font-black sm:text-4xl">{boss.name}</div>
-              <div className="relative my-2 grid flex-1 place-items-center">
-                <Boss emoji={boss.emoji} state={bossState} className="text-[clamp(6rem,16vw,12rem)]" />
-                {reveal_ && st && st.damage > 0 && (
-                  <div key={qi} className="raid-dmg absolute left-1/2 top-[28%] whitespace-nowrap text-[clamp(2.5rem,6vw,5rem)] font-black text-rose-300" data-testid="raid-damage">
-                    −{st.damage}
-                  </div>
-                )}
+              <div className="relative my-2 grid w-full flex-1 place-items-center">
+                <div className={`raid-aura ${bossRaging(boss) ? 'raid-aura-rage' : ''}`} />
+                <Bubble text={say} />
+                <div ref={bossEl} className="relative">
+                  <Boss key={`${qi}:${fxDone ? 'end' : hitKey}`} emoji={boss.emoji} state={bossState} className="text-[clamp(6rem,16vw,12rem)]" />
+                </div>
               </div>
-              {reveal_ && st?.crit && <div className="mb-1 rounded-full bg-rose-500 px-4 py-1 text-lg font-black sm:text-2xl">💥 치명타! 1.5배</div>}
-              {reveal_ && st?.defeated && <div className="mb-1 rounded-full bg-emerald-500 px-4 py-1 text-lg font-black sm:text-2xl">🎉 물리쳤다!</div>}
-              {reveal_ && st?.escaped && <div className="mb-1 rounded-full bg-white/20 px-4 py-1 text-lg font-black sm:text-2xl">💨 도망갔어요…</div>}
-              <HpBar hp={boss.hp} maxHp={boss.maxHp} className="h-9 w-full text-lg sm:h-11 sm:text-xl" />
+              {fxDone && st.damage > 0 && <span className="sr-only" data-testid="raid-damage">−{st.damage}</span>}
+              {fxDone && st.crit && <div className="raid-stamp mb-1 rounded-full bg-rose-500 px-4 py-1 text-lg font-black sm:text-2xl">💥 치명타! 1.5배</div>}
+              {fxDone && st.defeated && <div className="raid-stamp mb-1 rounded-full bg-emerald-500 px-4 py-1 text-lg font-black sm:text-2xl">🎉 물리쳤다!</div>}
+              {fxDone && st.escaped && <div className="raid-stamp mb-1 rounded-full bg-white/20 px-4 py-1 text-lg font-black sm:text-2xl">💨 도망갔어요…</div>}
+              <HpBar hp={hpShown} maxHp={boss.maxHp} className="h-9 w-full text-lg sm:h-11 sm:text-xl" />
+              {/* 우리 반 용사들 — 답을 내면 불이 켜지고(공격 준비), 정답을 공개하면 맞힌 친구 자리에서 공격이 날아간다 */}
+              <div className="mt-2 flex max-h-[8.5rem] w-full flex-wrap justify-center gap-1 overflow-hidden" aria-hidden="true">
+                {list.map((p) => {
+                  const ready = p.ans?.k === qi && p.ans.c !== ''
+                  const e = reveal_ ? raid.board?.[p.id] : null
+                  const hit = e?.q === qi && e.ok
+                  return (
+                    <span
+                      key={p.id}
+                      title={p.name}
+                      ref={(el) => {
+                        if (el) chips.current[p.id] = el
+                        else delete chips.current[p.id]
+                      }}
+                      className={`grid place-items-center rounded-lg leading-none transition ${list.length <= 12 ? 'h-11 w-11 text-3xl' : list.length <= 30 ? 'h-8 w-8 text-xl' : 'h-7 w-7 text-lg'} ${reveal_ ? (hit ? 'bg-emerald-400/40 ring-2 ring-emerald-300' : 'bg-white/5 opacity-40') : ready ? 'bg-amber-300/40 ring-2 ring-amber-300' : 'bg-white/5 opacity-40'}`}
+                    >
+                      {p.avatar || heroOf(p).emoji}
+                    </span>
+                  )
+                })}
+              </div>
               <p className="mt-2 text-sm font-bold text-white/60 sm:text-base">
-                {timeUp || phase === 'lock' ? '⏱ 마감! 판정 중…' : phase === 'question' ? `답한 친구 ${answered} / ${list.length}` : st ? `⭕ ${st.correct}명 · ❌ ${st.wrong}명 · 💤 ${st.silent}명 · 피해 −${st.damage}` : ''}
+                {timeUp || phase === 'lock' ? '⏱ 마감! 판정 중…' : phase === 'question' ? `⚔️ 공격 준비 ${answered} / ${list.length}` : st ? `⭕ ${st.correct}명 · ❌ ${st.wrong}명 · 💤 ${st.silent}명 · 피해 −${st.damage}` : ''}
               </p>
               {reveal_ && st?.hot?.length > 0 && (
                 <p className="mt-1 text-sm font-bold text-amber-200 sm:text-base">🔥 연속 정답 {st.hot.map((h) => `${h.name}(${h.streak})`).join(' · ')}</p>
@@ -523,51 +685,15 @@ function Live({ code, questions, bosses, onClose, onBack }) {
         )}
 
         {phase === 'end' && (
-          <div className="flex flex-1 flex-col items-center pt-2 text-center">
-            {raid.result ? (
-              <>
-                <div className="text-[clamp(2.5rem,6vw,4.5rem)] font-black tracking-widest text-amber-300">{stars(raid.result.stars)}</div>
-                <h2 className="text-[clamp(2rem,5vw,4rem)] font-black">{raid.result.title}</h2>
-                <p className="mt-1 text-lg font-bold text-white/80 sm:text-2xl">{raid.result.text}</p>
-                <div className="mt-3 flex flex-wrap justify-center gap-2">
-                  {(raid.bossLog || []).map((b, i) => (
-                    <span key={i} className={`rounded-full px-4 py-1.5 text-base font-black sm:text-xl ${b.defeated ? 'bg-emerald-500' : 'bg-white/15 text-white/60'}`}>
-                      {b.emoji} {b.name} {b.defeated ? '✔' : '도망'}
-                    </span>
-                  ))}
-                </div>
-                <p className="mt-3 text-base font-bold text-white/70 sm:text-xl">
-                  참가 {raid.result.players}명 · 반 전체 정답률 {raid.result.accuracy}% · 맞힌 답 {raid.result.right}개
-                </p>
-                <Ranking ranking={raid.ranking || []} />
-              </>
-            ) : (
-              <p className="mt-10 text-2xl font-bold text-white/70">보스전을 닫았어요.</p>
-            )}
-            <button onClick={() => { saveRoom(HOST_KEY, null); onClose() }} className="mt-4 rounded-2xl bg-white/15 px-6 py-2.5 text-base font-black hover:bg-white/25">새 보스전 만들기</button>
-          </div>
+          <RaidEnd
+            raid={raid}
+            onNew={() => {
+              saveRoom(HOST_KEY, null)
+              onClose()
+            }}
+          />
         )}
       </main>
-    </div>
-  )
-}
-
-// 끝난 뒤 — 모두의 기여 순위(맞힌 문제 수). 반 전체가 TV 한 화면에 들어가도록 여러 줄로.
-function Ranking({ ranking }) {
-  if (!ranking.length) return null
-  return (
-    <div className="mt-3 w-full rounded-3xl bg-white/10 p-3 text-left">
-      <div className="text-center text-lg font-black text-amber-200 sm:text-xl">🏅 기여 순위 <span className="text-sm font-bold text-white/60">({ranking.length}명 · 맞힌 문제 수)</span></div>
-      <ol className="mt-2 grid gap-1.5" style={{ gridTemplateColumns: `repeat(auto-fill, minmax(${ranking.length > 40 ? 170 : 200}px, 1fr))` }}>
-        {ranking.map((p) => (
-          <li key={p.id} className={`flex items-center gap-1.5 rounded-xl px-2.5 py-1 ${p.rank <= 3 ? 'bg-amber-300 text-amber-950' : 'bg-white/90 text-[#1b1440]'}`}>
-            <span className="w-11 shrink-0 whitespace-nowrap text-center text-base font-black">{medal(p.rank)}</span>
-            <span className="text-base">{p.avatar}</span>
-            <span className="min-w-0 flex-1 truncate text-base font-black">{p.name}</span>
-            <span className="shrink-0 text-base font-black">{p.score}점</span>
-          </li>
-        ))}
-      </ol>
     </div>
   )
 }

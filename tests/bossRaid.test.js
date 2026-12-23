@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest'
 import { BUNDLED_SETS } from '../src/data/bundledSets.js'
 import {
-  pickRaidQuestions, planBosses, bossOf, bossHp, judgeRaid, raidDamage, applyRound, rankRaid, boardAccuracy, raidGrade, publicQuestion, answerText,
+  pickRaidQuestions, planBosses, bossOf, bossHp, judgeRaid, raidDamage, applyRound, rankRaid, boardAccuracy, raidGrade, publicQuestion, answerText, bossLine, bossTaunt, bossRaging,
+  expectedSecs, rushHp, baseDamage, rushOrder, rushAnswer, rushDealt, rankRush, rushAccuracy, SPECIAL_EVERY, stunMs, readLockMs, rushTaunt, rushAwards,
   RAID_LEVELS, CRIT_RATE,
 } from '../src/utils/bossRaid.js'
 
@@ -177,5 +178,145 @@ describe('보스전 · 결과', () => {
     }
     expect(answerText({ type: 'true_false', answer: 1 })).toBe('X')
     expect(answerText({ type: 'multiple_choice', choices: ['가', '나'], answer: 1 })).toBe('나')
+  })
+})
+
+describe('보스의 한마디', () => {
+  const base = { correct: 5, players: 20, damage: 5, crit: false, defeated: false, escaped: false }
+  it('결과마다 다른 말을 한다', () => {
+    expect(bossLine(null)).toBe('')
+    expect(bossLine({ ...base, defeated: true })).toMatch(/지다니|이겼다|졌어/)
+    expect(bossLine({ ...base, escaped: true })).toMatch(/봐주지|각오|살았다/)
+    expect(bossLine({ ...base, correct: 0, damage: 0 })).toMatch(/안 아프다|아무 일도/)
+    expect(bossLine({ ...base, correct: 18, damage: 27, crit: true })).toMatch(/아파|반칙|이럴 수가/)
+    expect(bossLine({ ...base, correct: 12, damage: 12 })).toMatch(/제법|아프군|방심/)
+    expect(bossLine(base)).toMatch(/안 쓰러져|멀었다|따끔/)
+  })
+  it('문제 번호가 달라지면 말도 돌아가며 바뀌고, 언제나 글이 있다', () => {
+    const said = new Set([0, 1, 2, 3, 4, 5].map((qi) => bossLine({ ...base, crit: true, damage: 30, correct: 20 }, qi)))
+    expect(said.size).toBe(3)
+    for (let qi = -3; qi < 40; qi++) expect(bossLine(base, qi).length).toBeGreaterThan(3)
+  })
+  it('문제 푸는 동안: 새 보스의 첫 문제와 체력이 30% 이하일 때만 말한다', () => {
+    const boss = { index: 1, from: 5, to: 10, hp: 40, maxHp: 50 }
+    expect(bossTaunt(null)).toBe('')
+    expect(bossTaunt(boss, 5)).not.toBe('')
+    expect(bossTaunt(boss, 6)).toBe('')
+    expect(bossTaunt({ ...boss, hp: 15 }, 8)).toMatch(/헉|버티면/)
+    expect(bossRaging(boss)).toBe(false)
+    expect(bossRaging({ ...boss, hp: 15 })).toBe(true)
+    expect(bossRaging({ ...boss, hp: 0 })).toBe(false)
+  })
+})
+
+describe('각자 속도 모드', () => {
+  const qs = Array.from({ length: 12 }, (_, i) => ({ id: `q${i}`, type: i % 3 === 0 ? 'true_false' : i % 3 === 1 ? 'multiple_choice' : 'short_answer', question: '문제 '.repeat(i + 1), difficulty: (i % 3) + 1 }))
+  const boss = { index: 1, from: 2, to: 11 }
+
+  it('문제 차례: 학생마다 다르고, 쉬운 것부터, 같은 학생은 언제나 같다', () => {
+    const a = rushOrder(qs, boss, 'g_가람')
+    const b = rushOrder(qs, boss, 'g_나래')
+    expect([...a].sort((x, y) => x - y)).toEqual([2, 3, 4, 5, 6, 7, 8, 9, 10]) // 그 보스의 문제만, 빠짐없이
+    expect(a).toEqual(rushOrder(qs, boss, 'g_가람'))
+    const tiers = a.map((i) => qs[i].difficulty)
+    expect(tiers).toEqual([...tiers].sort((x, y) => x - y))
+    const many = new Set(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].map((w) => rushOrder(qs, boss, w).join()))
+    expect(many.size).toBeGreaterThan(3)
+    expect(a.join()).not.toBe(rushOrder(qs, { ...boss, index: 2 }, 'g_가람').join() + 'x')
+    expect(b.length).toBe(9)
+  })
+  it('피해: 맞히면 1, 어려운 문제는 2, 연속 3번마다 필살기 +1, 틀리면 0이고 연속이 끊긴다', () => {
+    const easy = { difficulty: 1 }
+    const hard = { difficulty: 3 }
+    expect(baseDamage(easy)).toBe(1)
+    expect(baseDamage({ difficulty: 2 })).toBe(1)
+    expect(baseDamage(hard)).toBe(2)
+    expect(baseDamage({})).toBe(1)
+    let st = null
+    const log = []
+    for (const [q, ok] of [[easy, true], [easy, true], [easy, true], [hard, true], [easy, false], [hard, true], [easy, true], [hard, true]]) {
+      const r = rushAnswer(st, 0, q, ok)
+      st = r.stats
+      log.push(`${r.damage}${r.special ? '!' : ''}`)
+    }
+    expect(log).toEqual(['1', '1', '2!', '2', '0', '2', '1', '3!'])
+    expect(st).toEqual({ s: 7, d: 12, k: 3, b: 4, t: 8, w: 0, bd: { 0: 12 }, qn: { 0: 8 } })
+    expect(SPECIAL_EVERY).toBe(3)
+  })
+  it('보스가 바뀌면 그 보스의 피해·푼 문제 수를 따로 센다(기록은 덮어쓰지 않는다)', () => {
+    const first = rushAnswer(null, 0, { difficulty: 1 }, true).stats
+    const frozen = Object.freeze({ ...first, bd: Object.freeze(first.bd), qn: Object.freeze(first.qn) })
+    const next = rushAnswer(frozen, 1, { difficulty: 3 }, true).stats
+    expect(next.bd).toEqual({ 0: 1, 1: 2 })
+    expect(next.qn).toEqual({ 0: 1, 1: 1 })
+    expect(next.d).toBe(3)
+    expect(frozen.bd).toEqual({ 0: 1 })
+  })
+  it('보스가 받은 피해와 공격 순위', () => {
+    const players = [
+      { id: 'a', name: '가', d: 9, s: 7, t: 9, b: 4, bd: { 0: 5, 1: 4 }, joinedAt: 1 },
+      { id: 'b', name: '나', d: 9, s: 8, t: 10, b: 3, bd: { 0: 9 }, joinedAt: 2 },
+      { id: 'c', name: '다', joinedAt: 3 },
+    ]
+    expect(rushDealt(players, 0)).toBe(14)
+    expect(rushDealt(players, 1)).toBe(4)
+    expect(rushDealt(players, 2)).toBe(0)
+    expect(rankRush(players).map((p) => `${p.id}${p.rank}:${p.score}`)).toEqual(['b1:9', 'a1:9', 'c3:0'])
+    expect(rankRush(players, 1).map((p) => `${p.id}${p.rank}:${p.score}`)).toEqual(['a1:4', 'b2:0', 'c2:0'])
+    expect(rushAccuracy(players)).toEqual({ tried: 19, right: 15, accuracy: 79 })
+    expect(rushAccuracy([])).toEqual({ tried: 0, right: 0, accuracy: 0 })
+  })
+  it('보스 체력: 학생 수에 비례하고, 오래 걸리는 문제일수록·시간이 짧을수록 적다', () => {
+    const ox = Array.from({ length: 10 }, () => ({ type: 'true_false', question: '짧은 문제' }))
+    const word = Array.from({ length: 10 }, () => ({ type: 'short_answer', figure: {}, question: '아주 긴 문장제 문제 '.repeat(8) }))
+    expect(expectedSecs(ox[0])).toBeLessThan(expectedSecs(word[0]))
+    expect(rushHp(25, ox, 180, 0.65)).toBeGreaterThan(rushHp(25, word, 180, 0.65))
+    expect(rushHp(25, ox, 300, 0.65)).toBeGreaterThan(rushHp(25, ox, 120, 0.65))
+    expect(rushHp(50, ox, 180, 0.65)).toBeGreaterThanOrEqual(rushHp(25, ox, 180, 0.65) * 2 - 1)
+    expect(rushHp(25, word, 10, 0.5)).toBe(25) // 아무리 짧아도 한 명이 한 번씩은
+    expect(rushHp(0, [], 180, 0.65)).toBe(1)
+    // 수학 문장제·25명·3분·보통: 한 명이 3~4번 맞히면 잡는 정도
+    const per = rushHp(25, word, 180, 0.65) / 25
+    expect(per).toBeGreaterThan(2)
+    expect(per).toBeLessThan(5)
+  })
+  it('마구 찍기 막기: 연달아 틀릴수록 오래 쉬고, 고르는 문제는 읽을 시간이 지나야 누를 수 있다', () => {
+    expect([1, 2, 3, 4, 9].map(stunMs)).toEqual([4000, 8000, 12000, 12000, 12000])
+    expect(stunMs(0)).toBe(4000)
+    let st = null
+    const runs = []
+    for (const ok of [false, false, true, false]) {
+      st = rushAnswer(st, 0, { difficulty: 1 }, ok).stats
+      runs.push(st.w)
+    }
+    expect(runs).toEqual([1, 2, 0, 1])
+    expect(readLockMs({ type: 'short_answer', question: '긴 문제 '.repeat(20) })).toBe(0)
+    expect(readLockMs({ type: 'true_false', question: '짧다' })).toBe(1800)
+    expect(readLockMs({ type: 'multiple_choice', question: '가'.repeat(40) })).toBe(3400)
+    expect(readLockMs({ type: 'multiple_choice', question: '가'.repeat(200) })).toBe(4500)
+    // 찍기(○× 반반)보다 제대로 풀기(8초에 85%)가 피해를 더 많이 준다
+    const q = { type: 'true_false', question: '가'.repeat(40) }
+    const lock = readLockMs(q) / 1000
+    const guess = 0.5 / (lock + 0.5 * 0.9 + 0.5 * (0.5 * 4 + 0.25 * 8 + 0.25 * 12))
+    const honest = (0.85 * 1.3) / (8 + 0.85 * 0.9 + 0.15 * 4)
+    expect(honest).toBeGreaterThan(guess * 1.3)
+  })
+  it('보스의 말과 끝난 뒤 칭찬', () => {
+    expect(rushTaunt(0.9, 100, 0)).toBe('덤벼라, 꼬마 용사들!')
+    expect(rushTaunt(0.5, 100, 1)).toBe('어디서 이런 힘이…!')
+    expect(rushTaunt(0.2, 100, 0)).toBe('아, 안 돼…! 그만!')
+    expect(rushTaunt(0.2, 10, 0)).toBe('아, 안 돼…! 그만!') // 곧 쓰러질 보스는 큰소리치지 않는다
+    expect(rushTaunt(0.8, 10, 0)).toBe('조금만 버티면 내가 이긴다!')
+    const ranking = [
+      { id: 'a', name: '가', rank: 1, score: 20, right: 12, tried: 20, best: 4 },
+      { id: 'b', name: '나', rank: 2, score: 9, right: 7, tried: 7, best: 7 },
+      { id: 'c', name: '다', rank: 3, score: 4, right: 3, tried: 3, best: 3 }, // 3문제뿐이라 정확왕은 아니다
+    ]
+    expect(rushAwards(ranking)).toEqual([
+      { icon: '⚔️', title: '공격왕', names: ['가'], text: '피해 20' },
+      { icon: '🎯', title: '정확왕', names: ['나'], text: '정답률 100%' },
+      { icon: '🔥', title: '연속왕', names: ['나'], text: '7번 연속' },
+    ])
+    expect(rushAwards([{ id: 'z', name: '하', rank: 1, score: 0, right: 0, tried: 2, best: 0 }])).toEqual([])
   })
 })
