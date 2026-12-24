@@ -142,7 +142,8 @@ export function subscribePlayers(code, cb, onError) {
 }
 // 입장 — 언제든 들어올 수 있다(탈락이 없으니 늦게 와도 다음 문제부터 함께). 다시 들어오면 낸 답도 그대로.
 // 돌려주는 것: { raid, me: { name, avatar, hero, ans, stats }, key } — key는 각자 속도 모드일 때만(문제와 정답, 보스 계획)
-export async function joinRaid(code, id, { name, avatar, hero = null }) {
+// wp: 들고 있는 무기(아직 모르면 undefined — 있던 것을 그대로 둔다)
+export async function joinRaid(code, id, { name, avatar, hero = null, wp }) {
   await ensureAuth()
   const r = await timed(getDoc(raidDoc(code))).catch((e) => {
     throw explain(e)
@@ -151,7 +152,8 @@ export async function joinRaid(code, id, { name, avatar, hero = null }) {
   if (r.data().phase === 'end') throw new Error('이미 끝난 보스전이에요.')
   const old = await timed(getDoc(playerDoc(code, id))).catch(() => null)
   const was = old?.exists() ? old.data() : null
-  const data = was ? { name, avatar, hero } : { name, avatar, hero, ans: null, joinedAt: Date.now() }
+  const mine = { name, avatar, hero, ...(wp === undefined ? {} : { wp }) }
+  const data = was ? mine : { ...mine, ans: null, joinedAt: Date.now() }
   await timed(setDoc(playerDoc(code, id), data, { merge: true })).catch((e) => {
     throw explain(e)
   })
@@ -164,7 +166,7 @@ export async function joinRaid(code, id, { name, avatar, hero = null }) {
     key = { questions: JSON.parse(k.data().questionsJson), bosses: JSON.parse(k.data().bossesJson) }
   }
   // 다시 들어왔으면 하던 기록 그대로(맞힌 수·준 피해·어디까지 풀었는지)
-  const stats = was ? { s: was.s || 0, d: was.d || 0, k: was.k || 0, b: was.b || 0, t: was.t || 0, w: was.w || 0, bd: was.bd || {}, e: was.e || 0, u: was.u || 0, fx: was.fx || null, x: was.x || {} } : null
+  const stats = was ? { s: was.s || 0, d: was.d || 0, k: was.k || 0, b: was.b || 0, t: was.t || 0, w: was.w || 0, bd: was.bd || {}, e: was.e || 0, u: was.u || 0, fx: was.fx || null, x: was.x || {}, pt: was.pt || 0, rq: was.rq || [], rt: was.rt || 0, own: was.own || [], wp: (wp === undefined ? was.wp : wp) || null } : null
   return { raid: r.data(), me: { name, avatar, hero, ans: was?.ans || null, stats }, key }
 }
 

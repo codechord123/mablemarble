@@ -1,11 +1,12 @@
 // 학생별 기록 — Firestore boomarble_progress/{아이디}
-// { uid, classId, name, wrong, mastered, drill: { xp, solved, correct, bestStreak }, updatedAt }
+// { uid, classId, name, wrong, mastered, drill: { xp, solved, correct, bestStreak }, arms: { pts, got, own }, updatedAt }
 // 규칙: 본인만 읽고 쓰기, 같은 반 담임은 읽기.
 import { doc, getDoc, setDoc, runTransaction } from 'firebase/firestore'
 import { authOf, dbOf } from './firebase.js'
-import { applyResult, applyStats, emptyBook } from './wrongBook.js'
+import { applyResult, applyStats, applyBatch, emptyBook } from './wrongBook.js'
 import { currentAccount } from './account.js'
 import { safeTown } from '../utils/townGuard.js'
+import { buyArm } from '../utils/raidArms.js'
 
 const cache = new Map() // uid → Promise<doc>
 let chain = Promise.resolve() // 쓰기를 한 줄로 (순서 꼬임 방지)
@@ -76,11 +77,20 @@ export function recordResult(slot, question, correct, { key = null } = {}) {
 }
 
 // 여러 문제를 한 번에 — 보스전은 빨리 많이 풀어서, 문제마다 적으면 읽기·쓰기가 너무 많다
-// items: [{ q, ok, at }] (푼 차례대로)
+// items: [{ q, ok, at, pt, re }] (푼 차례대로) — pt: 얻은 포인트, re: 방금 틀린 문제를 그 판에서 다시 푼 것
 export function recordBatch(slot, items) {
-  return update(slot, (cur) =>
-    items.reduce((c, { q, ok, at }) => ({ ...c, ...applyResult(c, q, ok, at || Date.now()), stats: applyStats(c.stats, q, ok, at || Date.now()) }), cur),
-  )
+  return update(slot, (cur) => applyBatch(cur, items))
+}
+
+// 보스전 무기 사기 — 서버에 있는 지금 포인트로 셈한다(두 기기에서 눌러도, 두 번 눌러도 값을 한 번만 받는다)
+// 돌려주는 것: { ok, arms, why } — why: 'short' 포인트가 모자람
+export async function buyRaidArm(slot, id) {
+  let res = null
+  await update(slot, (cur) => {
+    res = buyArm(cur.arms, id)
+    return res.ok ? { ...cur, arms: res.arms } : cur
+  })
+  return res
 }
 
 export function saveDrill(slot, drill) {

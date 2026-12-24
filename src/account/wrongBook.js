@@ -1,6 +1,7 @@
 // 학생별 오답 노트 — 틀린 문제를 모아 두었다가 다시 풀게 한다.
 // 다시 풀어서 맞히면 노트에서 없어진다. (예전엔 '연속 2번'이었는데, 다 풀어도 남아 있어 헷갈려서 한 번으로)
 import { unitOfQuestion, latestQuestion, isBundledId } from '../data/units.js'
+import { earnPoints } from '../utils/raidArms.js'
 
 export const MASTER_STREAK = 1
 export const MAX_WRONG = 200 // 보스전에서 틀린 문제도 쌓이면서, 예전에 모은 문제가 밀려나지 않게 넉넉히
@@ -129,4 +130,17 @@ export function reviewList(book) {
       return { key, ...w, question, unit: unitOfQuestion(question) }
     })
     .sort((a, b) => b.count - a.count || a.lastAt - b.lastAt)
+}
+
+// 보스전에서 푼 것 여러 개를 한 번에 기록에 더한다 — items: [{ q, ok, at, pt, re }] (푼 차례대로)
+// pt: 얻은 포인트, re: 조금 전에 틀린 문제를 그 판에서 다시 푼 것. 다른 칸(마을·수련장 기록 등)은 그대로 둔다.
+export function applyBatch(cur, items) {
+  const next = items.reduce((c, { q, ok, at, re }) => {
+    const now = at || Date.now()
+    // 풀이를 보고 곧바로 맞힌 것으로는 노트에서 정리하지 않는다 — 며칠 뒤에 다시 풀어 보게 남겨 둔다
+    const book = re && ok ? {} : applyResult(c, q, ok, now)
+    return { ...c, ...book, stats: applyStats(c.stats, q, ok, now) }
+  }, cur)
+  const pts = items.reduce((n, x) => n + (x.pt || 0), 0)
+  return pts > 0 ? { ...next, arms: earnPoints(cur.arms, pts) } : next
 }

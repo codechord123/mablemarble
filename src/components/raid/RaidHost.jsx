@@ -507,7 +507,7 @@ function Live({ code, questions, bosses, onClose, onBack }) {
       const h = heroOf(p)
       timers.push(setTimeout(() => raidSfx.shot(h.sound), delay))
       flyEmoji(chips.current[p.id], bossEl.current, h.weapon, {
-        ...shotOf(h),
+        ...shotOf(h, p.wp),
         delay,
         duration: 480 + (i % 5) * 30,
         onHit: (pt) => {

@@ -13,7 +13,7 @@ vi.mock('../src/account/store.js', () => ({
     },
   }),
 }))
-const { noteAnswer, flushNotes, pendingNotes, noteReveal, wrongItems, forgetWrong } = await import('../src/raid/raidNotes.js')
+const { noteAnswer, flushNotes, pendingNotes, pendingPoints, noteReveal, wrongItems, forgetWrong } = await import('../src/raid/raidNotes.js')
 
 const me = { username: 'kim' }
 const q = (id) => ({ id, type: 'short_answer', question: `문제 ${id}`, answer: '3', explanation: '풀이', category: '가', unit: '단원' })
@@ -36,6 +36,17 @@ describe('보스전 오답 노트', () => {
     expect(pendingNotes(me)).toBe(0)
     expect(await flushNotes(me)).toBe(0)
     expect(server.sent).toHaveLength(1)
+  })
+  it('포인트는 노트와 함께 한 번에 가고, 보내기 전에도 세어진다', async () => {
+    noteAnswer(me, q('a'), true, { pt: 2 })
+    noteAnswer(me, q('b'), false, { pt: 0 })
+    noteAnswer(me, q('b'), true, { pt: 2, re: true })
+    expect(pendingPoints(me)).toBe(4)
+    expect(pendingPoints(null)).toBe(0)
+    await flushNotes(me)
+    expect(server.sent).toHaveLength(1)
+    expect(server.sent[0].map((x) => [x.pt || 0, !!x.re])).toEqual([[2, false], [0, false], [2, true]])
+    expect(pendingPoints(me)).toBe(0) // 두 번 받지 않는다
   })
   it('인터넷이 끊겨 못 보내면 그대로 남아 다음에 보낸다', async () => {
     noteAnswer(me, q('a'), false)

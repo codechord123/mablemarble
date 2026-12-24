@@ -3,6 +3,7 @@
 // 못 보내고 닫았으면 다음에 보스전이나 오답 노트를 열 때 마저 보낸다.
 // 원래 있던 기록은 그대로 두고 덧붙인다 — 규칙은 부르마블 게임과 같다(틀리면 노트에 쌓이고, 노트에 있던 문제를 맞히면 정리된다).
 import { accountApi } from '../account/store.js'
+import { questionPoints } from '../utils/bossRaid.js'
 
 const MAX = 300
 const keyFor = (me) => `boomarble_raid_notes_${me.username}`
@@ -25,11 +26,14 @@ function write(me, list) {
 
 // 맞힌 문제는 노트에서 찾을 때 쓰는 것만 남긴다
 const slim = ({ id, question, category, unit, type }) => ({ id, question, category, unit, type })
-export function noteAnswer(me, q, ok) {
+// pt: 얻은 포인트 · re: 조금 전에 틀린 문제를 다시 푼 것 — 포인트도 노트와 함께 보내서 서버 쓰기가 늘지 않는다
+export function noteAnswer(me, q, ok, { pt = 0, re = false } = {}) {
   if (!me?.username || !q) return
-  write(me, [...read(me), { q: ok ? slim(q) : q, ok, at: Date.now() }])
+  write(me, [...read(me), { q: ok ? slim(q) : q, ok, at: Date.now(), ...(pt > 0 ? { pt } : {}), ...(re ? { re: true } : {}) }])
 }
 export const pendingNotes = (me) => (me?.username ? read(me).length : 0)
+// 아직 계정에 보내지 않은 포인트
+export const pendingPoints = (me) => (me?.username ? read(me).reduce((n, x) => n + (x.pt || 0), 0) : 0)
 
 let sending = null
 // 모아 둔 것을 보낸다 — 돌려주는 것: 이번에 노트에 넣은 틀린 문제 수(보낼 것이 없으면 0). 실패하면 다음에 다시 보낸다.
@@ -70,7 +74,7 @@ export function noteReveal(me, code, pid, qi, { q, mine, ok }) {
   } catch {
     return false
   }
-  noteAnswer(me, q, ok)
+  noteAnswer(me, q, ok, { pt: ok ? questionPoints(q) : 0 })
   return true
 }
 export const wrongItems = (code, pid) => readWrong(code, pid).items

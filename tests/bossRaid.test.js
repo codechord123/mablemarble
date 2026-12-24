@@ -5,7 +5,7 @@ import { BUNDLED_SETS } from '../src/data/bundledSets.js'
 import {
   pickRaidQuestions, planBosses, pickBosses, bossTiers, BOSS_ROSTER, bossHp, judgeRaid, raidDamage, applyRound, rankRaid, boardAccuracy, raidGrade, publicQuestion, answerText, bossLine, bossTaunt, bossRaging,
   expectedSecs, avgDamage, rushReach, baseDamage, rushOrder, rushQuestionAt, rushAnswer, castSkill, rushDealt, rankRush, rushAccuracy, mostMissed, stunMs, readLockMs, rushTaunt, rushAwards,
-  RUSH_TOTALS, RUSH_TOTAL, RUSH_MIN_LEFT, ENERGY_MAX, STREAK_BONUS, rushBossSecs, rushLeft, rushSpeed, nextRushBoss, planRushBosses, rushGrade,
+  RUSH_TOTALS, RUSH_TOTAL, RUSH_MIN_LEFT, ENERGY_MAX, RETRY_GAP, rushNext, questionPoints, STREAK_BONUS, rushBossSecs, rushLeft, rushSpeed, nextRushBoss, planRushBosses, rushGrade,
   RAID_LEVELS, CRIT_RATE,
 } from '../src/utils/bossRaid.js'
 
@@ -290,7 +290,7 @@ describe('각자 속도 모드', () => {
     }
     // 넷째 정답에서 연속 3이 되어 2칸이 찬다. 다 차면(5칸) 더 차지 않는다.
     expect(log).toEqual(['1/1', '1/2', '0/2', '2/3', '1/4', '1/5', '1/5'])
-    expect(st).toEqual({ s: 6, d: 7, k: 4, b: 4, t: 7, w: 0, bd: { 0: 7 }, e: ENERGY_MAX, u: 0, fx: null, x: { 4: 1 } })
+    expect(st).toEqual({ s: 6, d: 7, k: 4, b: 4, t: 7, w: 0, bd: { 0: 7 }, e: ENERGY_MAX, u: 0, fx: null, x: { 4: 1 }, pt: 7, rq: [{ i: 4, a: 3 + RETRY_GAP }], rt: 0 })
     expect(STREAK_BONUS).toBe(3)
   })
   it('보스가 바뀌면 그 보스의 피해를 따로 센다(기록은 덮어쓰지 않는다)', () => {

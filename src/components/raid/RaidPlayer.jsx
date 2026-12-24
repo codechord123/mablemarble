@@ -8,7 +8,10 @@ import { flyEmoji, popText, spark, buzz } from '../../raid/raidFx.js'
 import { BossArt, HeroArt, shotOf } from '../../raid/raidArt.jsx'
 import { raidSfx } from '../../raid/raidAudio.js'
 import RaidPlayerRush from './RaidPlayerRush.jsx'
-import { flushNotes, noteReveal, wrongItems, forgetWrong } from '../../raid/raidNotes.js'
+import { noteReveal, wrongItems, forgetWrong, pendingPoints } from '../../raid/raidNotes.js'
+import { useWallet, armsOf, loadWallet, sendNotes, buyWeapon } from '../../raid/raidWallet.js'
+import { bestWeapon } from '../../data/raidWeapons.js'
+import WeaponShop from './WeaponShop.jsx'
 import { useAccount } from '../../account/store.js'
 import { sfx } from '../../utils/sounds.js'
 import { useHideSoundToggle, SoundMini } from '../ui/MuteToggle.jsx'
@@ -49,10 +52,11 @@ export default function RaidPlayer({ onQuit }) {
   const [joined, setJoined] = useState(null) // 들어간 뒤의 내 정보 { name, avatar, hero, ans, stats } + mode, key
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
-  // 지난번에 오답 노트로 못 보낸 문제가 있으면 마저 보낸다
+  // 내 포인트와 무기를 새로 읽고, 지난번에 못 보낸 문제와 포인트가 있으면 마저 보낸다
   useEffect(() => {
-    if (me) flushNotes(me).catch(() => {})
+    if (me) loadWallet(me, { fresh: true }).then(() => sendNotes(me)).catch(() => {})
   }, [me])
+  const arms = armsOf(useWallet(), me)
   const triedAuto = useRef(false)
   const pid = raidPlayerId(me)
   const myName = (me?.name || me?.username || name).trim().slice(0, 10)
@@ -65,7 +69,7 @@ export default function RaidPlayer({ onQuit }) {
     setErr('')
     try {
       const hero = heroById(heroId) || HEROES[0]
-      const res = await joinRaid(n, pid, { name: myName, avatar: hero.emoji, hero: hero.id })
+      const res = await joinRaid(n, pid, { name: myName, avatar: hero.emoji, hero: hero.id, wp: arms ? bestWeapon(arms.own, hero.id)?.id || null : undefined })
       saveRoom(JOIN_KEY, n)
       // 같은 번호의 다른 방에서 틀린 문제가 섞이지 않게 — 대기실에서 들어왔으면 새 판이다
       if (res.raid.phase === 'lobby') forgetWrong(n, pid)
@@ -76,7 +80,7 @@ export default function RaidPlayer({ onQuit }) {
         /* 기억 못 해도 괜찮다 */
       }
       setCode(n)
-      setJoined({ ...res.me, mode: res.raid.mode || 'sync', key: res.key })
+      setJoined({ ...res.me, mode: res.raid.mode || 'sync', key: res.key, room: res.raid.createdAt || null })
       raidSfx.join()
     } catch (e) {
       setErr(e.message || '들어가지 못했어요.')
@@ -117,7 +121,7 @@ export default function RaidPlayer({ onQuit }) {
             className="mt-4 w-full rounded-2xl bg-white py-3 text-center text-5xl font-black tracking-[0.3em] text-[#1b1440] outline-none ring-4 ring-transparent focus:ring-amber-300"
           />
           {me ? (
-            <p className="mt-3 text-sm font-bold text-white/80">🎒 {me.name || me.username} 이름으로 들어가요</p>
+            <p className="mt-3 text-sm font-bold text-white/80">🎒 {me.name || me.username} 이름으로 들어가요{arms && <span className="ml-2 text-amber-200" data-testid="raid-wallet">💰 {arms.pts + pendingPoints(me)}점</span>}</p>
           ) : (
             <input
               value={name}
@@ -131,6 +135,7 @@ export default function RaidPlayer({ onQuit }) {
           <p className="mb-2 mt-4 text-sm font-extrabold text-amber-200">내 캐릭터를 골라요</p>
           <HeroPicker
             value={heroId}
+            own={arms?.own}
             onChange={(id) => {
               setHeroId(id)
               sfx.select()
@@ -175,6 +180,11 @@ function Playing({ code, pid, self, onLeave, onKicked }) {
   const [toast, setToast] = useState(null) // 새 보스 알림
   const account = useAccount((s) => s.me)
   const [note, setNote] = useState('') // 오답 노트에 저장했는지
+  // 이 모드에서도 맞히면 포인트가 모인다(로그인한 학생). 상점은 끝난 뒤에 열린다.
+  const wallet = useWallet()
+  const kept = armsOf(wallet, account)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const arms = useMemo(() => (kept ? { ...kept, pts: kept.pts + pendingPoints(account) } : null), [kept, raid?.phase])
 
   useEffect(() => subscribeRaid(code, setRaid, (e) => setErr(e.message)), [code])
   // 선생님이 내보냈거나 방이 사라졌으면 처음 화면으로
@@ -228,7 +238,7 @@ function Playing({ code, pid, self, onLeave, onKicked }) {
       raidSfx.shot(hero.sound)
       buzz(35)
       flyEmoji(answerEl.current, bossEl.current, hero.weapon, {
-        ...shotOf(hero),
+        ...shotOf(hero, bestWeapon(kept?.own, hero.id)?.id),
         duration: 420,
         onHit: (pt) => {
           raidSfx.hit()
@@ -254,7 +264,7 @@ function Playing({ code, pid, self, onLeave, onKicked }) {
     if (!account) return setNote('guest')
     let alive = true
     setNote('saving')
-    flushNotes(account)
+    sendNotes(account)
       .then(() => alive && setNote('saved'))
       .catch(() => alive && setNote('fail'))
     return () => {
@@ -509,7 +519,17 @@ function Playing({ code, pid, self, onLeave, onKicked }) {
           </div>
         )}
 
-        {phase === 'end' && <PlayerEnd score={me.score} pid={pid} raid={raid} wrong={wrongItems(code, pid)} note={note} onLeave={onLeave} />}
+        {phase === 'end' && (
+          <PlayerEnd
+            score={me.score}
+            pid={pid}
+            raid={raid}
+            wrong={wrongItems(code, pid)}
+            note={note}
+            onLeave={onLeave}
+            shop={account ? <WeaponShop hero={hero} arms={arms} state={wallet.state} onBuy={(id) => buyWeapon(account, id)} onReload={() => loadWallet(account).catch(() => {})} note="무기의 힘은 ‘각자 속도로’ 보스전에서 써요." /> : null}
+          />
+        )}
       </main>
     </div>
   )

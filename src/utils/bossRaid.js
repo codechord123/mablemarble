@@ -372,37 +372,71 @@ function hurt(st, bossIndex, damage) {
   const key = String(bossIndex)
   return { d: (st.d || 0) + damage, bd: { ...(st.bd || {}), [key]: (st.bd?.[key] || 0) + damage } }
 }
+// ─── 포인트와 '다시 도전' ───
+// 맞히면 1점, 어려운 문제는 2점(준 피해가 아니라 푼 문제로만 — 센 무기를 가진 친구가 포인트까지 더 벌지 않게).
+// 틀린 문제는 다섯 문제쯤 뒤에 한 번 다시 나오고, 이번에 맞히면 1점을 더 준다.
+//   더 주는 점수가 크면 일부러 틀리는 게 이득이 된다: 쉬운 문제를 틀렸다가 맞히면 두 번에 2점 — 두 문제를 바로 맞힌 것과 같다.
+export const RETRY_GAP = 5
+export const RETRY_BONUS = 1
+export const questionPoints = (q, retry = false) => baseDamage(q) + (retry ? RETRY_BONUS : 0)
+// 이 학생이 지금 풀 문제 { idx, retry } — 다시 도전할 차례가 된 문제가 있으면 그것부터, 없으면 내 차례의 다음 문제
+export function rushNext(questions, who, stats) {
+  const t = stats?.t || 0
+  const due = stats?.rq?.[0]
+  if (due && t >= due.a && questions[due.i]) return { idx: due.i, retry: true }
+  return { idx: rushQuestionAt(questions, who, Math.max(0, t - (stats?.rt || 0))), retry: false }
+}
 // 한 문제에 답한 뒤의 내 기록.
 // s 맞힌 수 · d 준 피해 · k 지금 연속 정답 · b 가장 긴 연속 · t 푼 문제 수 · w 지금 연달아 틀린 수
 // bd[보스] 그 보스에게 준 피해 · e 에너지 · u 스킬을 쓴 횟수 · fx 걸려 있는 스킬 효과 { n 남은 문제 수, plus, double, guard }
 // x[문제 번호] 그 문제를 틀린 횟수 — 끝난 뒤 '많이 틀린 문제'와 내 오답 보기에 쓴다
-// 돌려주는 것: damage 준 피해 · power 스킬 효과로 더해진 피해 · energy 이번에 찬 에너지 · kept 틀렸지만 연속이 지켜졌는지
-export function rushAnswer(stats, bossIndex, q, ok, qIndex = null) {
+// pt 이번 판에서 모은 포인트 · rq 다시 도전할 문제들 [{ i 문제 번호, a 몇 문제를 푼 뒤에 }] · rt 다시 도전한 횟수
+// (own 산 무기 · wp 들고 있는 무기는 화면이 적는다 — 여기서는 그대로 둔다)
+// every: 무기의 힘 — every번 맞힐 때마다 공격 +1(0이면 무기 없음). retry: 다시 도전한 문제인지
+// 돌려주는 것: damage 준 피해 · power 스킬로 더해진 피해 · arm 무기로 더해진 피해 · points 얻은 포인트 · energy 이번에 찬 에너지 · kept 틀렸지만 연속이 지켜졌는지
+export function rushAnswer(stats, bossIndex, q, ok, qIndex = null, { every = 0, retry = false } = {}) {
   const st = stats || {}
   const fx = st.fx?.n > 0 ? st.fx : null
   const kept = !ok && !!fx?.guard && (st.k || 0) > 0
   const k = ok ? (st.k || 0) + 1 : kept ? st.k : 0
+  const s = (st.s || 0) + (ok ? 1 : 0)
+  const t = (st.t || 0) + 1
   const base = ok ? baseDamage(q) : 0
-  const damage = ok ? base * (fx?.double ? 2 : 1) + (fx?.plus || 0) : 0
+  const power = ok ? base * (fx?.double ? 1 : 0) + (fx?.plus || 0) : 0
+  const arm = ok && every > 0 && s % every === 0 ? 1 : 0
+  const damage = base + power + arm
+  const points = ok ? questionPoints(q, retry) : 0
   const e = Math.min(ENERGY_MAX, (st.e || 0) + (ok ? 1 + (k % STREAK_BONUS === 0 ? 1 : 0) : 0))
   const x = { ...(st.x || {}) }
-  if (!ok && qIndex != null) x[String(qIndex)] = (x[String(qIndex)] || 0) + 1
+  const rq = retry ? (st.rq || []).slice(1) : [...(st.rq || [])]
+  if (!ok && qIndex != null) {
+    const key = String(qIndex)
+    x[key] = (x[key] || 0) + 1
+    // 처음 틀린 문제만 한 번 다시 — 다시 도전하는 문제 사이에는 새 문제가 하나는 끼게
+    if (x[key] === 1) rq.push({ i: qIndex, a: Math.max(t + RETRY_GAP, (rq[rq.length - 1]?.a || 0) + 2) })
+  }
   return {
     damage,
-    power: damage - base,
+    power,
+    arm,
+    points,
     energy: e - (st.e || 0),
     kept,
     stats: {
-      s: (st.s || 0) + (ok ? 1 : 0),
+      ...st,
+      s,
       k,
       b: Math.max(st.b || 0, k),
-      t: (st.t || 0) + 1,
+      t,
       w: ok ? 0 : (st.w || 0) + 1,
       ...hurt(st, bossIndex, damage),
       e,
       u: st.u || 0,
       fx: fx && fx.n > 1 ? { ...fx, n: fx.n - 1 } : null,
       x,
+      pt: (st.pt || 0) + points,
+      rq,
+      rt: (st.rt || 0) + (retry ? 1 : 0),
     },
   }
 }

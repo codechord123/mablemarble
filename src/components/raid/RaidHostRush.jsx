@@ -4,8 +4,9 @@ import { useHideSoundToggle, SoundMini } from '../ui/MuteToggle.jsx'
 import { nextRushBoss, rushLeft, rushDealt, rankRush, rushAccuracy, rushGrade, bossLine, rushTaunt, mostMissed, ENERGY_MAX, RUSH_TOTAL } from '../../utils/bossRaid.js'
 import { updateRaid, subscribeRaid, subscribePlayers, kickPlayer, saveRoom, HOST_KEY } from '../../raid/raidStore.js'
 import { heroOf } from '../../data/raidHeroes.js'
+import { weaponById, withEul } from '../../data/raidWeapons.js'
 import { flyEmoji, popText, spark, flashScreen } from '../../raid/raidFx.js'
-import { HeroArt, shotOf, bossArtUrl } from '../../raid/raidArt.jsx'
+import { HeroArt, WeaponArt, shotOf, bossArtUrl } from '../../raid/raidArt.jsx'
 import { raidSfx, playRaidMusic, stopRaidMusic, fightTrack, preloadRaidAudio, RAID_TRACKS } from '../../raid/raidAudio.js'
 import { HpBar, Boss, Bubble, BossIntro, RaidLobby, RaidEnd, HeroTile, medal, bossNo } from './raidUi.jsx'
 import Boss3D, { useBoss3d, hitBoss3d } from './Boss3D.jsx'
@@ -17,7 +18,7 @@ import Toggle3D from './Toggle3D.jsx'
 // 푸는 문제 수에 한도가 없다. 보스를 쓰러뜨리면 다음 보스가 저절로 나오고, 시간이 끝날 때 남아 있는 보스만 도망간다.
 // 보스 체력은 학생들의 기록(그 보스에게 준 피해)을 더해서 계산한다 — TV가 끊겼다 돌아와도, 같은 기록을 두 번 받아도 어긋나지 않는다.
 const INTRO_MS = 3400 // 보스 등장 장면
-const NEXT_MS = 10000 // 보스를 쓰러뜨린 뒤 다음 보스가 저절로 나오기까지
+const NEXT_MS = 20000 // 보스를 쓰러뜨린 뒤 다음 보스가 저절로 나오기까지 — 그동안 학생 기기에 무기 상점이 열린다(전투 시간에는 넣지 않는다)
 const TICK_MS = 10000 // 학생 기기에 보스 체력·남은 시간을 알리는 간격(방 문서를 한 번 고치면 학생 수만큼 읽기가 든다)
 const SYNC_MS = 20000 // 체력이 그대로여도 이만큼마다 한 번은 남은 시간을 맞춰 준다
 const LATE_GRACE = 2500 // 시간이 끝난 뒤에도 이만큼은 기록을 더 받는다 — 마지막 순간에 맞힌 답이 빠지지 않게
@@ -34,7 +35,7 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack 
   const [hitKey, setHitKey] = useState(0)
   const [hitAt, setHitAt] = useState(0)
   const [say, setSay] = useState('')
-  const [feed, setFeed] = useState([]) // 스킬 알림 [{ id, p, h, damage }]
+  const [feed, setFeed] = useState([]) // 스킬 알림 [{ id, p, h, damage }] · 새 무기 알림 [{ id, p, h, arm }]
   const listRef = useRef(list)
   listRef.current = list
   const raidRef = useRef(raid)
@@ -42,7 +43,7 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack 
   const bossEl = useRef(null)
   const stageEl = useRef(null)
   const tiles = useRef({})
-  const seen = useRef({ boss: -1, seeded: false, map: new Map(), used: new Map() }) // 학생마다 이미 화면에 보여 준 피해 · 스킬 쓴 횟수
+  const seen = useRef({ boss: -1, seeded: false, map: new Map(), used: new Map(), arms: new Map() }) // 학생마다 이미 화면에 보여 준 피해 · 스킬 쓴 횟수 · 들고 있는 무기
   const writing = useRef(false)
   const lastTick = useRef(0)
   const sentHp = useRef(null)
@@ -133,12 +134,25 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack 
       const u = p.u || 0
       const cast = s.used.has(p.id) && u > s.used.get(p.id)
       s.used.set(p.id, u)
+      // 새 무기를 샀다 — 들고 있던 것보다 좋은 무기로 바뀌었을 때만(처음 보는 친구는 조용히)
+      const arm = weaponById(p.wp)
+      const had = s.arms.get(p.id)
+      s.arms.set(p.id, arm?.tier || 0)
+      if (had !== undefined && (arm?.tier || 0) > had && (p.t || 0) > 0) showArm(p, arm)
       if (cast && fighting) showSkill(p, cur - prev)
       if (cur > prev && fighting) attack(p, cur - prev, n++, cast)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [list, boss?.index, fighting])
 
+  function showArm(p, arm) {
+    const id = `${p.id}:${arm.id}`
+    setFeed((f) => [...f.filter((x) => x.id !== id).slice(-2), { id, p, h: heroOf(p), arm }])
+    setTimeout(() => setFeed((f) => f.filter((x) => x.id !== id)), 4200)
+    const tile = tiles.current[p.id]
+    if (tile) spark(tile, { size: 130, color: '#fde047' })
+    raidSfx.ready()
+  }
   // 스킬을 쓴 친구 — 이름과 스킬을 띄우고, 그 친구 자리가 빛난다
   function showSkill(p, damage) {
     const h = heroOf(p)
@@ -177,7 +191,7 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack 
       }
     }
     setTimeout(() => raidSfx.shot(h.sound, special), i * 70)
-    flyEmoji(tiles.current[p.id], bossEl.current, h.weapon, { ...shotOf(h), size: special ? 58 : 34, duration: 460 + Math.random() * 180, delay: i * 70, onHit: land })
+    flyEmoji(tiles.current[p.id], bossEl.current, h.weapon, { ...shotOf(h, p.wp), size: special ? 58 : 34, duration: 460 + Math.random() * 180, delay: i * 70, onHit: land })
     setTimeout(land, 1600 + i * 70) // 그림이 끝까지 못 갔어도 체력은 줄어야 한다
   }
 
@@ -203,7 +217,8 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack 
       writing.current = true
       updateRaid(code, {
         phase: 'clear', 'boss.hp': hpNow, left: 0, bossLog: log,
-        stats: { defeated, escaped: !defeated, dealt: b.maxHp - hpNow, hpAfter: hpNow, players: players.length, top, usedSecs: Math.min(secs, Math.round(elapsed)) },
+        // more: 다음 보스가 또 나오는지 — 학생 기기의 상점 안내에 쓴다
+        stats: { more: !!nextRushBoss({ bosses, log, total, players: players.length, pool: questions }), defeated, escaped: !defeated, dealt: b.maxHp - hpNow, hpAfter: hpNow, players: players.length, top, usedSecs: Math.min(secs, Math.round(elapsed)) },
       })
         .catch(() => {}) // 못 적었으면 다음 번에 다시 한다
         .finally(() => {
@@ -416,6 +431,8 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack 
                 {three && phase !== 'intro' && <Boss3D api={three} boss={boss} state={bossState === 'hit' ? 'idle' : bossState} frac={frac} say={say} />}
                 {!three && <div className={`raid-aura ${frac <= 0.3 ? 'raid-aura-rage' : ''}`} />}
                 <Bubble text={clear && st ? bossLine(st, boss.index) : say} />
+                {/* 상점이 열린 동안에는 산 무기 알림을 쓰러진 보스 자리 위에 띄운다 — 오른쪽은 학생이 많으면 자리가 모자란다 */}
+                {clear && <div className="absolute inset-x-0 bottom-0 z-10 space-y-1 text-left"><Feed feed={feed} /></div>}
                 {/* 공격이 날아와 닿는 자리. 3D일 때는 크기만 있는 빈 칸 */}
                 <div ref={bossEl} className="relative">
                   {three ? <div className="h-[clamp(8rem,22vw,16rem)] w-[clamp(8rem,22vw,16rem)]" /> : <Boss key={clear ? 'end' : hitKey} boss={boss} state={bossState} className="text-[clamp(9rem,25vw,20rem)]" />}
@@ -454,15 +471,17 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack 
                   )
                 })}
               </div>
-              <div className="mt-2 min-h-[2.2rem] space-y-1" aria-live="polite">
-                {feed.map(({ id, p, h, damage }) => (
-                  <p key={id} className="raid-pop flex items-center gap-2 truncate rounded-full px-4 py-1 text-base font-black text-white sm:text-xl" style={{ background: `linear-gradient(90deg, ${h.color}cc, ${h.color}22)` }} data-testid="raid-skill-feed">
-                    <HeroArt p={p} scale={1.5} /> <span className="truncate">{p.name}</span> <b className="text-amber-200">{h.special}!</b> {damage > 0 && <span>−{damage}</span>}
-                  </p>
-                ))}
+              <div className={`mt-2 space-y-1 ${clear ? '' : 'min-h-[2.2rem]'}`} aria-live="polite">
+                {!clear && <Feed feed={feed} />}
               </div>
 
-              {clear && st && (
+              {clear && st && list.length > 18 && (st.top || []).length > 0 && (
+                <p className="mt-1 flex items-center justify-center gap-4 truncate rounded-2xl bg-white/10 px-3 py-1.5 text-base font-black sm:text-xl" data-testid="raid-top">
+                  <span className="text-amber-200">🏅 이번 보스 공격왕</span>
+                  {st.top.slice(0, 3).map((p) => <span key={p.id}>{medal(p.rank)} {p.name} <span className="text-amber-200">{p.score}</span></span>)}
+                </p>
+              )}
+              {clear && st && list.length <= 18 && (
                 <div className="mt-2 rounded-3xl bg-white/10 p-3">
                   <div className="text-center text-lg font-black text-amber-200 sm:text-2xl">🏅 이번 보스 공격왕</div>
                   <ol className="mt-2 grid gap-1.5 sm:grid-cols-2">
@@ -483,6 +502,7 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack 
                 {fighting && <span className="px-4 py-2 text-base font-bold text-white/60 sm:text-lg">문제는 각자 기기에 나와요. 자기 속도로 풀어요.</span>}
                 {clear && more && (
                   <>
+                    <p className="w-full text-center text-base font-black text-amber-200 sm:text-xl" data-testid="raid-shop-open">🛒 상점이 열렸어요! 각자 기기에서 모은 포인트로 무기를 사요</p>
                     <button onClick={startBoss} disabled={busy} className="rounded-2xl bg-amber-400 px-8 py-3 text-xl font-black text-amber-950 shadow-lg disabled:opacity-50">
                       다음 보스 ▶{nextIn != null ? ` ${Math.max(0, nextIn)}` : ''}
                     </button>
@@ -513,4 +533,14 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack 
       </main>
     </div>
   )
+}
+
+// 스킬·새 무기 알림
+function Feed({ feed }) {
+  return feed.map(({ id, p, h, damage, arm }) => (
+    <p key={id} className="raid-pop flex items-center gap-2 truncate rounded-full px-4 py-1 text-base font-black text-white sm:text-xl" style={{ background: `linear-gradient(90deg, ${h.color}cc, ${h.color}22)` }} data-testid="raid-skill-feed">
+      <HeroArt p={p} scale={1.5} /> <span className="truncate">{p.name}</span>{' '}
+      {arm ? <b className="text-amber-200"><WeaponArt w={arm} scale={1.4} /> {withEul(arm.name)} 샀어요!</b> : <b className="text-amber-200">{h.special}!</b>} {damage > 0 && <span>−{damage}</span>}
+    </p>
+  ))
 }

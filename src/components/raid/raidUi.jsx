@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { HEROES, heroOf } from '../../data/raidHeroes.js'
 import { cheer } from '../../utils/fx.js'
 import { rushAwards } from '../../utils/bossRaid.js'
-import { BossArt, HeroArt } from '../../raid/raidArt.jsx'
+import { BossArt, HeroArt, WeaponArt } from '../../raid/raidArt.jsx'
+import { weaponById, bestWeapon, powerText } from '../../data/raidWeapons.js'
 import Boss3D from './Boss3D.jsx'
 import { MissedBoard, WrongList } from './RaidNotes.jsx'
 
@@ -105,8 +106,10 @@ export function BossIntro({ boss, hp = 0, three = null }) {
 
 // 캐릭터 고르기 — 기본 공격의 힘은 모두 같고, 에너지를 모아 쓰는 스킬이 다르다
 // skills: 스킬을 쓰는 방식(각자 속도)인지 — 방에 들어가기 전에는 모르니 늘 보여 준다
-export function HeroPicker({ value, onChange }) {
+// own: 가진 무기(로그인한 학생) — 캐릭터 옆에 작게 보여 준다
+export function HeroPicker({ value, onChange, own = [] }) {
   const picked = HEROES.find((h) => h.id === value) || HEROES[0]
+  const held = bestWeapon(own, picked.id)
   return (
     <div>
       <div className="grid grid-cols-5 gap-1.5" role="radiogroup" aria-label="캐릭터 고르기">
@@ -122,7 +125,7 @@ export function HeroPicker({ value, onChange }) {
               onClick={() => onChange(h.id)}
               className={`rounded-2xl px-0.5 py-2 text-center transition active:scale-95 ${on ? 'bg-amber-300 text-amber-950 shadow-lg ring-4 ring-white' : 'bg-white/10 text-white hover:bg-white/20'}`}
             >
-              <div className={`text-4xl leading-none ${on ? 'raid-boss-idle' : ''}`}><HeroArt p={{ hero: h.id }} scale={1.25} /></div>
+              <div className={`relative text-4xl leading-none ${on ? 'raid-boss-idle' : ''}`}><HeroArt p={{ hero: h.id }} scale={1.25} />{bestWeapon(own, h.id) && <span className="absolute bottom-0 right-0 text-lg"><WeaponArt w={bestWeapon(own, h.id)} scale={1.3} /></span>}</div>
               <div className="mt-1 whitespace-nowrap text-[11px] font-black tracking-tight">{h.name}</div>
             </button>
           )
@@ -131,6 +134,7 @@ export function HeroPicker({ value, onChange }) {
       <p className="mt-2 min-h-[3.25rem] rounded-2xl bg-white/10 px-3 py-2 text-center text-sm font-bold leading-snug text-white/85 break-keep" data-testid="raid-skill-info">
         ✨ <b className="text-amber-200">{picked.special}</b>
         <span className="block">{picked.skill.text}</span>
+        {held && <span className="block text-amber-200" data-testid="raid-held"><WeaponArt w={held} scale={1.4} /> {held.name} · {powerText(held)}</span>}
       </p>
     </div>
   )
@@ -298,7 +302,8 @@ export function RaidEnd({ raid, scoreLabel = '맞힌 문제 수', rankTitle = '�
 
 // ─── 학생 기기: 결과 ───
 // wrong: 내가 틀린 문제들(RaidNotes의 WrongList), note: 오답 노트에 저장했는지
-export function PlayerEnd({ score, scoreTitle = '내가 맞힌 문제', pid, raid, wrong = [], note = '', onLeave }) {
+// points: 이번 판에서 모은 포인트 · shop: 무기 상점(로그인한 학생만)
+export function PlayerEnd({ score, scoreTitle = '내가 맞힌 문제', pid, raid, wrong = [], note = '', onLeave, points = 0, shop = null }) {
   const ranking = raid.ranking || []
   const mine = ranking.find((p) => p.id === pid)
   const res = raid.result
@@ -335,6 +340,8 @@ export function PlayerEnd({ score, scoreTitle = '내가 맞힌 문제', pid, rai
           </div>
         )}
       </div>
+      {points > 0 && <p className="mt-2 text-base font-black text-amber-200" data-testid="raid-earned">이번 보스전에서 포인트 💰 {points}점을 모았어요</p>}
+      {shop && <div className="mt-3 w-full max-w-2xl">{shop}</div>}
       {!!ranking.length && (
         <div className="mt-4 w-full max-w-sm">
         <p className="pb-1 text-center text-sm font-black text-amber-200">🏅 순위 ({ranking.length}명)</p>
@@ -359,10 +366,14 @@ export function PlayerEnd({ score, scoreTitle = '내가 맞힌 문제', pid, rai
 // 캐릭터 한 칸 — TV의 '우리 반 용사들'. 공격이 여기서 날아간다(바깥에서 ref로 자리를 잡는다). ready: 에너지가 다 차서 스킬을 쓸 수 있다
 export function HeroTile({ p, value, sub, dim = false, ready = false, innerRef, small = false }) {
   const h = heroOf(p)
+  const w = weaponById(p.wp)
   return (
     <div ref={innerRef} className={`relative rounded-xl px-1 py-1 text-center transition ${dim ? 'bg-white/5 opacity-45' : 'bg-white/10'} ${ready ? 'raid-ready' : ''}`} style={dim ? undefined : { boxShadow: `inset 0 -3px 0 ${h.color}` }}>
       {ready && <span className="absolute right-0.5 top-0 text-sm" aria-label="스킬 준비">✨</span>}
-      <div className={`${small ? 'text-2xl' : 'text-3xl'} leading-none`}><HeroArt p={p} scale={small ? 1.2 : 1.45} /></div>
+      <div className={`relative ${small ? 'text-2xl' : 'text-3xl'} leading-none`}>
+        <HeroArt p={p} scale={small ? 1.2 : 1.45} />
+        {w && <span className="absolute bottom-0 left-[54%] text-[0.62em]" data-testid="raid-tile-weapon"><WeaponArt w={w} scale={1.5} /></span>}
+      </div>
       <div className="mt-0.5 truncate text-[11px] font-black leading-tight text-white/90">{p.name}</div>
       {value != null && <div className="text-xs font-black leading-tight text-amber-300">{value}{sub || ''}</div>}
     </div>
