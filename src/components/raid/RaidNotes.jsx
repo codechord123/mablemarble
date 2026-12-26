@@ -2,6 +2,7 @@ import { useState } from 'react'
 import MathText from '../ui/MathText.jsx'
 import ShapeDiagram from '../ui/ShapeDiagram.jsx'
 import { answerText } from '../../utils/bossRaid.js'
+import { Ico } from '../../raid/raidArt.jsx'
 
 // 보스전이 끝난 뒤의 풀이 — 학생 기기의 '내가 틀린 문제', TV의 '우리 반이 많이 틀린 문제'
 
@@ -27,7 +28,7 @@ export function WrongList({ items, note }) {
   return (
     <section className="mt-4 w-full max-w-2xl text-left" data-testid="raid-wrong">
       <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="flex w-full items-center justify-between rounded-2xl bg-rose-500/25 px-4 py-3 text-lg font-black text-rose-50">
-        <span>📒 내가 틀린 문제 {items.length}개</span>
+        <span><Ico name="book" /> 내가 틀린 문제 {items.length}개</span>
         <span className="text-sm">{open ? '접기 ▲' : '풀이 보기 ▼'}</span>
       </button>
       {line && <p className={`mt-1.5 px-1 text-sm font-bold ${note === 'fail' ? 'text-amber-200' : 'text-white/75'}`} data-testid="raid-note">{line}</p>}
@@ -42,7 +43,7 @@ export function WrongList({ items, note }) {
                 <span className="text-emerald-700">정답 <MathText>{answerText(q)}</MathText></span>
                 {myAnswerText(q, mine) !== '' && <span className="text-rose-600">내 답 <MathText>{myAnswerText(q, mine)}</MathText></span>}
               </div>
-              {q.explanation && <p className="mt-1.5 rounded-xl bg-amber-50 px-3 py-2 text-sm font-bold leading-relaxed text-slate-700">💡 <MathText>{q.explanation}</MathText></p>}
+              {q.explanation && <p className="mt-1.5 rounded-xl bg-amber-50 px-3 py-2 text-sm font-bold leading-relaxed text-slate-700"><Ico name="scroll" /> <MathText>{q.explanation}</MathText></p>}
             </li>
           ))}
         </ol>
@@ -88,10 +89,10 @@ export function MissedBoard({ items }) {
       {shown ? (
         <div className="mt-4 rounded-2xl bg-amber-50 px-5 py-4">
           <div className="text-xl font-black text-emerald-700 sm:text-3xl">정답 <MathText>{answerText(q)}</MathText></div>
-          {q.explanation && <p className="mt-1.5 text-lg font-bold leading-relaxed text-slate-700 sm:text-2xl">💡 <MathText>{q.explanation}</MathText></p>}
+          {q.explanation && <p className="mt-1.5 text-lg font-bold leading-relaxed text-slate-700 sm:text-2xl"><Ico name="scroll" /> <MathText>{q.explanation}</MathText></p>}
         </div>
       ) : (
-        <button onClick={() => setShown(true)} className="mt-4 w-full rounded-2xl bg-amber-400 py-3.5 text-xl font-black text-amber-950 sm:text-2xl">💡 정답과 풀이 보기</button>
+        <button onClick={() => setShown(true)} className="rk-btn mt-4 w-full py-3.5 text-xl sm:text-2xl"><Ico name="scroll" /> 정답과 풀이 보기</button>
       )}
       <div className="mt-3 flex justify-between gap-2">
         <button onClick={() => go(-1)} disabled={at === 0} className="rounded-xl bg-slate-100 px-5 py-2.5 text-base font-black disabled:opacity-30">◀ 앞 문제</button>

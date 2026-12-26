@@ -13,6 +13,7 @@
     "node": ">=18.0.0"
   },
   "dependencies": {
+    "@fontsource/black-han-sans": "^6.0.0",
     "canvas-confetti": "^1.9.3",
     "dexie": "^4.0.8",
     "firebase": "^10.14.1",

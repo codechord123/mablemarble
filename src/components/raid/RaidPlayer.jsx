@@ -5,7 +5,7 @@ import FractionInput from '../ui/FractionInput.jsx'
 import { HEROES, heroById, heroOf } from '../../data/raidHeroes.js'
 import { shakeEl } from '../../utils/juice.js'
 import { flyEmoji, popText, spark, buzz } from '../../raid/raidFx.js'
-import { BossArt, HeroArt, shotOf } from '../../raid/raidArt.jsx'
+import { BossArt, HeroArt, shotOf, Ico } from '../../raid/raidArt.jsx'
 import { raidSfx } from '../../raid/raidAudio.js'
 import RaidPlayerRush from './RaidPlayerRush.jsx'
 import { noteReveal, wrongItems, forgetWrong, pendingPoints } from '../../raid/raidNotes.js'
@@ -108,7 +108,7 @@ export default function RaidPlayer({ onQuit }) {
     return (
       <div className="raid-bg flex min-h-[100dvh] flex-col items-center justify-center px-5 py-6 text-white">
         <div className="w-full max-w-sm text-center">
-          <h1 className="text-3xl font-black">⚔️ 반 전체 보스전</h1>
+          <h1 className="rk-title text-4xl"><Ico name="sword" /> 반 전체 보스전</h1>
           <p className="mt-1 text-sm font-semibold text-white/70">TV에 나온 입장 번호 4자리를 넣어요</p>
           <input
             value={code}
@@ -118,10 +118,10 @@ export default function RaidPlayer({ onQuit }) {
             autoFocus
             placeholder="0000"
             aria-label="입장 번호"
-            className="mt-4 w-full rounded-2xl bg-white py-3 text-center text-5xl font-black tracking-[0.3em] text-[#1b1440] outline-none ring-4 ring-transparent focus:ring-amber-300"
+            className="rk-code mt-4 w-full py-3 text-center text-5xl tracking-[0.3em] outline-none focus:brightness-105"
           />
           {me ? (
-            <p className="mt-3 text-sm font-bold text-white/80">🎒 {me.name || me.username} 이름으로 들어가요{arms && <span className="ml-2 text-amber-200" data-testid="raid-wallet">💰 {arms.pts + pendingPoints(me)}점</span>}</p>
+            <p className="mt-3 text-sm font-bold text-white/80"><Ico name="book" /> {me.name || me.username} 이름으로 들어가요{arms && <span className="ml-2 text-amber-200" data-testid="raid-wallet"><Ico name="coin" /> {arms.pts + pendingPoints(me)}점</span>}</p>
           ) : (
             <input
               value={name}
@@ -129,7 +129,7 @@ export default function RaidPlayer({ onQuit }) {
               onKeyDown={(e) => e.key === 'Enter' && !e.nativeEvent.isComposing && join()}
               placeholder="내 이름"
               aria-label="내 이름"
-              className="mt-3 w-full rounded-2xl bg-white/95 py-3 text-center text-2xl font-black text-[#1b1440] outline-none ring-4 ring-transparent focus:ring-amber-300"
+              className="rk-paper mt-3 w-full py-3 text-center text-2xl font-black outline-none ring-4 ring-transparent focus:ring-amber-300"
             />
           )}
           <p className="mb-2 mt-4 text-sm font-extrabold text-amber-200">내 캐릭터를 골라요</p>
@@ -142,7 +142,7 @@ export default function RaidPlayer({ onQuit }) {
             }}
           />
           {err && <p className="mt-3 rounded-xl bg-rose-500/25 px-3 py-2 text-sm font-bold text-rose-100">{err}</p>}
-          <button onClick={() => join()} disabled={busy} className="mt-4 w-full rounded-2xl bg-amber-400 py-4 text-xl font-black text-amber-950 shadow-lg disabled:opacity-60">
+          <button onClick={() => join()} disabled={busy} className="rk-btn mt-4 w-full py-4 text-xl">
             {busy ? '들어가는 중…' : `${withRo((heroById(heroId) || HEROES[0]).name)} 입장하기`}
           </button>
           <button onClick={onQuit} className="mt-4 text-sm font-bold text-white/60">← 돌아가기</button>
@@ -317,7 +317,7 @@ function Playing({ code, pid, self, onLeave, onKicked }) {
   if (!raid)
     return (
       <div className="raid-bg grid min-h-[100dvh] place-items-center text-white">
-        <div className="text-5xl">⚔️</div>
+        <div className="text-5xl"><Ico name="sword" /></div>
       </div>
     )
 
@@ -343,9 +343,9 @@ function Playing({ code, pid, self, onLeave, onKicked }) {
   return (
     <div className={`raid-bg flex min-h-[100dvh] flex-col text-white ${playing ? 'lg:h-[100dvh] lg:overflow-hidden' : ''}`}>
       <header className="flex shrink-0 items-center gap-2 px-4 py-3 lg:py-2">
-        <span className="shrink-0 whitespace-nowrap text-lg font-black">⚔️ {code}</span>
+        <span className="shrink-0 whitespace-nowrap text-lg font-black"><Ico name="sword" /> {code}</span>
         <span className="min-w-0 truncate text-sm font-bold text-white/70"><HeroArt p={self} scale={1.5} /> {me?.name}</span>
-        <span className="ml-auto shrink-0 rounded-full bg-amber-400/20 px-2.5 py-1 text-sm font-black text-amber-200" data-testid="raid-score">⭐ {me.score}점</span>
+        <span className="ml-auto shrink-0 rounded-full bg-amber-400/20 px-2.5 py-1 text-sm font-black text-amber-200" data-testid="raid-score"><Ico name="star" /> {me.score}점</span>
         {me.streak >= 2 && <span className="shrink-0 rounded-full bg-rose-500/30 px-2.5 py-1 text-sm font-black text-rose-100">🔥 {me.streak}연속</span>}
         {wide && <Toggle3D lite />}
         <SoundMini />
@@ -353,15 +353,15 @@ function Playing({ code, pid, self, onLeave, onKicked }) {
       {err && <p className="mx-4 rounded-xl bg-rose-500/25 px-3 py-2 text-sm font-bold text-rose-100">{err}</p>}
       {toast && phase !== 'lobby' && phase !== 'end' && (
         <div key={toast.key} className="pointer-events-none fixed inset-x-0 top-3 z-[61] flex justify-center px-4 lg:right-auto lg:w-[42vw]">
-          <div className="raid-toast rounded-2xl bg-rose-600 px-5 py-2.5 text-lg font-black shadow-2xl">⚠️ 보스 등장! <BossArt boss={toast.boss} scale={1.5} /> {toast.name}</div>
+          <div className="raid-toast rounded-2xl bg-rose-600 px-5 py-2.5 text-lg font-black shadow-2xl">보스 등장! <BossArt boss={toast.boss} scale={1.5} /> {toast.name}</div>
         </div>
       )}
 
       <main className="flex min-h-0 flex-1 flex-col px-4 pb-6 lg:pb-4">
         {phase === 'lobby' && (
           <div className="flex flex-1 flex-col items-center justify-center text-center">
-            <div className="raid-boss-idle text-7xl"><HeroArt p={self} scale={1.4} /></div>
-            <p className="mt-3 text-2xl font-black">{hero.name} 입장 완료!</p>
+            <div className="raid-boss-idle text-7xl"><HeroArt p={self} full scale={1.9} /></div>
+            <p className="rk-display mt-3 text-3xl">{hero.name} 입장 완료!</p>
             <p className="mt-1 font-bold text-white/70">TV를 보세요. 곧 보스가 나타나요.</p>
             <p className="mt-4 rounded-2xl bg-white/10 px-5 py-3 text-sm font-bold text-white/85">{hero.weapon} 문제를 맞히면 보스를 공격해요. 틀려도 다음 문제에서 또 공격할 수 있어요.</p>
             <button onClick={onLeave} className="mt-10 text-sm font-bold text-white/50">나가기</button>
@@ -376,7 +376,7 @@ function Playing({ code, pid, self, onLeave, onKicked }) {
               </BossStage>
             ) : (
               <div>
-                <div className="flex items-center gap-3 rounded-2xl bg-black/25 px-3 py-2">
+                <div className="flex items-center gap-3 rk-panel-flat px-3 py-2">
                   <div ref={bossEl}>
                     <Boss key={artKey} boss={boss} state={bossState} className="text-6xl sm:text-8xl" />
                   </div>
@@ -391,7 +391,7 @@ function Playing({ code, pid, self, onLeave, onKicked }) {
             )}
 
            <div ref={answerEl} className="lg:flex lg:min-h-0 lg:flex-col lg:overflow-y-auto lg:pr-1">
-            <div className="mt-3 rounded-2xl bg-white p-4 text-slate-900 lg:mt-0 lg:p-5">
+            <div className="mt-3 rk-paper p-4 lg:mt-0 lg:p-5">
               <div className={q.figure ? 'items-center gap-4 sm:grid sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]' : ''}>
                 {q.figure && (
                   <div className="mb-2 grid place-items-center sm:mb-0">
@@ -453,7 +453,7 @@ function Playing({ code, pid, self, onLeave, onKicked }) {
             )}
 
             {q.type === 'short_answer' && (
-              <div className="mt-3 rounded-2xl bg-white p-3 text-slate-900">
+              <div className="mt-3 rk-paper p-3">
                 {phase === 'question' ? (
                   <>
                     {q.inputMode === 'text' ? (
@@ -473,7 +473,7 @@ function Playing({ code, pid, self, onLeave, onKicked }) {
                     <button
                       onClick={() => typed?.valid && sendAnswer(typed.str)}
                       disabled={!open || !typed?.valid}
-                      className="mt-3 w-full rounded-2xl bg-amber-400 py-3.5 text-xl font-black text-amber-950 shadow disabled:opacity-40"
+                      className="rk-btn mt-3 w-full py-3.5 text-xl"
                     >
                       {answeredNow != null ? '다시 내기' : '답 내기'}
                     </button>
@@ -504,13 +504,13 @@ function Playing({ code, pid, self, onLeave, onKicked }) {
                   정답: <MathText>{raid.answer?.text}</MathText>
                 </p>
                 {raid.answer?.explanation && (
-                  <p className="rounded-2xl bg-white/10 px-4 py-3 text-sm font-bold leading-relaxed text-amber-100">💡 <MathText>{raid.answer.explanation}</MathText></p>
+                  <p className="rounded-2xl bg-white/10 px-4 py-3 text-sm font-bold leading-relaxed text-amber-100"><Ico name="scroll" /> <MathText>{raid.answer.explanation}</MathText></p>
                 )}
                 {st && (
                   <p className="text-center text-sm font-bold text-white/70">
                     우리 반이 준 피해 <b className="text-rose-200">−{st.damage}</b>
                     {st.crit ? ' 💥 치명타!' : ''} · 맞힌 친구 {st.correct}명
-                    {st.defeated ? ` · 🎉 ${boss.name} 물리쳤다!` : st.escaped ? ` · 💨 ${boss.name} 도망갔어요` : ''}
+                    {st.defeated ? ` · ${boss.name} 물리쳤다!` : st.escaped ? ` · ${boss.name} 도망갔어요` : ''}
                   </p>
                 )}
               </div>
@@ -541,7 +541,7 @@ function SendBadge({ send, answered }) {
   const m = {
     sending: { t: '📡 답 보내는 중…', c: 'bg-white/10 text-white/80' },
     ok: { t: '✔ 답이 들어갔어요', c: 'bg-emerald-500/25 text-emerald-100' },
-    slow: { t: '⚠️ 인터넷이 느려요. 답을 한 번 더 눌러 주세요', c: 'bg-rose-500/30 text-rose-100' },
+    slow: { t: '인터넷이 느려요. 답을 한 번 더 눌러 주세요', c: 'bg-rose-500/30 text-rose-100' },
   }[send]
   return m ? <p className={`mt-3 rounded-xl px-3 py-2 text-center text-sm font-black ${m.c}`} data-testid="raid-send">{m.t}</p> : null
 }

@@ -16,7 +16,7 @@ import { canMakeMore, makeMore } from '../../utils/moreQuestions.js'
 import { createRaid, loadRaidKey, updateRaid, subscribeRaid, subscribePlayers, kickPlayer, readSaved, saveRoom, HOST_KEY } from '../../raid/raidStore.js'
 import { heroOf } from '../../data/raidHeroes.js'
 import { flyEmoji, popText, spark, flashScreen } from '../../raid/raidFx.js'
-import { HeroArt, shotOf, bossArtUrl } from '../../raid/raidArt.jsx'
+import { HeroArt, shotOf, bossArtUrl, Ico } from '../../raid/raidArt.jsx'
 import { raidSfx, playRaidMusic, stopRaidMusic, fightTrack, preloadRaidAudio, RAID_TRACKS } from '../../raid/raidAudio.js'
 import { useRemaining, HpBar, Boss, Bubble, BossIntro, BossDots, RaidLobby, RaidEnd } from './raidUi.jsx'
 import RaidHostRush from './RaidHostRush.jsx'
@@ -29,7 +29,7 @@ import Toggle3D from './Toggle3D.jsx'
 //   대기실(번호 안내) → 문제(시간 재기) → 마감 → 정답 공개(보스 체력 깎기) → … → 결과
 // 마감 뒤에도 이만큼은 답을 더 받는다 — 학교 와이파이에서 마지막 순간에 누른 답이 빠지지 않게
 const LATE_GRACE = 2500
-const INTRO_MS = 3400 // 보스 등장 장면
+const INTRO_MS = 3800 // 보스 등장 장면
 const MAX_JSON = 900_000 // 문제 전체를 문서 하나에 담는다(한 문서는 1MB까지)
 const SETS = BUNDLED_SETS.filter((s) => s.id !== 'bundled:sample-mixed')
 const CIRCLED = ['①', '②', '③', '④', '⑤', '⑥']
@@ -140,13 +140,13 @@ function Setup({ onBack, onReady }) {
     <div className="raid-bg min-h-[100dvh] px-4 py-6 text-white">
       <div className="mx-auto max-w-2xl">
         <button onClick={onBack} className="text-sm font-bold text-white/60 hover:text-white">← 뒤로</button>
-        <h1 className="mt-3 text-3xl font-black">⚔️ 반 전체 보스전</h1>
+        <h1 className="rk-title mt-3 text-4xl"><Ico name="sword" /> 반 전체 보스전</h1>
         <p className="mt-1 text-sm font-semibold text-white/70">
           이 화면을 교실 TV에 띄워요. 반 전체가 각자 기기로 문제를 풀어 보스를 함께 쓰러뜨려요. 탈락은 없어요.
         </p>
 
         {saved && (
-          <button onClick={resume} disabled={busy} className="mt-4 w-full rounded-2xl bg-emerald-500 py-3 text-lg font-black shadow-lg disabled:opacity-60">
+          <button onClick={resume} disabled={busy} className="rk-btn rk-btn-green mt-4 w-full py-3 text-lg">
             ↩︎ 하던 보스전 이어서 진행 (번호 {saved.code})
           </button>
         )}
@@ -240,8 +240,8 @@ function Setup({ onBack, onReady }) {
         </div>
 
         {err && <p className="mt-3 rounded-xl bg-rose-500/25 px-3 py-2 text-sm font-bold text-rose-100">{err}</p>}
-        <button onClick={open} disabled={busy || picked === 0} className="mt-5 w-full rounded-2xl bg-amber-400 py-4 text-xl font-black text-amber-950 shadow-lg active:scale-[0.99] disabled:opacity-50">
-          {busy ? '여는 중…' : '⚔️ 보스전 열기'}
+        <button onClick={open} disabled={busy || picked === 0} className="rk-btn mt-5 w-full py-4 text-xl">
+          {busy ? '여는 중…' : '보스전 열기'}
         </button>
       </div>
     </div>
@@ -268,13 +268,13 @@ function Live({ code, questions, bosses, onClose, onBack }) {
   const bossEl = useRef(null)
   const stageEl = useRef(null)
   const chips = useRef({})
-  const three = useBoss3d() // 3D를 못 쓰는 기기면 null → 픽셀 그림
+  const three = useBoss3d() // 3D를 못 쓰는 기기면 null → 미리 뽑아 둔 그림
 
   // 다음에 나올 보스를 미리 블록으로 만들어 둔다
   const bossAt = raid?.boss?.index ?? -1
   useEffect(() => {
     const b = three && bosses[bossAt + 1]
-    if (b) three.preload(b.art, bossArtUrl(b))
+    if (b) three.preload(b)
   }, [three, bossAt, bosses])
 
   useEffect(() => subscribeRaid(code, setRaid, (e) => setErr(e.message)), [code])
@@ -569,7 +569,7 @@ function Live({ code, questions, bosses, onClose, onBack }) {
     return (
       <div className="raid-bg grid min-h-[100dvh] place-items-center text-white">
         <div className="text-center">
-          <div className="text-6xl">⚔️</div>
+          <div className="text-6xl"><Ico name="sword" /></div>
           <p className="mt-3 font-bold text-white/70">{err || '불러오는 중…'}</p>
           {err && <button onClick={onBack} className="mt-4 rounded-full bg-white/10 px-4 py-2 font-bold">돌아가기</button>}
         </div>
@@ -583,7 +583,7 @@ function Live({ code, questions, bosses, onClose, onBack }) {
     <div className="raid-bg flex min-h-[100dvh] flex-col text-white">
       {/* 위 띠: 번호 · 보스 진행 · 참가 */}
       <header className="flex flex-wrap items-center gap-3 px-4 py-3 sm:px-8">
-        <div className="text-xl font-black sm:text-2xl">⚔️ 반 전체 보스전</div>
+        <div className="rk-title text-2xl sm:text-3xl"><Ico name="sword" /> 반 전체 보스전</div>
         <div className="rounded-xl bg-white/10 px-3 py-1.5 text-sm font-bold sm:text-base">
           입장 번호 <span className="ml-1 text-2xl font-black tracking-[0.2em] text-amber-300 sm:text-3xl">{code}</span>
         </div>
@@ -592,7 +592,7 @@ function Live({ code, questions, bosses, onClose, onBack }) {
         <div className="ml-auto rounded-xl bg-emerald-500/20 px-3 py-1.5 text-base font-black text-emerald-200 sm:text-xl">참가 {list.length}명</div>
         <Toggle3D />
         <SoundMini />
-        <button onClick={close} className="rounded-full bg-white/10 px-3 py-1.5 text-xs font-bold text-white/60 hover:bg-white/20">닫기</button>
+        <button onClick={close} className="rk-ghost px-3 py-1.5 text-xs font-bold text-white/60">닫기</button>
       </header>
       {err && <p className="mx-4 rounded-xl bg-rose-500/25 px-3 py-2 text-sm font-bold text-rose-100 sm:mx-8">{err}</p>}
 
@@ -614,9 +614,9 @@ function Live({ code, questions, bosses, onClose, onBack }) {
         {(phase === 'question' || phase === 'lock' || phase === 'reveal') && q && boss && (
           <div ref={stageEl} className="mx-auto grid w-full max-w-7xl flex-1 gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,9fr)]">
             {/* 보스 */}
-            <section className="relative flex flex-col items-center rounded-3xl bg-black/25 p-4 text-center">
+            <section className="relative flex flex-col items-center rk-panel p-4 text-center">
               <div className="text-sm font-extrabold text-amber-200 sm:text-base">보스 {boss.index + 1} / {boss.count}</div>
-              <div className="text-2xl font-black sm:text-4xl">{boss.name}</div>
+              <div className="rk-bossname text-3xl sm:text-5xl">{boss.name}</div>
               <div className="relative my-2 grid w-full flex-1 place-items-center">
                 {/* 등장 장면이 화면을 덮는 동안에는 3D를 그쪽에서 그린다 */}
                 {three && !intro && <Boss3D api={three} boss={boss} state={bossState === 'hit' ? 'idle' : bossState} frac={boss.maxHp ? hpShown / boss.maxHp : 1} say={say} />}
@@ -628,8 +628,8 @@ function Live({ code, questions, bosses, onClose, onBack }) {
               </div>
               {fxDone && st.damage > 0 && <span className="sr-only" data-testid="raid-damage">−{st.damage}</span>}
               {fxDone && st.crit && <div className="raid-stamp mb-1 rounded-full bg-rose-500 px-4 py-1 text-lg font-black sm:text-2xl">💥 치명타! 1.5배</div>}
-              {fxDone && st.defeated && <div className="raid-stamp mb-1 rounded-full bg-emerald-500 px-4 py-1 text-lg font-black sm:text-2xl">🎉 물리쳤다!</div>}
-              {fxDone && st.escaped && <div className="raid-stamp mb-1 rounded-full bg-white/20 px-4 py-1 text-lg font-black sm:text-2xl">💨 도망갔어요…</div>}
+              {fxDone && st.defeated && <div className="raid-stamp mb-1 rounded-full bg-emerald-500 px-4 py-1 text-lg font-black sm:text-2xl">물리쳤다!</div>}
+              {fxDone && st.escaped && <div className="raid-stamp mb-1 rounded-full bg-white/20 px-4 py-1 text-lg font-black sm:text-2xl">도망갔어요…</div>}
               <HpBar hp={hpShown} maxHp={boss.maxHp} className="h-9 w-full text-lg sm:h-11 sm:text-xl" />
               {/* 우리 반 공격대 — 답을 내면 불이 켜지고(공격 준비), 정답을 공개하면 맞힌 친구 자리에서 공격이 날아간다 */}
               <div className="mt-2 flex max-h-[8.5rem] w-full flex-wrap justify-center gap-1 overflow-hidden" aria-hidden="true">
@@ -653,7 +653,7 @@ function Live({ code, questions, bosses, onClose, onBack }) {
                 })}
               </div>
               <p className="mt-2 text-sm font-bold text-white/60 sm:text-base">
-                {timeUp || phase === 'lock' ? '⏱ 마감! 판정 중…' : phase === 'question' ? `⚔️ 공격 준비 ${answered} / ${list.length}` : st ? `⭕ ${st.correct}명 · ❌ ${st.wrong}명 · 💤 ${st.silent}명 · 피해 −${st.damage}` : ''}
+                {timeUp || phase === 'lock' ? '⏱ 마감! 판정 중…' : phase === 'question' ? `공격 준비 ${answered} / ${list.length}` : st ? `⭕ ${st.correct}명 · ❌ ${st.wrong}명 · 💤 ${st.silent}명 · 피해 −${st.damage}` : ''}
               </p>
               {reveal_ && st?.hot?.length > 0 && (
                 <p className="mt-1 text-sm font-bold text-amber-200 sm:text-base">🔥 연속 정답 {st.hot.map((h) => `${h.name}(${h.streak})`).join(' · ')}</p>
@@ -710,7 +710,7 @@ function Live({ code, questions, bosses, onClose, onBack }) {
 
               {reveal_ && raid.answer?.explanation && (
                 <p className="mt-3 rounded-2xl bg-white/10 px-4 py-3 text-base font-bold leading-relaxed text-amber-100 sm:text-xl">
-                  💡 <MathText>{raid.answer.explanation}</MathText>
+                  <Ico name="scroll" /> <MathText>{raid.answer.explanation}</MathText>
                 </p>
               )}
 
@@ -724,11 +724,11 @@ function Live({ code, questions, bosses, onClose, onBack }) {
                 {(phase === 'lock' || timeUp) && <span className="px-4 py-3 text-lg font-black text-amber-200">판정 중…</span>}
                 {reveal_ && (
                   <>
-                    <button onClick={next} disabled={busy} className="rounded-2xl bg-amber-400 px-8 py-3 text-xl font-black text-amber-950 shadow-lg disabled:opacity-50">
-                      {lastOfAll ? '🏆 결과 보기' : st?.defeated || st?.escaped ? '다음 보스 ▶' : '다음 문제 ▶'}
+                    <button onClick={next} disabled={busy} className="rk-btn px-8 py-3 text-xl">
+                      {lastOfAll ? '결과 보기' : st?.defeated || st?.escaped ? '다음 보스 ▶' : '다음 문제 ▶'}
                     </button>
                     {!lastOfAll && (
-                      <button onClick={finish} disabled={busy} className="rounded-2xl bg-white/10 px-4 py-3 text-sm font-bold text-white/70 hover:bg-white/20">
+                      <button onClick={finish} disabled={busy} className="rk-ghost px-4 py-3 text-sm font-bold text-white/70">
                         여기서 끝내기
                       </button>
                     )}

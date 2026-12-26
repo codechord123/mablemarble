@@ -52,34 +52,31 @@ export function pickRaidQuestions({ sets, count = 15, seed = 1 }) {
 
 // ─── 보스 ───
 // 단원과 상관없이 판마다 다른 보스가 나온다(같은 보스만 보면 금방 질린다).
-// 뒤로 갈수록 센 보스 — tier 1(문지기) → 2(강적) → 3(용). 마지막 보스는 언제나 용이다.
-// art: 그림 파일 이름(src/assets/raid/art/boss-*.png), emoji: 그림을 못 쓸 때의 글자
+// 뒤로 갈수록 센 보스 — tier 1(문지기) → 2(강적) → 3(군주). 마지막 보스는 언제나 군주다.
+// art: 생김새의 이름(3D는 raid/looks.js, 2D 그림은 src/assets/raid/art/boss-*.png), emoji: 그림을 못 쓸 때의 글자
+// 방에 저장된 보스가 여기 없는 이름이면(예전에 만든 방) 단계에 맞는 보스의 그림으로 대신한다.
 export const BOSS_ROSTER = [
-  { art: 'stone_golem', name: '바위 골렘', tier: 1, emoji: '🗿' },
-  { art: 'crystal_golem', name: '수정 골렘', tier: 1, emoji: '💎' },
-  { art: 'gargoyle', name: '석상 가고일', tier: 1, emoji: '🦇' },
-  { art: 'cursed_skull', name: '저주받은 해골', tier: 1, emoji: '💀' },
-  { art: 'evil_eye', name: '파멸의 눈', tier: 1, emoji: '👁️' },
-  { art: 'kraken', name: '심해의 크라켄', tier: 1, emoji: '🦑' },
-  { art: 'iron_golem', name: '강철 골렘', tier: 1, emoji: '🤖' },
-  { art: 'hydra', name: '다섯 머리 히드라', tier: 2, emoji: '🐍' },
-  { art: 'lich', name: '고대 리치', tier: 2, emoji: '☠️' },
-  { art: 'molten_gargoyle', name: '용암 가고일', tier: 2, emoji: '🌋' },
-  { art: 'ice_fiend', name: '서리 마수', tier: 2, emoji: '🧊' },
-  { art: 'shadow_fiend', name: '그림자 마수', tier: 2, emoji: '🌑' },
-  { art: 'sentinel', name: '용광로 파수꾼', tier: 2, emoji: '🔥' },
-  { art: 'fire_giant', name: '화염 거인', tier: 2, emoji: '👹' },
-  { art: 'iron_giant', name: '강철 거인', tier: 2, emoji: '⚙️' },
+  { art: 'bone_soldier', name: '해골 병사', tier: 1, emoji: '💀' },
+  { art: 'bone_archer', name: '해골 저격수', tier: 1, emoji: '🏹' },
+  { art: 'moss_bones', name: '이끼 해골', tier: 1, emoji: '🌿' },
+  { art: 'tomb_thief', name: '무덤 도굴꾼', tier: 1, emoji: '🗡️' },
+  { art: 'bone_adept', name: '해골 주술사', tier: 1, emoji: '🔮' },
+  { art: 'rust_guard', name: '녹슨 문지기', tier: 1, emoji: '🪓' },
+  { art: 'frost_bones', name: '서리 해골', tier: 1, emoji: '❄️' },
+  { art: 'bone_knight', name: '해골 기사', tier: 2, emoji: '⚔️' },
+  { art: 'ice_lich', name: '서리 리치', tier: 2, emoji: '🧊' },
+  { art: 'ember_wraith', name: '불씨 망령', tier: 2, emoji: '🔥' },
+  { art: 'venom_shaman', name: '맹독 주술사', tier: 2, emoji: '☠️' },
   { art: 'dark_knight', name: '암흑 기사', tier: 2, emoji: '⚔️' },
-  { art: 'dragon', name: '고대룡', tier: 3, emoji: '🐉' },
-  { art: 'ice_dragon', name: '빙룡', tier: 3, emoji: '🐉' },
-  { art: 'storm_dragon', name: '폭풍룡', tier: 3, emoji: '🐉' },
-  { art: 'shadow_dragon', name: '암흑룡', tier: 3, emoji: '🐉' },
-  { art: 'golden_dragon', name: '황금룡', tier: 3, emoji: '🐉' },
-  { art: 'bone_dragon', name: '해골룡', tier: 3, emoji: '🐉' },
-  { art: 'iron_dragon', name: '강철룡', tier: 3, emoji: '🐉' },
-  { art: 'fire_dragon', name: '화염룡', tier: 3, emoji: '🐉' },
-  { art: 'quicksilver_dragon', name: '은빛 뱀룡', tier: 3, emoji: '🐉' },
+  { art: 'berserker', name: '오크 광전사', tier: 2, emoji: '👹' },
+  { art: 'night_stalker', name: '그림자 암살자', tier: 2, emoji: '🌑' },
+  { art: 'warlock', name: '흑마법사', tier: 2, emoji: '🧙' },
+  { art: 'bone_king', name: '해골 왕', tier: 3, emoji: '👑' },
+  { art: 'lich_king', name: '리치 왕', tier: 3, emoji: '☠️' },
+  { art: 'death_knight', name: '죽음의 기사', tier: 3, emoji: '💀' },
+  { art: 'frost_emperor', name: '서리 황제', tier: 3, emoji: '❄️' },
+  { art: 'inferno_lord', name: '화염 군주', tier: 3, emoji: '🔥' },
+  { art: 'abyss_lord', name: '심연의 군주', tier: 3, emoji: '🌊' },
 ]
 // 보스 n마리의 단계 — 마지막은 3, 그 앞은 절반씩 1과 2
 export function bossTiers(n) {

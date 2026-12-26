@@ -6,9 +6,9 @@ import { updateRaid, subscribeRaid, subscribePlayers, kickPlayer, saveRoom, HOST
 import { heroOf } from '../../data/raidHeroes.js'
 import { weaponById, withEul } from '../../data/raidWeapons.js'
 import { flyEmoji, popText, spark, flashScreen } from '../../raid/raidFx.js'
-import { HeroArt, WeaponArt, shotOf, bossArtUrl } from '../../raid/raidArt.jsx'
+import { HeroArt, WeaponArt, shotOf, bossArtUrl, Ico } from '../../raid/raidArt.jsx'
 import { raidSfx, playRaidMusic, stopRaidMusic, fightTrack, preloadRaidAudio, RAID_TRACKS } from '../../raid/raidAudio.js'
-import { HpBar, Boss, Bubble, BossIntro, RaidLobby, RaidEnd, HeroTile, medal, bossNo } from './raidUi.jsx'
+import { HpBar, Boss, Bubble, BossIntro, RaidLobby, RaidEnd, HeroTile, Medal, bossNo } from './raidUi.jsx'
 import Boss3D, { useBoss3d, hitBoss3d } from './Boss3D.jsx'
 import Toggle3D from './Toggle3D.jsx'
 
@@ -17,7 +17,7 @@ import Toggle3D from './Toggle3D.jsx'
 // 대기실 → (보스 등장 → 싸움 → 결과)를 전투 시간이 끝날 때까지 되풀이 → 끝
 // 푸는 문제 수에 한도가 없다. 보스를 쓰러뜨리면 다음 보스가 저절로 나오고, 시간이 끝날 때 남아 있는 보스만 도망간다.
 // 보스 체력은 학생들의 기록(그 보스에게 준 피해)을 더해서 계산한다 — TV가 끊겼다 돌아와도, 같은 기록을 두 번 받아도 어긋나지 않는다.
-const INTRO_MS = 3400 // 보스 등장 장면
+const INTRO_MS = 3800 // 보스 등장 장면
 const NEXT_MS = 20000 // 보스를 쓰러뜨린 뒤 다음 보스가 저절로 나오기까지 — 그동안 학생 기기에 무기 상점이 열린다(전투 시간에는 넣지 않는다)
 const TICK_MS = 10000 // 학생 기기에 보스 체력·남은 시간을 알리는 간격(방 문서를 한 번 고치면 학생 수만큼 읽기가 든다)
 const SYNC_MS = 20000 // 체력이 그대로여도 이만큼마다 한 번은 남은 시간을 맞춰 준다
@@ -57,7 +57,7 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack 
   const st = raid?.stats
   const fightSecs = raid?.fightSecs || 180
   const total = raid?.totalSecs || RUSH_TOTAL // 전투 시간(등장·결과 장면은 빼고 센다)
-  const three = useBoss3d() // 3D를 못 쓰는 기기면 null → 픽셀 그림
+  const three = useBoss3d() // 3D를 못 쓰는 기기면 null → 미리 뽑아 둔 그림
   const fighting = phase === 'fight'
   useEffect(() => {
     if (!fighting) return
@@ -344,7 +344,7 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack 
   useEffect(() => {
     if (!three) return
     const b = phase === 'lobby' || phase === 'fight' ? nextRushBoss({ bosses, log: phase === 'fight' ? [...(raid.bossLog || []), { art: boss.art, defeated: true, usedSecs: 0 }] : [], total, players: 1, pool: questions }) : null
-    if (b) three.preload(b.art, bossArtUrl(b))
+    if (b) three.preload(b)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [three, phase, boss?.index])
 
@@ -367,7 +367,7 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack 
     return (
       <div className="raid-bg grid min-h-[100dvh] place-items-center text-white">
         <div className="text-center">
-          <div className="text-6xl">⚔️</div>
+          <div className="text-6xl"><Ico name="sword" /></div>
           <p className="mt-3 font-bold text-white/70">{err || '불러오는 중…'}</p>
           {err && <button onClick={onBack} className="mt-4 rounded-full bg-white/10 px-4 py-2 font-bold">돌아가기</button>}
         </div>
@@ -383,15 +383,15 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack 
   return (
     <div className="raid-bg flex min-h-[100dvh] flex-col text-white">
       <header className="flex flex-wrap items-center gap-3 px-4 py-3 sm:px-8">
-        <div className="text-xl font-black sm:text-2xl">⚔️ 반 전체 보스전</div>
-        <div className="rounded-xl bg-white/10 px-3 py-1.5 text-sm font-bold sm:text-base">
-          입장 번호 <span className="ml-1 text-2xl font-black tracking-[0.2em] text-amber-300 sm:text-3xl">{code}</span>
+        <div className="rk-title text-2xl sm:text-3xl"><Ico name="sword" /> 반 전체 보스전</div>
+        <div className="rk-chip px-3 py-1 text-sm font-bold sm:text-base">
+          입장 번호 <span className="rk-display ml-1 text-2xl tracking-[0.2em] text-amber-300 sm:text-3xl">{code}</span>
         </div>
-        {boss && phase !== 'end' && <div className="rounded-xl bg-white/10 px-3 py-1.5 text-sm font-bold sm:text-lg" data-testid="raid-downed">🏆 잡은 보스 <b className="text-amber-300">{downed}</b></div>}
-        <div className="ml-auto rounded-xl bg-emerald-500/20 px-3 py-1.5 text-base font-black text-emerald-200 sm:text-xl">참가 {list.length}명</div>
+        {boss && phase !== 'end' && <div className="rk-chip px-3 py-1.5 text-sm font-bold sm:text-lg" data-testid="raid-downed"><Ico name="crown" /> 잡은 보스 <b className="text-amber-300">{downed}</b></div>}
+        <div className="rk-chip ml-auto px-3 py-1.5 text-base font-black text-emerald-200 sm:text-xl">참가 {list.length}명</div>
         <Toggle3D />
         <SoundMini />
-        <button onClick={close} className="rounded-full bg-white/10 px-3 py-1.5 text-xs font-bold text-white/60 hover:bg-white/20">닫기</button>
+        <button onClick={close} className="rk-ghost px-3 py-1.5 text-xs font-bold text-white/60">닫기</button>
       </header>
       {err && <p className="mx-4 rounded-xl bg-rose-500/25 px-3 py-2 text-sm font-bold text-rose-100 sm:mx-8">{err}</p>}
 
@@ -414,19 +414,19 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack 
         {(fighting || clear || phase === 'intro') && boss && (
           <div ref={stageEl} className="mx-auto grid w-full max-w-7xl flex-1 gap-4 lg:grid-cols-[minmax(0,6fr)_minmax(0,5fr)]">
             {/* 보스 */}
-            <section className="relative flex flex-col items-center rounded-3xl bg-black/25 p-4 text-center">
+            <section className="relative flex flex-col items-center rk-panel p-4 text-center">
               <div className="flex w-full items-start gap-3">
                 <div className="min-w-0 flex-1 text-left">
                   <div className="text-sm font-extrabold text-amber-200 sm:text-lg">{boss.bonus ? '숨은 보스' : boss.final ? '최종 보스' : bossNo(boss)}</div>
-                  <div className="truncate text-3xl font-black sm:text-5xl">{boss.name}</div>
+                  <div className="rk-bossname truncate text-4xl sm:text-6xl">{boss.name}</div>
                 </div>
                 {fighting && (
-                  <div className={`shrink-0 rounded-2xl px-4 py-1.5 text-4xl font-black tabular-nums sm:text-6xl ${left <= 10 ? 'bg-rose-500/30 text-rose-200' : 'bg-white/10 text-amber-200'}`} data-testid="raid-timer">
+                  <div className={`rk-timer shrink-0 px-4 py-1 text-4xl sm:text-6xl ${left <= 10 ? 'rk-timer-low' : ''}`} data-testid="raid-timer">
                     {waiting ? '⏱' : mmss(Math.ceil(left))}
                   </div>
                 )}
               </div>
-              <div className="relative my-2 grid w-full flex-1 place-items-center">
+              <div className="relative my-2 grid min-h-[12rem] w-full flex-1 place-items-center">
                 {/* 등장 장면이 화면을 덮는 동안에는 3D를 그쪽에서 그린다 */}
                 {three && phase !== 'intro' && <Boss3D api={three} boss={boss} state={bossState === 'hit' ? 'idle' : bossState} frac={frac} say={say} />}
                 {!three && <div className={`raid-aura ${frac <= 0.3 ? 'raid-aura-rage' : ''}`} />}
@@ -438,8 +438,8 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack 
                   {three ? <div className="h-[clamp(8rem,22vw,16rem)] w-[clamp(8rem,22vw,16rem)]" /> : <Boss key={clear ? 'end' : hitKey} boss={boss} state={bossState} className="text-[clamp(9rem,25vw,20rem)]" />}
                 </div>
               </div>
-              {clear && st?.defeated && <div className="raid-stamp mb-2 rounded-full bg-emerald-500 px-6 py-1.5 text-2xl font-black sm:text-4xl">🎉 물리쳤다!</div>}
-              {clear && st?.escaped && <div className="raid-stamp mb-2 rounded-full bg-white/20 px-6 py-1.5 text-2xl font-black sm:text-4xl">💨 도망갔어요…</div>}
+              {clear && st?.defeated && <div className="raid-stamp rk-title relative z-[2] mb-2 text-4xl sm:text-6xl">물리쳤다!</div>}
+              {clear && st?.escaped && <div className="raid-stamp rk-display relative z-[2] mb-2 text-3xl text-white/75 sm:text-5xl">도망갔어요…</div>}
               <HpBar hp={hp} maxHp={boss.maxHp} className="h-10 w-full text-xl sm:h-14 sm:text-2xl" />
               <p className="mt-2 text-base font-bold text-white/70 sm:text-xl">
                 {waiting ? '⏱ 시간 끝! 마지막 공격을 세는 중…' : fighting ? `우리 반이 맞힌 문제 ${list.reduce((n, p) => n + (p.s || 0), 0)}개 · 준 피해 ${boss.maxHp - hp}` : clear && st ? `준 피해 ${st.dealt} · 걸린 시간 ${mmss(st.usedSecs || 0)}` : '곧 시작해요'}
@@ -449,8 +449,8 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack 
             {/* 우리 반 공격대 */}
             <section className="flex min-h-0 flex-col">
               <div className="flex items-center gap-2">
-                <span className="text-lg font-black text-amber-200 sm:text-2xl">⚔️ 우리 반 공격대</span>
-                <span className="text-sm font-bold text-white/50 sm:text-base">맞힐 때마다 공격! · 에너지를 모아 스킬 ✨</span>
+                <span className="rk-display text-xl text-amber-200 sm:text-3xl"><Ico name="sword" /> 우리 반 공격대</span>
+                <span className="text-sm font-bold text-white/50 sm:text-base">맞힐 때마다 공격! · 에너지를 모아 스킬!</span>
               </div>
               <div className={`mt-2 grid gap-1.5 ${cols}`}>
                 {list.map((p) => {
@@ -462,7 +462,7 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack 
                       small={list.length > 30}
                       dim={d === 0}
                       ready={fighting && (p.e || 0) >= ENERGY_MAX}
-                      value={d > 0 ? `${medals[p.id] ? medal(medals[p.id]) : '⚔️'} ${d}` : null}
+                      value={d > 0 ? <>{medals[p.id] ? <Medal rank={medals[p.id]} /> : <Ico name="sword" scale={1} />} {d}</> : null}
                       innerRef={(el) => {
                         if (el) tiles.current[p.id] = el
                         else delete tiles.current[p.id]
@@ -477,20 +477,20 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack 
 
               {clear && st && list.length > 18 && (st.top || []).length > 0 && (
                 <p className="mt-1 flex items-center justify-center gap-4 truncate rounded-2xl bg-white/10 px-3 py-1.5 text-base font-black sm:text-xl" data-testid="raid-top">
-                  <span className="text-amber-200">🏅 이번 보스 공격왕</span>
-                  {st.top.slice(0, 3).map((p) => <span key={p.id}>{medal(p.rank)} {p.name} <span className="text-amber-200">{p.score}</span></span>)}
+                  <span className="text-amber-200"><Ico name="crown" /> 이번 보스 공격왕</span>
+                  {st.top.slice(0, 3).map((p) => <span key={p.id}><Medal rank={p.rank} /> {p.name} <span className="text-amber-200">{p.score}</span></span>)}
                 </p>
               )}
               {clear && st && list.length <= 18 && (
-                <div className="mt-2 rounded-3xl bg-white/10 p-3">
-                  <div className="text-center text-lg font-black text-amber-200 sm:text-2xl">🏅 이번 보스 공격왕</div>
+                <div className="mt-2 rk-panel-flat p-3">
+                  <div className="text-center text-lg font-black text-amber-200 sm:text-2xl"><Ico name="crown" /> 이번 보스 공격왕</div>
                   <ol className="mt-2 grid gap-1.5 sm:grid-cols-2">
                     {(st.top || []).map((p) => (
                       <li key={p.id} className={`flex items-center gap-2 rounded-xl px-3 py-1.5 text-base font-black sm:text-xl ${p.rank <= 3 ? 'bg-amber-300 text-amber-950' : 'bg-white/90 text-[#1b1440]'}`}>
-                        <span className="w-11 shrink-0 text-center">{medal(p.rank)}</span>
+                        <span className="w-11 shrink-0 text-center"><Medal rank={p.rank} /></span>
                         <span><HeroArt p={p} scale={1.5} /></span>
                         <span className="min-w-0 flex-1 truncate">{p.name}</span>
-                        <span className="shrink-0">⚔️ {p.score}</span>
+                        <span className="shrink-0"><Ico name="sword" /> {p.score}</span>
                       </li>
                     ))}
                   </ol>
@@ -502,16 +502,16 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack 
                 {fighting && <span className="px-4 py-2 text-base font-bold text-white/60 sm:text-lg">문제는 각자 기기에 나와요. 자기 속도로 풀어요.</span>}
                 {clear && more && (
                   <>
-                    <p className="w-full text-center text-base font-black text-amber-200 sm:text-xl" data-testid="raid-shop-open">🛒 상점이 열렸어요! 각자 기기에서 모은 포인트로 무기를 사요</p>
-                    <button onClick={startBoss} disabled={busy} className="rounded-2xl bg-amber-400 px-8 py-3 text-xl font-black text-amber-950 shadow-lg disabled:opacity-50">
+                    <p className="w-full text-center text-base font-black text-amber-200 sm:text-xl" data-testid="raid-shop-open"><Ico name="chest" /> 상점이 열렸어요! 각자 기기에서 모은 포인트로 무기를 사요</p>
+                    <button onClick={startBoss} disabled={busy} className="rk-btn px-8 py-3 text-xl">
                       다음 보스 ▶{nextIn != null ? ` ${Math.max(0, nextIn)}` : ''}
                     </button>
-                    {nextIn != null && <button onClick={() => setNextIn(null)} className="rounded-2xl bg-white/10 px-4 py-3 text-sm font-bold text-white/70 hover:bg-white/20">⏸ 잠깐 멈추기</button>}
-                    <button onClick={finish} disabled={busy} className="rounded-2xl bg-white/10 px-4 py-3 text-sm font-bold text-white/70 hover:bg-white/20">여기서 끝내기</button>
+                    {nextIn != null && <button onClick={() => setNextIn(null)} className="rk-ghost px-4 py-3 text-sm font-bold text-white/70">⏸ 잠깐 멈추기</button>}
+                    <button onClick={finish} disabled={busy} className="rk-ghost px-4 py-3 text-sm font-bold text-white/70">여기서 끝내기</button>
                   </>
                 )}
                 {clear && !more && (
-                  <button onClick={finish} disabled={busy} className="rounded-2xl bg-amber-400 px-8 py-3 text-xl font-black text-amber-950 shadow-lg disabled:opacity-50">🏆 결과 보기</button>
+                  <button onClick={finish} disabled={busy} className="rk-btn px-8 py-3 text-xl"><Ico name="crown" /> 결과 보기</button>
                 )}
               </div>
             </section>

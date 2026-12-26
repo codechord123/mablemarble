@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { bossArtUrl } from '../../raid/raidArt.jsx'
 
-// 블록 3D 보스 — 교실 TV와, 화면이 넓은 학생 기기(lite)에서 쓴다. three.js 장면(raid/boss3d.js)은 필요할 때 따로 불러온다.
-// 못 쓰는 기기(WebGL 없음·움직임 줄이기·너무 느림)이거나 선생님이 끄면 useBoss3d()가 null — 그때는 예전 픽셀 그림을 보여 준다.
+// 3D 보스 — 교실 TV와, 화면이 넓은 학생 기기(lite)에서 쓴다. three.js 장면(raid/boss3d.js)은 필요할 때 따로 불러온다.
+// 못 쓰는 기기(WebGL 없음·움직임 줄이기·너무 느림)이거나 선생님이 끄면 useBoss3d()가 null — 그때는 미리 뽑아 둔 2D 그림을 보여 준다.
 const KEY = 'boomarble_raid3d' // 'on'(직접 켬) | 'off'(직접 끔) | 없음(알아서)
 const SLOW = 'boomarble_raid3d_slow'
 
@@ -92,22 +91,22 @@ export const hitBoss3d = (special, color = null) => {
 }
 
 // 3D 보스 한 칸. 부모는 relative이고 크기가 있어야 한다.
-// scene: 'intro'(등장 장면 — 블록이 모여 보스가 된다) · 'stage'(전투 칸)
-// state: idle · rage · hit · laugh · down(산산조각) · away(도망). frac: 남은 체력(0~1)
+// scene: 'intro'(등장 장면 — 보스가 땅에서 솟아오른다) · 'stage'(전투 칸)
+// state: idle · rage · hit · laugh · down(쓰러짐) · away(도망). frac: 남은 체력(0~1)
 export default function Boss3D({ api: three, boss, bossKey, state = 'idle', frac = 1, scene = 'stage', say = '' }) {
   const hostRef = useRef(null)
   const intro = scene === 'intro'
   const key = `${bossKey ?? boss.index}:${boss.art}`
   useEffect(() => {
     const host = hostRef.current
-    three.attach(host, intro ? { priority: 2, span: 5.6 } : { priority: 1, span: 4.3 })
+    three.attach(host, intro ? { priority: 2, wide: 1.25 } : { priority: 1, wide: 1 })
     return () => three.detach(host)
   }, [three, intro])
   const now = useRef({ frac, state })
   now.current = { frac, state }
   useEffect(() => {
     let alive = true
-    Promise.resolve(three.setBoss(key, { art: boss.art, url: bossArtUrl(boss), enter: intro ? 'assemble' : 'pop', frac })).then(() => {
+    Promise.resolve(three.setBoss(key, { boss, enter: intro ? 'rise' : 'pop', frac })).then(() => {
       if (alive) apply(three, now.current)
     })
     return () => {
@@ -122,7 +121,7 @@ export default function Boss3D({ api: three, boss, bossKey, state = 'idle', frac
     if (say && !intro && state !== 'down' && state !== 'away') three.roar()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [say])
-  return <div ref={hostRef} className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true" data-raid3d={scene} />
+  return <div ref={hostRef} className={`pointer-events-none absolute inset-0 overflow-hidden ${intro ? 'rk-scene-full' : 'rk-scene'}`} aria-hidden="true" data-raid3d={scene} />
 }
 
 function apply(three, { frac, state }) {

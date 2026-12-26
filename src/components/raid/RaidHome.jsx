@@ -3,7 +3,9 @@ import { useAccount } from '../../account/store.js'
 import { readSaved, HOST_KEY, JOIN_KEY } from '../../raid/raidStore.js'
 import { holdMusic } from '../../utils/bgm.js'
 import { preloadRaidAudio } from '../../raid/raidAudio.js'
-import { BossArt } from '../../raid/raidArt.jsx'
+import { BossArt, Ico } from '../../raid/raidArt.jsx'
+import '@fontsource/black-han-sans/korean-400.css'
+import '@fontsource/black-han-sans/latin-400.css'
 import RaidHost from './RaidHost.jsx'
 import RaidPlayer from './RaidPlayer.jsx'
 
@@ -25,18 +27,18 @@ export default function RaidHome({ onBack }) {
   return (
     <div className="raid-bg flex min-h-[100dvh] flex-col items-center justify-center px-5 py-8 text-white">
       <div className="w-full max-w-md text-center">
-        <div className="raid-boss raid-boss-idle text-[9rem] leading-none"><BossArt boss={{ art: 'dragon' }} /></div>
-        <h1 className="mt-2 text-3xl font-black">반 전체 보스전</h1>
+        <div className="raid-boss raid-boss-idle text-[13rem] leading-none"><BossArt boss={{ art: 'lich_king' }} /></div>
+        <h1 className="rk-title mt-2 text-5xl">반 전체 보스전</h1>
         <p className="mt-2 text-sm font-semibold leading-relaxed text-white/70">
           반 전체가 공격대가 되어 보스를 쓰러뜨려요. 문제를 맞힐 때마다 보스 체력이 깎여요. 틀려도 탈락은 없어요.
         </p>
-        <button onClick={() => setMode('play')} className="mt-6 w-full rounded-2xl bg-amber-400 py-4 text-xl font-black text-amber-950 shadow-lg active:scale-[0.99]">
-          ⚔️ 번호로 들어가기
+        <button onClick={() => setMode('play')} className="rk-btn mt-6 w-full py-4 text-xl">
+          <Ico name="sword" /> 번호로 들어가기
           <span className="block text-xs font-bold opacity-80">TV에 나온 번호 4자리</span>
         </button>
         {canHost && (
-          <button onClick={() => setMode('host')} className="mt-3 w-full rounded-2xl bg-white/15 py-4 text-lg font-black shadow-lg hover:bg-white/25 active:scale-[0.99]">
-            📺 TV에 보스전 열기 (선생님)
+          <button onClick={() => setMode('host')} className="rk-btn rk-btn-dark mt-3 w-full py-4 text-lg">
+            TV에 보스전 열기 (선생님)
             <span className="block text-xs font-bold opacity-80">{hosting ? `하던 보스전이 있어요 (번호 ${hosting.code})` : '단원을 고르고 방 번호를 띄워요'}</span>
           </button>
         )}

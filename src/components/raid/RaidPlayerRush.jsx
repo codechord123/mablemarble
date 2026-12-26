@@ -9,14 +9,14 @@ import { rushNext, rushAnswer, castSkill, answerText, stunMs, readLockMs, ENERGY
 import { subscribeRaid, saveProgress, isGone, timed } from '../../raid/raidStore.js'
 import { heroOf } from '../../data/raidHeroes.js'
 import { flyEmoji, popText, spark, flashScreen, buzz } from '../../raid/raidFx.js'
-import { BossArt, HeroArt, shotOf } from '../../raid/raidArt.jsx'
+import { BossArt, HeroArt, shotOf, Ico } from '../../raid/raidArt.jsx'
 import { raidSfx } from '../../raid/raidAudio.js'
 import { noteAnswer, pendingPoints } from '../../raid/raidNotes.js'
 import { useWallet, armsOf, loadWallet, sendNotes, buyWeapon } from '../../raid/raidWallet.js'
 import { buyArm, guestArms } from '../../utils/raidArms.js'
 import { bestWeapon, weaponById } from '../../data/raidWeapons.js'
 import { useAccount } from '../../account/store.js'
-import { HpBar, Boss, PlayerEnd, medal, introTitle } from './raidUi.jsx'
+import { HpBar, Boss, PlayerEnd, Medal, introTitle } from './raidUi.jsx'
 import { useBoss3d, hitBoss3d } from './Boss3D.jsx'
 import BossStage, { useWide } from './BossStage.jsx'
 import Toggle3D from './Toggle3D.jsx'
@@ -59,7 +59,7 @@ function CutIn({ hero, self, className = '' }) {
     <div className={`pointer-events-none z-[61] ${className}`} data-testid="raid-cutin" aria-live="polite">
       <div className="raid-cutin flex h-36 items-center justify-center overflow-hidden" style={{ background: `linear-gradient(90deg, transparent, ${hero.color} 14%, #1b1440 50%, ${hero.color} 86%, transparent)` }}>
         <div className="raid-cutin-hero flex items-center gap-3">
-          <span className="text-7xl leading-none sm:text-8xl"><HeroArt p={self} scale={1.2} /></span>
+          <span className="text-7xl leading-none sm:text-8xl"><HeroArt p={self} full scale={1.5} /></span>
           <span className="whitespace-nowrap text-3xl font-black text-white sm:text-4xl" style={{ textShadow: '0 3px 0 #000' }}>{hero.special}!</span>
         </div>
       </div>
@@ -358,7 +358,7 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
   if (!raid)
     return (
       <div className="raid-bg grid min-h-[100dvh] place-items-center text-white">
-        <div className="text-5xl">⚔️</div>
+        <div className="text-5xl"><Ico name="sword" /></div>
       </div>
     )
 
@@ -374,9 +374,9 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
   const wrongItems = phase === 'end' ? Object.entries(stats.x || {}).filter(([i]) => questions[i]).map(([i, n]) => ({ q: questions[i], mine: wrongPick[i] ?? null, n })) : []
   const skillBar = <SkillBar hero={hero} stats={stats} ready={ready} disabled={!open || hpShown <= 0} onUse={castNow} wide={wide} />
   const shop = (note = '') => <WeaponShop hero={hero} arms={arms} state={wallet.state} guest={!me} onBuy={buy} onReload={() => loadWallet(me).catch(() => {})} note={note} />
-  const coin = <span className="shrink-0 text-amber-200" data-testid="raid-coin">💰 {arms ? arms.pts : stats.pt}</span>
+  const coin = <span className="shrink-0 text-amber-200" data-testid="raid-coin"><Ico name="coin" /> {arms ? arms.pts : stats.pt}</span>
   const timer = (
-    <span className="shrink-0 text-2xl font-black tabular-nums lg:text-4xl" style={{ color: fighting && left > 0 && left <= 10 ? '#fb7185' : '#fde68a' }} data-testid="raid-left">
+    <span className={`shrink-0 text-2xl lg:text-4xl ${fighting ? `rk-timer px-2.5 py-0.5 ${left > 0 && left <= 10 ? 'rk-timer-low' : ''}` : ''}`} data-testid="raid-left">
       {fighting ? (left > 0 ? mmss(Math.ceil(left)) : '끝') : ''}
     </span>
   )
@@ -384,9 +384,9 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
   return (
     <div className={`raid-bg flex min-h-[100dvh] flex-col text-white ${fightView ? 'lg:h-[100dvh] lg:overflow-hidden' : ''}`}>
       <header className="flex shrink-0 items-center gap-2 px-4 py-3 lg:py-2">
-        <span className="shrink-0 whitespace-nowrap text-lg font-black">⚔️ {code}</span>
+        <span className="rk-display shrink-0 whitespace-nowrap text-xl text-amber-200"><Ico name="sword" /> {code}</span>
         <span className="min-w-0 truncate text-sm font-bold text-white/70"><HeroArt p={self} scale={1.5} /> {self.name}</span>
-        <span ref={scoreEl} className="ml-auto shrink-0 rounded-full bg-amber-400/20 px-2.5 py-1 text-sm font-black text-amber-200" data-testid="raid-score">⚔️ {stats.d}</span>
+        <span ref={scoreEl} className="ml-auto shrink-0 rounded-full bg-amber-400/20 px-2.5 py-1 text-sm font-black text-amber-200" data-testid="raid-score"><Ico name="sword" /> {stats.d}</span>
         {wide && <span className="shrink-0 rounded-full bg-amber-400/20 px-2.5 py-1 text-sm font-black">{coin}</span>}
         {stats.k >= 2 && <span className="shrink-0 rounded-full bg-rose-500/30 px-2.5 py-1 text-sm font-black text-rose-100">🔥 {stats.k}연속</span>}
         {wide && <Toggle3D lite />}
@@ -399,8 +399,8 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
       <main className="flex min-h-0 flex-1 flex-col px-4 pb-6 lg:pb-4">
         {phase === 'lobby' && (
           <div className="flex flex-1 flex-col items-center justify-center text-center">
-            <div className="raid-boss-idle text-7xl"><HeroArt p={self} scale={1.4} /></div>
-            <p className="mt-3 text-2xl font-black">{hero.name} 입장 완료!</p>
+            <div className="raid-boss-idle text-7xl"><HeroArt p={self} full scale={1.9} /></div>
+            <p className="rk-display mt-3 text-3xl">{hero.name} 입장 완료!</p>
             <p className="mt-1 font-bold text-white/70">TV를 보세요. 곧 보스가 나타나요.</p>
             <HowTo hero={hero} />
             {me && <div className="mt-4 w-full max-w-2xl">{shop()}</div>}
@@ -433,21 +433,21 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
                 artKey={phase === 'clear' ? 'end' : `${bossIndex}:${hitKey}`}
                 bossEl={bossEl}
                 intro={phase === 'intro' ? introTitle(boss) : ''}
-                badge={<>이번 보스 ⚔️ {mineHere}{weapon && <> · <WeaponCharge weapon={weapon} right={stats.s} /></>}</>}
+                badge={<>이번 보스 <Ico name="sword" /> {mineHere}{weapon && <> · <WeaponCharge weapon={weapon} right={stats.s} /></>}</>}
                 over={cutin && <CutIn key={cutin.key} hero={hero} self={self} className="absolute inset-x-0 top-[32%]" />}
               >
                 <div className="mt-2 shrink-0">{skillBar}</div>
               </BossStage>
             ) : (
               <div>
-                <div className="flex items-center gap-3 rounded-2xl bg-black/25 px-3 py-2">
+                <div className="flex items-center gap-3 rk-panel-flat px-3 py-2">
                   <div ref={bossEl}>
                     <Boss key={phase === 'clear' ? 'end' : hitKey} boss={boss} state={phase !== 'clear' && hitKey > 0 ? 'hit' : bossState} className="text-6xl sm:text-8xl" />
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-sm font-black sm:text-lg">{boss.name} <span className="font-bold text-white/50">{boss.index + 1}번째</span></div>
                     <HpBar hp={phase === 'clear' ? boss.hp : hpShown} maxHp={boss.maxHp} className="mt-1 h-5 text-sm sm:h-7 sm:text-base" />
-                    <div className="mt-1 flex flex-wrap items-center gap-x-2 text-xs font-black text-amber-200"><span>⚔️ {mineHere}</span> {coin} <WeaponCharge weapon={weapon} right={stats.s} /></div>
+                    <div className="mt-1 flex flex-wrap items-center gap-x-2 text-xs font-black text-amber-200"><span><Ico name="sword" /> {mineHere}</span> {coin} <WeaponCharge weapon={weapon} right={stats.s} /></div>
                   </div>
                   {timer}
                 </div>
@@ -468,7 +468,7 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
               )}
               {fighting && open && q && !resting && (
                 <>
-                  <div ref={cardEl} className="mt-3 rounded-2xl bg-white p-4 text-slate-900 lg:mt-0 lg:p-5" data-testid="raid-question" data-qid={q.id}>
+                  <div ref={cardEl} className="mt-3 rk-paper p-4 lg:mt-0 lg:p-5" data-testid="raid-question" data-qid={q.id}>
                     <div className={q.figure ? 'items-center gap-4 sm:grid sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]' : ''}>
                       {q.figure && (
                         <div className="mb-2 grid place-items-center sm:mb-0">
@@ -476,8 +476,8 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
                         </div>
                       )}
                       <div className="text-xl font-extrabold leading-snug break-keep sm:text-2xl">
-                        {cur.retry && <span className="mr-1.5 inline-block whitespace-nowrap rounded-full bg-violet-100 px-2 py-0.5 align-middle text-xs font-black leading-normal text-violet-700" data-testid="raid-retry">🔁 아까 틀린 문제 💰+1</span>}
-                        {(q.difficulty || 1) >= 3 && <span className="mr-1.5 inline-block whitespace-nowrap rounded-full bg-rose-100 px-2 py-0.5 align-middle text-xs font-black leading-normal text-rose-600">어려운 문제 ⚔️×2</span>}
+                        {cur.retry && <span className="mr-1.5 inline-block whitespace-nowrap rounded-full bg-violet-100 px-2 py-0.5 align-middle text-xs font-black leading-normal text-violet-700" data-testid="raid-retry">🔁 아까 틀린 문제 <Ico name="coin" />+1</span>}
+                        {(q.difficulty || 1) >= 3 && <span className="mr-1.5 inline-block whitespace-nowrap rounded-full bg-rose-100 px-2 py-0.5 align-middle text-xs font-black leading-normal text-rose-600">어려운 문제 <Ico name="sword" />×2</span>}
                         <MathText>{q.question}</MathText>
                       </div>
                     </div>
@@ -494,7 +494,7 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
                             key={i}
                             onClick={() => answer(i)}
                             disabled={choiceOff}
-                            className={`flex min-h-[3.75rem] items-center gap-3 rounded-2xl px-4 text-left shadow-lg transition active:scale-[0.98] ${mine ? 'ring-[5px] ring-inset ring-white' : ''} ${result && !right && !mine ? 'opacity-35' : ''} ${!result && lockLeft > 0 ? 'opacity-60' : ''}`}
+                            className={`rk-choice flex min-h-[3.75rem] items-center gap-3 rounded-2xl px-4 text-left transition ${mine ? 'ring-[5px] ring-inset ring-white' : ''} ${result && !right && !mine ? 'opacity-35' : ''} ${!result && lockLeft > 0 ? 'opacity-60' : ''}`}
                             style={{ background: CHOICE_BG[i % CHOICE_BG.length] }}
                           >
                             <span className="text-2xl font-black">{CIRCLED[i]}</span>
@@ -518,7 +518,7 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
                             onClick={() => answer(i)}
                             disabled={choiceOff}
                             aria-label={i === 0 ? 'O' : 'X'}
-                            className={`relative grid place-items-center rounded-2xl text-6xl shadow-lg transition active:scale-[0.98] ${showAnswer ? 'min-h-[5rem]' : 'min-h-[7rem] lg:min-h-[10rem]'} ${mine ? 'ring-[5px] ring-inset ring-white' : ''} ${result && !right && !mine ? 'opacity-35' : ''} ${!result && lockLeft > 0 ? 'opacity-60' : ''}`}
+                            className={`rk-choice relative grid place-items-center rounded-2xl text-6xl transition ${showAnswer ? 'min-h-[5rem]' : 'min-h-[7rem] lg:min-h-[10rem]'} ${mine ? 'ring-[5px] ring-inset ring-white' : ''} ${result && !right && !mine ? 'opacity-35' : ''} ${!result && lockLeft > 0 ? 'opacity-60' : ''}`}
                             style={{ background: CHOICE_BG[i] }}
                           >
                             {c}
@@ -531,7 +531,7 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
                   )}
 
                   {q.type === 'short_answer' && !result && (
-                    <div className="mt-3 rounded-2xl bg-white p-3 text-slate-900">
+                    <div className="mt-3 rk-paper p-3">
                       {inputMode === 'text' ? (
                         <input
                           value={text}
@@ -546,8 +546,8 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
                       ) : (
                         <FractionInput key={`${cur.idx}:${stats.t}:${inputMode}`} mode={inputMode} onValueChange={(str, valid) => setDraft({ str, valid })} onEnter={() => typed?.valid && answer(typed.str)} />
                       )}
-                      <button onClick={() => typed?.valid && answer(typed.str)} disabled={!typed?.valid} className="mt-3 w-full rounded-2xl bg-amber-400 py-3.5 text-xl font-black text-amber-950 shadow disabled:opacity-40">
-                        {hero.weapon} 공격!
+                      <button onClick={() => typed?.valid && answer(typed.str)} disabled={!typed?.valid} className="rk-btn mt-3 w-full py-3.5 text-xl">
+                        <Ico name="sword" /> 공격!
                       </button>
                     </div>
                   )}
@@ -558,7 +558,7 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
 
                   {result?.ok && (
                     <p className="raid-pop mt-4 rounded-2xl bg-emerald-500/30 px-4 py-3 text-center text-xl font-black text-emerald-100" data-testid="raid-result">
-                      {result.retry ? '🔁 이번엔 맞혔어요!' : '⭕ 정답!'} 보스에게 −{result.damage} <span className="whitespace-nowrap text-amber-200">💰 +{result.points}</span>
+                      {result.retry ? '🔁 이번엔 맞혔어요!' : '⭕ 정답!'} 보스에게 −{result.damage} <span className="whitespace-nowrap text-amber-200"><Ico name="coin" /> +{result.points}</span>
                       {(result.power > 0 || result.arm > 0) && <span className="block text-sm">{[result.power > 0 && `${hero.special} +${result.power}`, result.arm > 0 && weapon && `${weapon.name} +${result.arm}`].filter(Boolean).join(' · ')}</span>}
                     </p>
                   )}
@@ -570,9 +570,9 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
                           정답: <MathText>{answerText(q)}</MathText>
                           {q.type === 'short_answer' && pick != null && <span className="ml-3 text-sm font-bold text-slate-500">내가 쓴 답: <MathText>{String(pick)}</MathText></span>}
                         </p>
-                        {q.explanation && <p className="mt-1.5 border-t border-slate-200 pt-2 text-base font-bold leading-relaxed text-slate-700">💡 <MathText>{q.explanation}</MathText></p>}
+                        {q.explanation && <p className="mt-1.5 border-t border-slate-200 pt-2 text-base font-bold leading-relaxed text-slate-700"><Ico name="scroll" /> <MathText>{q.explanation}</MathText></p>}
                       </div>
-                      <button onClick={next} disabled={stunLeft > 0} className="w-full rounded-2xl bg-amber-400 py-3.5 text-xl font-black text-amber-950 shadow disabled:opacity-50" data-testid="raid-next">
+                      <button onClick={next} disabled={stunLeft > 0} className="rk-btn w-full py-3.5 text-xl" data-testid="raid-next">
                         {stunLeft > 0 ? `풀이를 읽어요… ${Math.ceil(stunLeft / 1000)}` : '다음 문제 ▶'}
                       </button>
                     </div>
@@ -591,21 +591,21 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
               {phase === 'clear' && st && (
                 <div className="mt-4 space-y-2 text-center lg:mt-0" data-testid="raid-clear">
                   <p className={`raid-stamp rounded-2xl px-4 py-4 text-2xl font-black ${st.defeated ? 'bg-emerald-500/30 text-emerald-100' : 'bg-white/10 text-white/80'}`}>
-                    {st.defeated ? `🎉 ${boss.name} 물리쳤다!` : `💨 ${boss.name} 도망갔어요…`}
+                    {st.defeated ? `${boss.name} 물리쳤다!` : `${boss.name} 도망갔어요…`}
                   </p>
                   <p className="rounded-2xl bg-white px-4 py-3 text-lg font-black text-[#1b1440]">
-                    이번 보스에게 내가 준 피해 <span className="text-rose-600">⚔️ {mineHere}</span>
+                    이번 보스에게 내가 준 피해 <span className="text-rose-600"><Ico name="sword" /> {mineHere}</span>
                   </p>
                   {(me || st.more !== false) && shop(st.more === false ? '' : '다음 보스가 나오면 상점이 닫혀요.')}
                   {(st.top || []).length > 0 && (
                     <ol className="space-y-1 text-left">
-                      <li className="text-center text-sm font-black text-amber-200">🏅 이번 보스 공격왕</li>
+                      <li className="text-center text-sm font-black text-amber-200"><Ico name="crown" /> 이번 보스 공격왕</li>
                       {st.top.map((p) => (
                         <li key={p.id} className={`flex items-center gap-2 rounded-xl px-3 py-1.5 text-sm font-bold ${p.id === pid ? 'bg-amber-300 text-amber-950' : 'bg-white/10'}`}>
-                          <span className="w-9 shrink-0 text-center font-black">{medal(p.rank)}</span>
+                          <span className="w-9 shrink-0 text-center font-black"><Medal rank={p.rank} /></span>
                           <span><HeroArt p={p} scale={1.5} /></span>
                           <span className="min-w-0 flex-1 truncate font-black">{p.name}</span>
-                          <span className="shrink-0 font-black">⚔️ {p.score}</span>
+                          <span className="shrink-0 font-black"><Ico name="sword" /> {p.score}</span>
                         </li>
                       ))}
                     </ol>
@@ -628,12 +628,12 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
 function HowTo({ hero }) {
   return (
     <ul className="mx-auto mt-5 w-fit space-y-1.5 rounded-2xl bg-white/10 px-5 py-4 text-left text-sm font-bold text-white/85 lg:text-lg">
-      <li>⚔️ 문제를 맞히면 바로 보스를 공격해요</li>
-      <li>🏃 내 속도로 풀어요. 많이 풀수록 많이 공격해요</li>
-      <li>⚡ 맞히면 에너지가 1칸, 3번 연속이면 1칸 더 차요</li>
-      <li>✨ 5칸이 차면 스킬 <b className="text-amber-200">{hero.special}</b>! {hero.skill.text}</li>
-      <li>💰 맞히면 포인트! 보스를 잡고 나면 상점에서 무기를 사요</li>
-      <li>💡 틀리면 풀이를 봐요. 그 문제는 조금 뒤에 한 번 더 나와요</li>
+      <li><Ico name="sword" /> 문제를 맞히면 바로 보스를 공격해요</li>
+      <li><Ico name="shield" /> 내 속도로 풀어요. 많이 풀수록 많이 공격해요</li>
+      <li><Ico name="gem" /> 맞히면 에너지가 1칸, 3번 연속이면 1칸 더 차요</li>
+      <li><Ico name="gem" /> 5칸이 차면 스킬 <b className="text-amber-200">{hero.special}</b>! {hero.skill.text}</li>
+      <li><Ico name="coin" /> 맞히면 포인트! 보스를 잡고 나면 상점에서 무기를 사요</li>
+      <li><Ico name="scroll" /> 틀리면 풀이를 봐요. 그 문제는 조금 뒤에 한 번 더 나와요</li>
     </ul>
   )
 }
@@ -644,14 +644,14 @@ function SkillBar({ hero, stats, ready, disabled, onUse, wide }) {
   const fx = fxText(stats.fx)
   return (
     <div className="flex items-stretch gap-2" data-testid="raid-skill">
-      <div className="flex min-w-0 flex-1 flex-col justify-center rounded-2xl bg-black/30 px-3 py-2">
+      <div className="flex min-w-0 flex-1 flex-col justify-center rk-panel-flat px-3 py-2">
         <div className="flex items-center gap-1.5" role="img" aria-label={`에너지 ${e}칸`}>
-          <span className="text-sm">⚡</span>
+          <span className="text-sm"><Ico name="gem" /></span>
           {Array.from({ length: ENERGY_MAX }, (_, i) => (
-            <span key={`${i}:${i < e}`} className={`${wide ? 'h-4' : 'h-3'} flex-1 rounded-full ${i < e ? 'raid-pip-on bg-amber-300' : 'bg-white/15'}`} />
+            <span key={`${i}:${i < e}`} className={`${wide ? 'h-4' : 'h-3'} flex-1 rk-pip ${i < e ? 'raid-pip-on rk-pip-on' : ''}`} />
           ))}
         </div>
-        <p className={`mt-1 truncate font-bold ${wide ? 'text-sm' : 'text-[11px]'} ${fx ? 'text-emerald-200' : 'text-white/70'}`} data-testid="raid-fx">{fx ? `✨ ${fx}` : hero.skill.text}</p>
+        <p className={`mt-1 truncate font-bold ${wide ? 'text-sm' : 'text-[11px]'} ${fx ? 'text-emerald-200' : 'text-white/70'}`} data-testid="raid-fx">{fx ? `${fx}` : hero.skill.text}</p>
       </div>
       <button
         type="button"
@@ -661,7 +661,7 @@ function SkillBar({ hero, stats, ready, disabled, onUse, wide }) {
         style={ready ? { background: `linear-gradient(135deg, ${hero.color}, #1b1440)`, textShadow: '0 1px 3px #000' } : undefined}
         data-testid="raid-skill-use"
       >
-        {ready ? '✨ ' : ''}{hero.special}
+        {hero.special}
         <span className="block text-xs font-bold opacity-90">{ready ? '눌러서 쓰기!' : `${e} / ${ENERGY_MAX}`}</span>
       </button>
     </div>
@@ -690,7 +690,7 @@ function PrevWhy({ prev }) {
   return (
     <div className="mt-3 rounded-2xl bg-white/10 text-left" data-testid="raid-prev">
       <button type="button" onClick={flip} aria-expanded={open} className="flex w-full items-center justify-between px-4 py-2.5 text-sm font-black text-amber-100 lg:text-base">
-        <span>💡 앞 문제 풀이 {ok ? '⭕' : '❌'}</span>
+        <span><Ico name="scroll" /> 앞 문제 풀이 {ok ? '⭕' : '❌'}</span>
         <span className="text-white/60">{open ? '접기 ▲' : '보기 ▼'}</span>
       </button>
       {open && (

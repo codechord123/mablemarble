@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { existsSync } from 'node:fs'
 import { HEROES, heroById, heroOf } from '../src/data/raidHeroes.js'
+import { BOSS_LOOKS, HERO_LOOKS, bossLook, bossLookKey } from '../src/raid/looks.js'
 import { BUNDLED_SETS } from '../src/data/bundledSets.js'
 import {
   pickRaidQuestions, planBosses, pickBosses, bossTiers, BOSS_ROSTER, bossHp, judgeRaid, raidDamage, applyRound, rankRaid, boardAccuracy, raidGrade, publicQuestion, answerText, bossLine, bossTaunt, bossRaging,
@@ -73,7 +74,7 @@ describe('보스전 · 보스 나누기', () => {
     expect(planBosses([]).length).toBe(0)
     covers(planBosses(Array.from({ length: 10 }, (_, i) => q(i))), 10)
   })
-  it('보스는 판마다 다르게 — 한 판 안에서는 겹치지 않고, 뒤로 갈수록 세고, 마지막은 언제나 용', () => {
+  it('보스는 판마다 다르게 — 한 판 안에서는 겹치지 않고, 뒤로 갈수록 세고, 마지막은 언제나 군주', () => {
     expect(bossTiers(1)).toEqual([3])
     expect(bossTiers(3)).toEqual([1, 2, 3])
     expect(bossTiers(6)).toEqual([1, 1, 1, 2, 2, 3])
@@ -86,7 +87,7 @@ describe('보스전 · 보스 나누기', () => {
         expect(new Set(list.map((b) => b.art)).size).toBe(n)
         expect(list.map((b) => b.tier)).toEqual(bossTiers(n))
         expect(list.at(-1).final).toBe(true)
-        expect(list.at(-1).name).toMatch(/룡$/)
+        expect(BOSS_ROSTER.find((b) => b.name === list.at(-1).name).tier).toBe(3)
         expect(list.slice(0, -1).every((b) => !b.final)).toBe(true)
       }
       firsts.add(pickBosses(3, seed)[0].name)
@@ -105,8 +106,17 @@ describe('보스전 · 보스 나누기', () => {
     expect(new Set(BOSS_ROSTER.map((b) => b.name)).size).toBe(BOSS_ROSTER.length)
     expect(new Set(BOSS_ROSTER.map((b) => b.art)).size).toBe(BOSS_ROSTER.length)
     for (const b of BOSS_ROSTER) expect(existsSync(new URL(`../src/assets/raid/art/boss-${b.art}.png`, import.meta.url)), b.art).toBe(true)
+    for (const b of BOSS_ROSTER) expect(BOSS_LOOKS[b.art], b.art).toBeTruthy() // 3D 생김새도 있다
+    expect(Object.keys(BOSS_LOOKS).sort()).toEqual(BOSS_ROSTER.map((b) => b.art).sort())
+    // 예전에 만든 방의 보스(이름이 바뀐 것)는 단계에 맞는 보스로 보인다
+    expect(bossLookKey({ art: 'stone_golem', tier: 1 })).toBe('bone_soldier')
+    expect(bossLookKey({ art: 'fire_dragon', tier: 3 })).toBe('bone_king')
+    expect(bossLookKey({ art: 'lich_king', tier: 3 })).toBe('lich_king')
+    expect(bossLook({ art: 'lich_king', tier: 3 }).scale).toBeGreaterThan(bossLook({ art: 'bone_soldier', tier: 1 }).scale)
     for (const h of HEROES) {
+      expect(HERO_LOOKS[h.id], h.id).toBeTruthy()
       expect(existsSync(new URL(`../src/assets/raid/art/hero-${h.art}.png`, import.meta.url)), h.art).toBe(true)
+      expect(existsSync(new URL(`../src/assets/raid/art/face-${h.art}.png`, import.meta.url)), h.art).toBe(true)
       expect(existsSync(new URL(`../src/assets/raid/art/shot-${h.shot}.png`, import.meta.url)), h.shot).toBe(true)
     }
     expect(new Set(HEROES.map((h) => h.id)).size).toBe(HEROES.length)

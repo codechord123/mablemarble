@@ -1,8 +1,8 @@
-// 블록 3D 보스 — three.js 장면. Boss3D.jsx가 필요할 때만 불러온다.
+// 보스전 3D 장면 — three.js. Boss3D.jsx가 필요할 때만 불러온다.
+// 횃불이 켜진 던전 한가운데에 보스(raid/actors.js가 조립한 3D 캐릭터)가 서 있다.
+// · 등장: 땅에서 솟아오른다(사람 모습 보스는 뛰어내린다)   · 맞으면: 하얗게 번쩍이고 뒤로 밀리며 불꽃이 튄다
+// · 체력이 줄면: 방패, 투구가 차례로 날아간다              · 쓰러지면: 넘어진 뒤 빛 조각이 되어 흩어진다
 // 교실 TV에서는 그림자까지, 학생 기기(lite)에서는 가볍게(그림자 없이, 1초에 30번까지) 그린다.
-// 픽셀 그림의 점마다 정육면체를 세워 보스를 만들고(voxel.js), 돌 무대·조명·불꽃을 더한다.
-// · 등장: 흩어진 블록이 소용돌이치며 모여 보스가 된다   · 맞으면: 하얗게 번쩍이고 뒤로 밀리며 파편이 튄다
-// · 체력이 줄면: 바깥쪽 블록부터 떨어져 나간다          · 쓰러지면: 산산조각 난다
 // WebGL 캔버스는 하나만 만들어 두고, 화면에 보이는 칸으로 옮겨 붙인다(등장 장면 → 전투 칸).
 import {
   ACESFilmicToneMapping,
@@ -11,42 +11,42 @@ import {
   BufferAttribute,
   BufferGeometry,
   CanvasTexture,
+  CircleGeometry,
   Color,
   DirectionalLight,
   DynamicDrawUsage,
+  Fog,
   Group,
   HemisphereLight,
   InstancedMesh,
   Mesh,
   MeshBasicMaterial,
-  MeshStandardMaterial,
   Object3D,
   PCFSoftShadowMap,
   PerspectiveCamera,
+  PlaneGeometry,
   PointLight,
   Points,
   PointsMaterial,
   RingGeometry,
   Scene,
-  SRGBColorSpace,
+  Sprite,
+  SpriteMaterial,
   Vector3,
   WebGLRenderer,
 } from 'three'
-import { buildVoxels } from './voxel.js'
+import { loadModel, makeActor } from './actors.js'
+import { bossLook, bossLookKey } from './looks.js'
 
-const U = 0.1 // 블록 한 칸의 크기
 const FOV = 30
-const DEBRIS = 360
-const EMBERS = 70
-const ARENA_R = 3
-const GRAVITY = -9.5
-const WINGED = /dragon|gargoyle|fiend|hydra/
+const DEBRIS = 260
+const EMBERS = 80
+const GRAVITY = -15
+const ROOM = 1.3 // 던전 조각을 이만큼 키운다
+const DARK = 0x0d0920
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v))
-const smooth = (a, b, v) => {
-  const t = clamp((v - a) / (b - a), 0, 1)
-  return t * t * (3 - 2 * t)
-}
 const rand = (a, b) => a + Math.random() * (b - a)
+const ease = (k) => 1 - (1 - k) ** 3
 
 let ctx = null
 let failed = false
@@ -58,51 +58,90 @@ export function onTrouble(fn) {
 }
 const trouble = (why) => listeners.forEach((fn) => fn(why))
 
-// 블록 한 면의 무늬 — 가장자리를 조금 어둡게 해서 블록이 하나하나 보이게
-function blockTexture() {
-  const S = 32
-  const c = document.createElement('canvas')
-  c.width = S
-  c.height = S
-  const g = c.getContext('2d')
-  g.fillStyle = '#8f8f97'
-  g.fillRect(0, 0, S, S)
-  g.fillStyle = '#ffffff'
-  g.fillRect(2, 2, S - 4, S - 4)
-  g.fillStyle = '#e3e3e8'
-  g.fillRect(4, 4, S - 6, S - 6)
-  g.fillStyle = '#f4f4f7'
-  g.fillRect(4, 4, S - 8, S - 8)
-  const t = new CanvasTexture(c)
-  t.colorSpace = SRGBColorSpace
-  t.anisotropy = 4
-  return t
-}
-function dotTexture() {
-  const c = document.createElement('canvas')
-  c.width = c.height = 32
-  const g = c.getContext('2d')
-  const r = g.createRadialGradient(16, 16, 0, 16, 16, 16)
-  r.addColorStop(0, 'rgba(255,255,255,1)')
-  r.addColorStop(0.35, 'rgba(255,255,255,0.75)')
-  r.addColorStop(1, 'rgba(255,255,255,0)')
-  g.fillStyle = r
-  g.fillRect(0, 0, 32, 32)
-  return new CanvasTexture(c)
-}
-
-const tmp = new Object3D()
 const HIDE = new Object3D()
 HIDE.scale.setScalar(0)
 HIDE.updateMatrix()
-const v3 = new Vector3()
+const tmp = new Object3D()
 const col = new Color()
+const v3 = new Vector3()
+const RED = new Color(0xff2d46)
+const WHITE = new Color(0xffffff)
+
+// ─── 그려서 만드는 무늬 ───
+function canvasTex(size, draw) {
+  const c = document.createElement('canvas')
+  c.width = c.height = size
+  draw(c.getContext('2d'), size)
+  return new CanvasTexture(c)
+}
+// 둥근 빛
+const glowTex = () =>
+  canvasTex(64, (g, s) => {
+    const grad = g.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2)
+    grad.addColorStop(0, 'rgba(255,255,255,1)')
+    grad.addColorStop(0.35, 'rgba(255,255,255,0.55)')
+    grad.addColorStop(1, 'rgba(255,255,255,0)')
+    g.fillStyle = grad
+    g.fillRect(0, 0, s, s)
+  })
+// 발밑 그림자
+const shadeTex = () =>
+  canvasTex(128, (g, s) => {
+    const grad = g.createRadialGradient(s / 2, s / 2, s * 0.08, s / 2, s / 2, s / 2)
+    grad.addColorStop(0, 'rgba(0,0,0,0.62)')
+    grad.addColorStop(1, 'rgba(0,0,0,0)')
+    g.fillStyle = grad
+    g.fillRect(0, 0, s, s)
+  })
+// 바닥의 마법진
+const sealTex = () =>
+  canvasTex(512, (g, s) => {
+    const c = s / 2
+    g.strokeStyle = '#fff'
+    g.fillStyle = '#fff'
+    g.lineCap = 'round'
+    const ring = (r, w) => {
+      g.lineWidth = w
+      g.beginPath()
+      g.arc(c, c, r, 0, Math.PI * 2)
+      g.stroke()
+    }
+    ring(246, 5)
+    ring(222, 2)
+    ring(150, 3)
+    // 뾰족한 별 두 겹
+    for (const [n, r, turn] of [[3, 222, 0], [3, 222, Math.PI / 3]]) {
+      g.lineWidth = 3
+      g.beginPath()
+      for (let i = 0; i <= n; i++) {
+        const a = turn + (i / n) * Math.PI * 2 - Math.PI / 2
+        g[i ? 'lineTo' : 'moveTo'](c + Math.cos(a) * r, c + Math.sin(a) * r)
+      }
+      g.stroke()
+    }
+    // 바깥 띠의 눈금과 글자 같은 무늬
+    for (let i = 0; i < 36; i++) {
+      const a = (i / 36) * Math.PI * 2
+      g.save()
+      g.translate(c + Math.cos(a) * 234, c + Math.sin(a) * 234)
+      g.rotate(a + Math.PI / 2)
+      if (i % 3 === 0) g.fillRect(-7, -5, 14, 10)
+      else g.fillRect(-1.5, -6, 3, 12)
+      g.restore()
+    }
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2
+      g.beginPath()
+      g.arc(c + Math.cos(a) * 150, c + Math.sin(a) * 150, 12, 0, Math.PI * 2)
+      g.fill()
+    }
+  })
 
 function build(lite) {
   const renderer = new WebGLRenderer({ antialias: !lite, alpha: true, powerPreference: 'high-performance' })
-  renderer.setClearColor(0x000000, 0)
+  renderer.setClearColor(DARK, 1)
   renderer.toneMapping = ACESFilmicToneMapping
-  renderer.toneMappingExposure = 1.25
+  renderer.toneMappingExposure = 1.2
   renderer.shadowMap.enabled = !lite
   renderer.shadowMap.type = PCFSoftShadowMap
   const canvas = renderer.domElement
@@ -111,31 +150,36 @@ function build(lite) {
   canvas.dataset.testid = 'raid-3d'
 
   const scene = new Scene()
-  const camera = new PerspectiveCamera(FOV, 1.4, 0.1, 60)
+  scene.fog = new Fog(DARK, 17, 44)
+  const camera = new PerspectiveCamera(FOV, 1.4, 0.1, 80)
 
-  scene.add(new HemisphereLight(0xf1edff, 0x4a3a78, 2))
-  const sun = new DirectionalLight(0xfff1dc, 3)
-  sun.position.set(-3, 6.5, 5.5)
+  scene.add(new HemisphereLight(0x8f9dff, 0x1d1430, 0.62))
+  const sun = new DirectionalLight(0xffeedd, 1.9)
+  sun.position.set(-5, 11, 9)
   sun.castShadow = !lite
   sun.shadow.mapSize.set(1024, 1024)
-  Object.assign(sun.shadow.camera, { left: -3.6, right: 3.6, top: 4.4, bottom: -2.4, near: 1, far: 18 })
-  sun.shadow.bias = -0.0006
-  sun.shadow.normalBias = 0.03
+  Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 10, bottom: -4, near: 1, far: 34 })
+  sun.shadow.bias = -0.0008
+  sun.shadow.normalBias = 0.04
   scene.add(sun)
-  // 뒤에서 비추는 두 빛 — 보스 윤곽이 배경에서 떠오르게
-  const rimL = new PointLight(0xa882ff, 40, 14, 2)
-  rimL.position.set(-3.2, 2.8, -2.6)
-  const rimR = new PointLight(0x5aa9ff, 30, 14, 2)
-  rimR.position.set(3.4, 2.2, -2.4)
-  scene.add(rimL, rimR)
+  // 보스 뒤에서 비추는 빛 — 보스의 색. 윤곽이 배경에서 떠오른다
+  const rim = new PointLight(0xa882ff, 55, 24, 1.7)
+  rim.position.set(0, 4.2, -5.2)
+  scene.add(rim)
+  // 횃불 두 개
+  const glow = glowTex()
+  const torches = [-1, 1].map((side) => {
+    const light = new PointLight(0xff8a3a, 60, 22, 1.7)
+    light.position.set(side * 6.4, 5.2, -3.1)
+    const flame = new Sprite(new SpriteMaterial({ map: glow, color: 0xffb35a, blending: AdditiveBlending, depthWrite: false, transparent: true }))
+    flame.position.set(side * 6.63, 5.05, -3.8)
+    flame.scale.setScalar(1.5)
+    scene.add(light, flame)
+    return { light, flame, w: rand(0, 9) }
+  })
 
-  const tex = blockTexture()
-  const box = new BoxGeometry(U, U, U)
-  const arena = buildArena(tex)
-  scene.add(arena.group)
-
-  // 튀는 파편
-  const debrisMesh = new InstancedMesh(box, new MeshStandardMaterial({ map: tex, roughness: 0.7 }), DEBRIS)
+  // 튀는 조각(불꽃·뼛조각)
+  const debrisMesh = new InstancedMesh(new BoxGeometry(0.13, 0.13, 0.13), new MeshBasicMaterial({ toneMapped: false }), DEBRIS)
   debrisMesh.instanceMatrix.setUsage(DynamicDrawUsage)
   debrisMesh.frustumCulled = false
   const debris = Array.from({ length: DEBRIS }, () => ({ life: 0 }))
@@ -149,21 +193,27 @@ function build(lite) {
   const emberGeo = new BufferGeometry()
   const emberPos = new Float32Array(EMBERS * 3)
   const embers = Array.from({ length: EMBERS }, (_, i) => {
-    const e = { x: rand(-3.4, 3.4), y: rand(0, 4.4), z: rand(-2.6, 1.6), s: rand(0.18, 0.6), w: rand(0, 6.28) }
+    const e = { x: rand(-9, 9), y: rand(0, 8), z: rand(-6, 4), s: rand(0.25, 0.9), w: rand(0, 6.28) }
     emberPos.set([e.x, e.y, e.z], i * 3)
     return e
   })
   emberGeo.setAttribute('position', new BufferAttribute(emberPos, 3).setUsage(DynamicDrawUsage))
-  const emberMesh = new Points(emberGeo, new PointsMaterial({ map: dotTexture(), size: 0.1, transparent: true, depthWrite: false, blending: AdditiveBlending, color: 0xa882ff }))
+  const emberMesh = new Points(emberGeo, new PointsMaterial({ map: glow, size: 0.2, transparent: true, depthWrite: false, blending: AdditiveBlending, color: 0xa882ff }))
   emberMesh.frustumCulled = false
   scene.add(emberMesh)
 
-  // 바닥에 퍼지는 충격파
-  const wave = new Mesh(new RingGeometry(0.86, 1, 56), new MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false, blending: AdditiveBlending }))
-  wave.rotation.x = -Math.PI / 2
-  wave.position.y = 0.05
+  // 바닥: 마법진, 충격파, 발밑 그림자
+  const flat = (geo, mat, y) => {
+    const m = new Mesh(geo, mat)
+    m.rotation.x = -Math.PI / 2
+    m.position.y = y
+    scene.add(m)
+    return m
+  }
+  const seal = flat(new PlaneGeometry(1, 1), new MeshBasicMaterial({ map: sealTex(), transparent: true, opacity: 0, depthWrite: false, blending: AdditiveBlending, fog: false }), 0.08)
+  const wave = flat(new RingGeometry(0.86, 1, 56), new MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false, blending: AdditiveBlending, fog: false }), 0.1)
   wave.visible = false
-  scene.add(wave)
+  const shade = flat(new CircleGeometry(1, 28), new MeshBasicMaterial({ map: shadeTex(), transparent: true, depthWrite: false, opacity: 0 }), 0.07)
 
   const bossGroup = new Group()
   scene.add(bossGroup)
@@ -174,80 +224,72 @@ function build(lite) {
     trouble('lost')
   })
 
-  return {
-    renderer, canvas, scene, camera, sun, rimL, rimR, tex, box, arena, debrisMesh, debris, nextDebris: 0,
-    emberMesh, embers, wave, waveT: 9, bossGroup, boss: null, wantKey: '',
-    hosts: [], host: null, ro: null, raf: 0, last: 0, t: 0, shake: 0, camDist: 9,
-    accent: new Color(0xa882ff), rage: false, rageMix: 0,
+  const made = {
+    renderer, canvas, scene, camera, sun, rim, torches, debrisMesh, debris, nextDebris: 0,
+    emberMesh, embers, seal, wave, waveT: 9, shade, bossGroup, boss: null, wantKey: '', flung: [],
+    hosts: [], host: null, ro: null, raf: 0, last: 0, t: 0, shake: 0, camDist: 13, camY: 2.2, wantDist: 13, wantY: 2.2,
+    accent: new Color(0xa882ff), rage: false, rageMix: 0, room: null,
     lite, quality: lite ? 1 : 0, slowN: 0, warm: 0, frames: 0, ms: 16, waveCol: null,
   }
+  loadModel('arena').then((gltf) => buildRoom(made, gltf)).catch(() => {})
+  return made
 }
 
-// 돌 무대 — 가장자리가 부서진 둥근 섬. 바닥에 빛나는 문양이 한 바퀴 돈다.
-function buildArena(tex) {
-  const group = new Group()
-  const S = 0.25
-  const cells = []
-  const glow = []
-  const n = Math.ceil(ARENA_R / S)
-  for (let i = -n; i <= n; i++) {
-    for (let j = -n; j <= n; j++) {
-      const x = i * S
-      const z = j * S
-      const r = Math.hypot(x, z)
-      if (r > ARENA_R - Math.random() * 0.42) continue
-      const deep = 0.2 + (1 - r / ARENA_R) * 1.1 + Math.random() * 0.35
-      const top = r > 2.55 ? -Math.random() * 0.1 : -Math.random() * 0.035
-      const rune = Math.abs(r - 2.1) < 0.13 && (Math.round((Math.atan2(z, x) / Math.PI) * 18) % 3 !== 0)
-      ;(rune ? glow : cells).push({ x, z, top, deep })
-    }
+// 던전 — 돌바닥, 뒷벽과 쇠창살 문, 기둥, 횃불, 깃발, 보물
+const STONE = new Color(0x8d86b4)
+function buildRoom(c, gltf) {
+  const stone = new Set()
+  const room = new Group()
+  room.scale.setScalar(ROOM)
+  const put = (name, x, y, z, turn = 0, size = 1) => {
+    const src = gltf.scene.getObjectByName(`pc_${name}`)
+    if (!src) return null
+    const o = src.clone()
+    o.position.set(x, y, z)
+    o.rotation.y = turn
+    o.scale.setScalar(size)
+    room.add(o)
+    return o
   }
-  const geo = new BoxGeometry(S, 1, S)
-  const stone = new InstancedMesh(geo, new MeshStandardMaterial({ map: tex, roughness: 0.95 }), cells.length)
-  const rune = new InstancedMesh(geo, new MeshBasicMaterial({ color: 0xa882ff }), glow.length)
-  const put = (mesh, list, tint) =>
-    list.forEach((c, i) => {
-      tmp.position.set(c.x, c.top - c.deep / 2, c.z)
-      tmp.rotation.set(0, 0, 0)
-      tmp.scale.set(1, c.deep, 1)
-      tmp.updateMatrix()
-      mesh.setMatrixAt(i, tmp.matrix)
-      if (tint) mesh.setColorAt(i, col.setHSL(0.71 + rand(-0.02, 0.02), rand(0.2, 0.32), rand(0.085, 0.15)))
-    })
-  put(stone, cells, true)
-  put(rune, glow, false)
-  stone.receiveShadow = true
-  group.add(stone, rune)
-
-  // 떠다니는 돌덩이와 뒤쪽 기둥 불빛
-  const rocks = []
-  const rockGeo = new BoxGeometry(1, 1, 1)
-  const rockMat = new MeshStandardMaterial({ map: tex, color: 0x3d3360, roughness: 0.95 })
-  for (let i = 0; i < 9; i++) {
-    const m = new Mesh(rockGeo, rockMat)
-    const side = i % 2 ? 1 : -1
-    m.position.set(side * rand(2.5, 4), rand(0.4, 3.7), rand(-3.2, -1))
-    m.scale.setScalar(rand(0.1, 0.32))
-    m.rotation.set(rand(0, 3), rand(0, 3), rand(0, 3))
-    m.userData = { y: m.position.y, w: rand(0, 6), s: rand(0.1, 0.4) }
-    rocks.push(m)
-    group.add(m)
+  for (let ix = -3; ix <= 3; ix++) for (let iz = -1; iz <= 3; iz++) put(Math.abs(ix) === 3 && iz % 2 === 0 ? 'floor_tile_large_rocks' : 'floor_tile_large', ix * 4, -0.05, iz * 4 - 2)
+  const wallZ = -5.5
+  const low = ['wall_broken', 'wall', 'wall_cracked', 'wall_gated', 'wall', 'wall_cracked', 'wall']
+  low.forEach((name, i) => {
+    put(name, (i - 3) * 4, 0, wallZ)
+    put(i === 3 ? 'wall_arched' : 'wall', (i - 3) * 4, 4, wallZ)
+  })
+  for (const side of [-1, 1]) {
+    put('pillar_decorated', side * 5.1, 0, wallZ + 1.35)
+    put('pillar', side * 5.1, 4, wallZ + 1.35)
+    put('torch_mounted', side * 5.1, 3.3, wallZ + 2.1)
+    put('banner_patternA_red', side * 2.55, 2.7, wallZ + 0.15)
+    put('banner_shield_red', side * 8.4, 3.1, wallZ + 0.15)
+    put('wall', side * 13.5, 0, -1.5, Math.PI / 2)
+    put('wall', side * 13.5, 4, -1.5, Math.PI / 2)
   }
-  const lampMat = new MeshBasicMaterial({ color: 0xa882ff })
-  for (const [x, z, h] of [[-2.35, -1.35, 5], [2.35, -1.35, 5], [-1.6, -2.15, 7], [1.6, -2.15, 7]]) {
-    const post = new Mesh(new BoxGeometry(0.24, h * 0.16, 0.24), rockMat)
-    post.position.set(x, h * 0.08, z)
-    post.castShadow = true
-    const lamp = new Mesh(new BoxGeometry(0.2, 0.2, 0.2), lampMat)
-    lamp.position.set(x, h * 0.16 + 0.14, z)
-    lamp.userData = { y: lamp.position.y, w: x * 3, s: 0.4, lamp: true }
-    rocks.push(lamp)
-    group.add(post, lamp)
-  }
-  return { group, stone, rune, rocks, lampMat }
+  put('sword_shield_gold', 0, 6.1, wallZ + 0.55, 0, 1.25)
+  put('barrel_large', -7.6, 0, wallZ + 1.6)
+  put('barrel_small_stack', -9.3, 0, wallZ + 1.5, 0.3)
+  put('keg_decorated', -10.6, 0, -0.4, 1.2)
+  put('crates_stacked', 9.6, 0, wallZ + 1.8, -0.2)
+  put('chest_gold', 7.3, 0, wallZ + 2.4, -0.45)
+  put('coin_stack_large', 8.9, 0, -1.2, 0.6)
+  put('box_large', 11, 0, 0.6, 0.4)
+  put('candle_triple', -6.3, 0, wallZ + 2.5)
+  room.traverse((o) => {
+    if (!o.isMesh) return
+    o.receiveShadow = true
+    o.castShadow = !/floor|wall/.test(o.parent?.name || o.name)
+    if (stone.has(o.material)) return
+    stone.add(o.material)
+    o.material.metalness = 0
+    o.material.roughness = 0.92
+    o.material.color.multiply(STONE) // 밝은 모래색 돌을 어둑한 푸른 돌로
+  })
+  c.scene.add(room)
+  c.room = room
 }
 
-// 이 기기에서 3D를 쓸 수 있는지 — 처음 부를 때 캔버스를 만든다
 export function init({ lite = false } = {}) {
   if (failed) return false
   if (ctx) return true
@@ -263,9 +305,10 @@ export function init({ lite = false } = {}) {
 
 // ─── 화면에 붙이기 ───
 // 등장 장면(위를 덮는 화면)과 전투 칸이 함께 있을 수 있다 — priority가 높은 칸에 캔버스를 둔다
-export function attach(host, { priority = 1, span = 4.1 } = {}) {
+// wide: 보스 둘레를 얼마나 넓게 볼지(1이 전투 칸)
+export function attach(host, { priority = 1, wide = 1 } = {}) {
   if (!init() || !host) return false
-  ctx.hosts = [...ctx.hosts.filter((h) => h.el !== host), { el: host, priority, span }].sort((a, b) => b.priority - a.priority)
+  ctx.hosts = [...ctx.hosts.filter((h) => h.el !== host), { el: host, priority, wide }].sort((a, b) => b.priority - a.priority)
   settle()
   return true
 }
@@ -282,18 +325,22 @@ function settle() {
     ctx.host = top
     if (top) {
       top.el.appendChild(ctx.canvas)
-      ctx.ro = new ResizeObserver(fit)
+      ctx.ro = new ResizeObserver(() => fit())
       ctx.ro.observe(top.el)
     } else ctx.canvas.remove()
-  } else ctx.host = top
-  fit()
+    fit(true)
+  } else {
+    ctx.host = top
+    fit()
+  }
   if (top && !ctx.raf) {
     ctx.last = 0
     ctx.warm = 0
     ctx.raf = requestAnimationFrame(loop)
   }
 }
-function fit() {
+// 보스 키에 맞춰 카메라 거리를 정한다. jump: 천천히 옮기지 않고 바로
+function fit(jump = false) {
   const host = ctx?.host
   if (!host) return
   const w = host.el.clientWidth
@@ -305,88 +352,76 @@ function fit() {
   cam.aspect = w / h
   cam.updateProjectionMatrix()
   const tan = Math.tan((FOV * Math.PI) / 360)
-  // 위아래로 span, 양옆으로 4.6이 들어오게
-  ctx.camDist = Math.max(host.span / 2 / tan, 4.6 / 2 / (tan * cam.aspect))
+  const H = ctx.boss?.H || 3.8
+  // 위아래로는 보스 키보다 조금 넉넉하게, 양옆으로는 무기를 든 팔까지 들어오게
+  ctx.wantDist = Math.max(((H * 1.2 + 1.5) * host.wide) / 2 / tan, (H * 1.55 + 1.2) / 2 / (tan * cam.aspect))
+  ctx.wantY = H * 0.5 + 0.15
+  if (jump) {
+    ctx.camDist = ctx.wantDist
+    ctx.camY = ctx.wantY
+  }
 }
 
 // ─── 보스 올리기 ───
-const models = new Map()
-async function loadModel(art, url) {
-  if (models.has(art)) return models.get(art)
-  const img = new Image()
-  img.decoding = 'async'
-  img.src = url
-  await img.decode()
-  const c = document.createElement('canvas')
-  c.width = img.naturalWidth
-  c.height = img.naturalHeight
-  const g = c.getContext('2d', { willReadFrequently: true })
-  g.drawImage(img, 0, 0)
-  const { data } = g.getImageData(0, 0, c.width, c.height)
-  const model = buildVoxels(data, c.width, c.height, art)
-  models.set(art, model)
-  return model
-}
-export const preload = (art, url) => (art && url ? loadModel(art, url).catch(() => null) : null)
+// 다음 보스의 모델을 미리 받아 둔다
+export const preload = (boss) => (boss ? Promise.all([loadModel(`body-${bossLook(boss).body}`), loadModel('rig'), loadModel('props')]).catch(() => null) : null)
 
-// 아주 어두운 점은 조금 밝힌다 — 어두운 무대에서 보스가 배경에 묻히지 않게
-function lift([r, g, b]) {
-  const top = Math.max(r, g, b) / 255
-  const add = Math.max(0, 0.34 - top) * 0.62
-  return [r / 255 + add * 0.86, g / 255 + add * 0.8, b / 255 + add]
+const HEAD = /Helmet|Hat|Hood/
+const OFF = /^left$|Shield|Offhand|Spellbook/
+// 체력이 줄 때 떨어져 나가는 장비 — [남은 체력이 이 아래로 내려가면, 장비 이름]
+function breakPlan(actor) {
+  const names = Object.keys(actor.gear)
+  const off = names.find((n) => OFF.test(n))
+  const head = names.find((n) => HEAD.test(n))
+  if (off && head) return [[0.62, off], [0.32, head]]
+  return off || head ? [[0.45, off || head]] : []
 }
 
-// key가 같으면 그대로 둔다. enter: 'assemble'(블록이 모이는 등장) · 'pop'(바로 나타남 — 새로고침했을 때)
-export async function setBoss(key, { art, url, enter = 'pop', frac = 1 }) {
+// key가 같으면 그대로 둔다. enter: 'rise'(등장 장면 — 땅에서 솟아오른다) · 'pop'(바로 나타남 — 새로고침했을 때)
+export async function setBoss(key, { boss, enter = 'pop', frac = 1 }) {
   if (!init()) return
   if (ctx.wantKey === key) return
   ctx.wantKey = key
-  let model
+  const look = bossLook(boss)
+  let actor
   try {
-    model = await loadModel(art, url)
+    actor = await makeActor(look)
   } catch {
     if (ctx.wantKey === key) ctx.wantKey = ''
     return trouble('lost')
   }
-  if (ctx.wantKey !== key) return // 그 사이에 다른 보스로 넘어갔다
+  if (ctx.wantKey !== key) return actor.dispose() // 그 사이에 다른 보스로 넘어갔다
   dropBoss()
-  const n = model.blocks.length
-  const mat = new MeshStandardMaterial({ map: ctx.tex, roughness: 0.62, emissive: 0xffffff, emissiveIntensity: 0 })
-  const mesh = new InstancedMesh(ctx.box, mat, n)
-  mesh.instanceMatrix.setUsage(DynamicDrawUsage)
-  mesh.castShadow = true
-  mesh.receiveShadow = true
-  mesh.frustumCulled = false
-  const base = new Float32Array(n * 3)
-  const byPixel = new Map()
-  model.blocks.forEach((b, i) => {
-    base.set([b.x * U, (b.y + 0.5) * U, b.z * U], i * 3)
-    const k = rand(0.94, 1.05)
-    const [cr, cg, cb] = lift(b.c)
-    mesh.setColorAt(i, col.setRGB(cr * k, cg * k, cb * k, SRGBColorSpace))
-    if (!byPixel.has(b.p)) byPixel.set(b.p, [])
-    byPixel.get(b.p).push(i)
+  actor.root.traverse((o) => {
+    if (o.isMesh) o.receiveShadow = false
   })
-  ctx.bossGroup.add(mesh)
-  const front = model.blocks.map((b, i) => ({ b, i })).filter(({ b }) => b.z >= 2).map(({ i }) => i)
+  ctx.bossGroup.add(actor.root)
+  const rise = enter === 'rise'
   ctx.boss = {
-    key, art, model, mesh, mat, base, byPixel, n,
-    front: front.length ? front : model.blocks.map((_, i) => i),
-    hidden: new Uint8Array(n), chipped: 0, H: model.height * U, W: model.width * U,
-    fit: clamp(3.15 / Math.max(model.height * U, model.width * U), 1, 1.35), // 작은 보스는 키운다
-    wing: WINGED.test(art) ? 1 : 0.3, mode: enter === 'assemble' ? 'assemble' : 'live', t: 0,
-    parts: null, flash: 0, push: 0, pushV: 0, tilt: 0, tiltV: 0, flashAt: -9, laugh: 9, roar: 9, landed: enter !== 'assemble', pop: enter === 'assemble' ? 1 : 0,
+    key, art: bossLookKey(boss), actor, look, H: actor.height, plan: breakPlan(actor), broke: 0,
+    mode: rise ? 'enter' : 'live', t: 0, busy: false, flash: 0, flashCol: WHITE, push: 0, pushV: 0, tilt: 0, tiltV: 0,
+    flashAt: -9, hurtAt: -9, swingAt: 0, lunge: 9, pop: rise ? 1 : 0, eye: new Color(look.eye || '#ffffff'),
   }
-  ctx.accent.setRGB(...model.accent.map((v) => v / 255), SRGBColorSpace)
-  if (enter === 'assemble') scatter(ctx.boss)
+  ctx.accent.set(look.aura || '#a882ff')
+  fit(!rise && !ctx.frames)
+  const b = ctx.boss
+  if (rise) {
+    // 솟아오르는 동작은 앞부분이 땅속이라 조금 건너뛴다
+    const act = actor.play(look.enter, { loop: false, fade: 0 })
+    if (act) act.time = look.enter === 'Spawn_Ground_Skeletons' ? 0.95 : 0
+    else b.mode = 'live'
+    b.enterEnd = act ? actor.clipTime(look.enter) - act.time : 0
+    actor.mixer.update(0)
+  } else idle(b, 0)
   setHp(frac, true)
 }
 function dropBoss() {
   const b = ctx.boss
+  for (const f of ctx.flung) ctx.scene.remove(f.obj)
+  ctx.flung = []
   if (!b) return
-  ctx.bossGroup.remove(b.mesh)
-  b.mesh.dispose()
-  b.mat.dispose()
+  ctx.bossGroup.remove(b.actor.root)
+  b.actor.dispose()
   ctx.boss = null
 }
 export function clearBoss() {
@@ -395,24 +430,39 @@ export function clearBoss() {
   dropBoss()
 }
 
-// 등장: 블록마다 흩어진 자리와 출발 시각을 정한다 — 발끝부터 머리까지 차례로 쌓인다
-function scatter(b) {
-  b.parts = Array.from({ length: b.n }, (_, i) => {
-    const h = b.base[i * 3 + 1] / b.H
-    return { a: rand(0, Math.PI * 2), r: rand(2.2, 4.2), y: rand(-0.4, 3.6), delay: h * 0.75 + rand(0, 0.3), rx: rand(-4, 4), ry: rand(-4, 4) }
-  })
+function idle(b, fade = 0.2) {
+  b.busy = false
+  b.actor.play(b.look.idle || 'Idle', { fade, speed: 1 + ctx.rageMix * 0.7 })
+}
+// 한 번 하고 돌아오는 동작(맞기·비웃기·휘두르기). 하는 중에는 다른 동작이 끼어들지 않는다
+function act(b, name, speed = 1) {
+  if (b.mode !== 'live' || b.busy || !name) return false
+  b.busy = true
+  b.actor.play(name, { loop: false, fade: 0.1, speed, then: () => b.mode === 'live' && idle(b) })
+  return true
 }
 
-// 남은 체력(0~1) — 줄어든 만큼 바깥쪽 블록이 떨어져 나간다. quiet: 파편 없이(새로고침했을 때)
+// 장비 하나가 떨어져 날아간다
+function fling(b, name, power = 1) {
+  const o = b.actor.gear[name]
+  if (!o?.visible || o.parent === ctx.scene) return
+  ctx.scene.attach(o)
+  const a = rand(0.5, 2.6)
+  ctx.flung.push({ obj: o, vx: Math.cos(a) * rand(2, 4.5) * power, vy: rand(5, 8) * power, vz: rand(0.5, 3), wx: rand(-9, 9), wy: rand(-9, 9), wz: rand(-9, 9), life: 3.2, r: o.scale.x })
+  burst(o.position, 10, 3, 0xd9d2c4)
+}
+
+// 남은 체력(0~1) — 줄어들면 방패, 투구가 차례로 날아간다. quiet: 연출 없이(새로고침했을 때)
 export function setHp(frac, quiet = false) {
   const b = ctx?.boss
-  if (!b || b.mode === 'shatter' || b.mode === 'away') return
-  const want = Math.floor((1 - clamp(frac, 0, 1)) * b.model.order.length)
-  while (b.chipped < want) {
-    const p = b.model.order[b.chipped++]
-    for (const i of b.byPixel.get(p) || []) {
-      b.hidden[i] = 1
-      if (!quiet) spawnFrom(b, i, 1.6)
+  if (!b || b.mode === 'down' || b.mode === 'away') return
+  while (b.broke < b.plan.length && frac <= b.plan[b.broke][0]) {
+    const name = b.plan[b.broke++][1]
+    if (quiet || b.mode !== 'live') b.actor.drop(name)
+    else {
+      fling(b, name)
+      b.flash = 0.7
+      ctx.shake = Math.max(ctx.shake, 0.6)
     }
   }
 }
@@ -420,93 +470,87 @@ export function setRage(on) {
   if (ctx) ctx.rage = !!on
 }
 
-// 공격이 닿았다 — 번쩍이고 밀리고 파편이 튄다. color: 스킬이면 그 직업의 색으로 바닥에 충격파가 퍼진다
+// 보스 몸 앞쪽의 한 점
+function bodyPoint(b, out = v3) {
+  return out.set(rand(-0.22, 0.22) * b.H, rand(0.3, 0.82) * b.H, 0.28 * b.H).add(ctx.bossGroup.position)
+}
+// 조각이 튄다
+function burst(at, n, speed, color, up = 1) {
+  for (let k = 0; k < n; k++) {
+    const d = ctx.debris[ctx.nextDebris]
+    const i = ctx.nextDebris
+    ctx.nextDebris = (ctx.nextDebris + 1) % DEBRIS
+    const a = rand(0, Math.PI * 2)
+    Object.assign(d, {
+      life: rand(0.7, 1.5), x: at.x, y: at.y, z: at.z,
+      vx: Math.cos(a) * speed * rand(0.2, 1), vy: rand(0.5, 1.3) * speed * up, vz: Math.sin(a) * speed * rand(0.2, 1) + speed * 0.35,
+      rx: 0, ry: 0, wx: rand(-12, 12), wy: rand(-12, 12), s: rand(0.3, 0.75),
+    })
+    ctx.debrisMesh.setColorAt(i, col.set(color).multiplyScalar(rand(0.8, 1.25)))
+  }
+  ctx.debrisMesh.instanceColor.needsUpdate = true
+}
+
+// 공격이 닿았다 — 번쩍이고 밀리고 불꽃이 튄다. color: 스킬이면 그 직업의 색으로 바닥에 충격파가 퍼진다
 export function hit(special = false, color = null) {
   const b = ctx?.boss
   if (!b || b.mode !== 'live') return
   // 25명이 한꺼번에 맞혀도 화면이 번쩍거리지 않게 — 보통 공격은 살짝 밝아지기만 하고, 필살기 번쩍임은 0.7초에 한 번까지
   const big = special && ctx.t - b.flashAt > 0.7
   if (big) b.flashAt = ctx.t
-  b.flash = big ? Math.max(b.flash, 0.6) : Math.min(Math.max(b.flash, 0.2), b.flash + 0.12)
-  b.pushV -= special ? 2.6 : 0.9
-  b.tiltV += rand(-1, 1) * (special ? 2.4 : 1)
-  if (special) ctx.shake = Math.max(ctx.shake, 0.5)
+  b.flashCol = WHITE
+  b.flash = big ? Math.max(b.flash, 0.75) : Math.min(Math.max(b.flash, 0.22), b.flash + 0.14)
+  b.pushV -= special ? 3.4 : 1.1
+  b.tiltV += rand(-1, 1) * (special ? 2.6 : 1)
+  if (special) ctx.shake = Math.max(ctx.shake, 0.55)
   if (big && color) startWave(color)
-  for (let k = 0; k < (special ? 12 : 3); k++) spawnFrom(b, b.front[Math.floor(Math.random() * b.front.length)], special ? 3.4 : 2.2)
+  burst(bodyPoint(b), special ? 10 : 3, special ? 5.5 : 3.6, special && color ? color : 0xfff1b8)
+  // 움찔하는 동작은 큰 공격이거나 한동안 없었을 때만 — 공격이 몰려도 덜덜 떨지 않게
+  if ((big || ctx.t - b.hurtAt > 1.6) && act(b, b.look.hurt, 1.25)) b.hurtAt = ctx.t
 }
 export function laugh() {
-  if (ctx?.boss) ctx.boss.laugh = 0
+  const b = ctx?.boss
+  if (b) act(b, b.look.taunt)
 }
-// 앞으로 확 다가와 으르렁댄다(보스가 말할 때)
+// 앞으로 확 다가와 무기를 휘두른다(보스가 말할 때)
 export function roar() {
-  if (ctx?.boss?.mode === 'live') ctx.boss.roar = 0
+  const b = ctx?.boss
+  if (b && act(b, b.look.attack)) b.lunge = 0
 }
+// 쓰러진다
 export function shatter() {
   const b = ctx?.boss
-  if (!b || b.mode === 'shatter' || b.mode === 'away') return
-  const { x: px, y: py, z: pz } = ctx.bossGroup.position
-  // 지금 자세 그대로에서 터지게 — 바닥이 무대와 맞도록 세계 좌표로 옮겨 놓고 시작한다
-  ctx.bossGroup.updateMatrixWorld(true)
-  b.parts = Array.from({ length: b.n }, (_, i) => {
-    v3.fromArray(b.base, i * 3).applyMatrix4(ctx.bossGroup.matrixWorld)
-    const out = Math.atan2(v3.z - pz, v3.x - px) + rand(-0.6, 0.6)
-    const sp = rand(0.6, 3.6)
-    return { x: v3.x, y: v3.y, z: v3.z, vx: Math.cos(out) * sp, vy: rand(0.8, 4.6) + (v3.y - py) * 0.5, vz: Math.sin(out) * sp + rand(0, 1.4), rx: 0, ry: 0, wx: rand(-9, 9), wy: rand(-9, 9), wait: rand(0, 0.12) }
-  })
-  ctx.bossGroup.position.set(0, 0, 0)
-  ctx.bossGroup.rotation.set(0, 0, 0)
-  ctx.bossGroup.scale.setScalar(1)
-  b.mode = 'shatter'
+  if (!b || b.mode === 'down' || b.mode === 'away') return
+  b.mode = 'down'
   b.t = 0
+  b.busy = true
+  ctx.rage = false
   b.flash = 1
+  b.flashCol = WHITE
   ctx.shake = 1
   startWave()
+  for (const name of Object.keys(b.actor.gear)) if (HEAD.test(name) || OFF.test(name)) fling(b, name, 1.2)
+  for (let k = 0; k < 4; k++) burst(bodyPoint(b), 12, 6, 0xfff1b8)
+  const slow = b.look.die === 'Death_B'
+  b.actor.play(b.look.die, { loop: false, fade: 0.08, speed: slow ? 1.7 : 1 })
+  b.downAt = b.actor.clipTime(b.look.die) / (slow ? 1.7 : 1) + 0.25
 }
+// 도망간다 — 나온 곳으로 되돌아간다
 export function leave() {
   const b = ctx?.boss
-  if (!b || b.mode === 'shatter' || b.mode === 'away') return
+  if (!b || b.mode === 'down' || b.mode === 'away') return
   b.mode = 'away'
   b.t = 0
+  b.busy = true
+  ctx.rage = false
+  const a = b.actor.play(b.look.enter, { loop: false, fade: 0.15, speed: -1.5 })
+  if (a) a.time = b.actor.clipTime(b.look.enter)
+  b.awayEnd = a ? (b.actor.clipTime(b.look.enter) - (b.look.enter === 'Spawn_Ground_Skeletons' ? 1.1 : 0)) / 1.5 : 0.4
 }
 function startWave(color = null) {
   ctx.waveT = 0
   ctx.waveCol = color ? new Color(color) : null
   ctx.wave.visible = true
-}
-
-function spawnFrom(b, i, speed) {
-  v3.fromArray(b.base, i * 3).applyMatrix4(ctx.bossGroup.matrixWorld)
-  const d = ctx.debris[ctx.nextDebris]
-  const k = ctx.nextDebris
-  ctx.nextDebris = (ctx.nextDebris + 1) % DEBRIS
-  const a = rand(0, Math.PI * 2)
-  Object.assign(d, {
-    life: rand(1.1, 1.9), x: v3.x, y: v3.y, z: v3.z,
-    vx: Math.cos(a) * speed * rand(0.2, 0.8), vy: rand(0.4, 1) * speed, vz: rand(0.15, 0.8) * speed,
-    rx: 0, ry: 0, wx: rand(-10, 10), wy: rand(-10, 10), s: rand(0.55, 1),
-  })
-  b.mesh.getColorAt(i, col)
-  ctx.debrisMesh.setColorAt(k, col)
-  ctx.debrisMesh.instanceColor.needsUpdate = true
-}
-
-// 무대 위(반지름 안)에서는 튕기고, 밖으로 나가면 떨어진다
-function fall(p, dt, floor = U / 2) {
-  p.vy += GRAVITY * dt
-  p.x += p.vx * dt
-  p.y += p.vy * dt
-  p.z += p.vz * dt
-  if (p.y < floor && p.vy < 0 && Math.hypot(p.x, p.z) < ARENA_R) {
-    p.y = floor
-    p.vy *= -0.36
-    p.vx *= 0.62
-    p.vz *= 0.62
-    p.wx *= 0.5
-    p.wy *= 0.5
-    if (Math.abs(p.vy) < 0.35) p.vy = 0
-  }
-  p.rx += p.wx * dt
-  p.ry += p.wy * dt
 }
 
 // ─── 한 장면씩 그리기 ───
@@ -527,7 +571,7 @@ function loop(ms) {
   ctx.renderer.render(ctx.scene, ctx.camera)
 }
 
-// 느린 기기 — 먼저 그림자와 해상도를 낮추고, 그래도 느리면 알려서 예전 그림으로 돌아가게 한다
+// 느린 기기 — 먼저 그림자와 해상도를 낮추고, 그래도 느리면 알려서 2D 그림으로 돌아가게 한다
 function watchSpeed(real) {
   if (real > 400) return // 다른 탭에 갔다 온 것
   ctx.ms += (real - ctx.ms) * 0.06
@@ -554,168 +598,148 @@ function step(dt) {
   ctx.rageMix += ((ctx.rage ? 1 : 0) - ctx.rageMix) * Math.min(1, dt * 3)
   if (b) stepBoss(b, dt)
   stepDebris(dt)
+  stepFlung(dt)
 
-  // 무대 색 — 보스의 대표 색, 화나면 붉게
+  // 무대 색 — 보스의 색, 화나면 붉게
   col.copy(ctx.accent).lerp(RED, ctx.rageMix)
   const pulse = 0.75 + 0.25 * Math.sin(t * (2 + ctx.rageMix * 5))
-  ctx.rimL.color.copy(col)
-  ctx.rimL.intensity = 40 + 30 * ctx.rageMix * pulse
-  ctx.arena.lampMat.color.copy(col).multiplyScalar(1.2)
-  ctx.arena.rune.material.color.copy(col).multiplyScalar(0.55 + 0.5 * pulse)
+  ctx.rim.color.copy(col)
+  ctx.rim.intensity = 55 + 60 * ctx.rageMix * pulse
   ctx.emberMesh.material.color.copy(col)
-  for (const m of ctx.arena.rocks) {
-    m.position.y = m.userData.y + Math.sin(t * 0.8 + m.userData.w) * (m.userData.lamp ? 0.04 : 0.12)
-    m.rotation.y += dt * m.userData.s
+  ctx.seal.material.color.copy(col)
+  ctx.seal.rotation.z = t * 0.16
+  for (const f of ctx.torches) {
+    const k = 0.84 + 0.1 * Math.sin(t * 11 + f.w) + 0.06 * Math.sin(t * 23 + f.w * 2)
+    f.light.intensity = 60 * k
+    f.flame.scale.setScalar(1.5 * (0.9 + 0.22 * (k - 0.8) * 5))
   }
   const pos = ctx.emberMesh.geometry.attributes.position
   ctx.embers.forEach((e, i) => {
     e.y += e.s * dt * (1 + ctx.rageMix * 1.6)
-    if (e.y > 4.6) {
+    if (e.y > 8.4) {
       e.y = 0
-      e.x = rand(-3.4, 3.4)
+      e.x = rand(-9, 9)
     }
-    pos.setXYZ(i, e.x + Math.sin(t + e.w) * 0.16, e.y, e.z)
+    pos.setXYZ(i, e.x + Math.sin(t + e.w) * 0.25, e.y, e.z)
   })
   pos.needsUpdate = true
   // 충격파
   if (ctx.waveT < 0.8) {
     ctx.waveT += dt
     const k = ctx.waveT / 0.8
-    ctx.wave.scale.setScalar(0.6 + k * 3.6)
+    ctx.wave.scale.setScalar(1 + k * 8)
     ctx.wave.material.opacity = 0.9 * (1 - k)
     ctx.wave.material.color.copy(ctx.waveCol || col)
   } else ctx.wave.visible = false
 
   // 카메라 — 아주 천천히 좌우로 움직이고, 큰 공격에는 흔들린다
+  ctx.camDist += (ctx.wantDist - ctx.camDist) * Math.min(1, dt * 4)
+  ctx.camY += (ctx.wantY - ctx.camY) * Math.min(1, dt * 4)
   ctx.shake = Math.max(0, ctx.shake - dt * 1.9)
-  const s = ctx.shake ** 2 * 0.16
-  const yaw = Math.sin(t * 0.23) * 0.13
+  const s = ctx.shake ** 2 * 0.3
+  const yaw = Math.sin(t * 0.23) * 0.12
   const D = ctx.camDist
-  ctx.camera.position.set(Math.sin(yaw) * D + rand(-s, s), 1.62 + D * 0.13 + rand(-s, s), Math.cos(yaw) * D)
-  ctx.camera.lookAt(0, 1.62, 0)
+  ctx.camera.position.set(Math.sin(yaw) * D + rand(-s, s), ctx.camY + D * 0.11 + rand(-s, s), Math.cos(yaw) * D)
+  ctx.camera.lookAt(0, ctx.camY, 0)
 }
-const RED = new Color(0xff2d46)
-const HOT = new Color()
 
 function stepBoss(b, dt) {
   const { t } = ctx
-  b.t += dt
   const g = ctx.bossGroup
-  const m = b.mesh.instanceMatrix.array
+  const a = b.actor
+  b.t += dt
+  a.mixer.update(dt)
+  // 번쩍임 + 화났을 때 붉은 맥박
   b.flash = Math.max(0, b.flash - dt * 4.2)
-  // 번쩍임(하양) + 화남(붉은 맥박)
-  const angry = ctx.rageMix * (0.15 + 0.09 * Math.sin(t * 5))
-  HOT.setRGB(1, 1, 1).lerp(RED, angry / (angry + b.flash * 0.6 + 0.001))
-  b.mat.emissive.copy(HOT)
-  b.mat.emissiveIntensity = b.flash * 0.6 + angry
+  const angry = ctx.rageMix * (0.12 + 0.08 * Math.sin(t * 5))
+  if (b.flash > angry) a.flash(b.flash, b.flashCol)
+  else a.flash(angry, RED)
+  col.copy(b.eye).lerp(RED, ctx.rageMix)
+  a.setEye(col, 2.4 + ctx.rageMix * 1.6 * (0.7 + 0.3 * Math.sin(t * 6)))
 
-  if (b.mode === 'shatter') {
-    const end = 3.4
-    b.parts.forEach((p, i) => {
-      if (b.hidden[i]) return b.mesh.setMatrixAt(i, HIDE.matrix)
-      if (b.t > p.wait) fall(p, dt)
-      tmp.position.set(p.x, p.y, p.z)
-      tmp.rotation.set(p.rx, p.ry, 0)
-      tmp.scale.setScalar(b.fit * clamp((end - b.t) / 0.9, 0, 1))
-      tmp.updateMatrix()
-      b.mesh.setMatrixAt(i, tmp.matrix)
-    })
-    b.mesh.instanceMatrix.needsUpdate = true
-    b.mesh.visible = b.t < end
-    return
+  // 발밑 — 마법진과 그림자
+  let seal = 0.2 + 0.12 * Math.sin(t * 2) + ctx.rageMix * 0.25
+  let scale = 1
+  let y = 0
+
+  if (b.mode === 'enter') {
+    seal = 0.95
+    if (b.t < 0.9 && Math.random() < 0.6) burst(v3.set(rand(-0.3, 0.3) * b.H, 0.1, rand(-0.2, 0.3) * b.H), 2, 3.2, 0x8a7a6a, 1.4)
+    if (b.t >= b.enterEnd) {
+      b.mode = 'live'
+      b.flash = 1
+      b.flashCol = ctx.accent
+      ctx.shake = 0.9
+      startWave()
+      burst(v3.set(0, b.H * 0.5, 0), 26, 6, ctx.accent)
+      idle(b, 0.25)
+      roar()
+    }
+  } else if (b.mode === 'down') {
+    // 넘어진 뒤 빛 조각이 되어 흩어진다
+    const k = clamp((b.t - b.downAt) / 0.5, 0, 1)
+    seal = 0.3 * (1 - k)
+    if (k > 0) {
+      scale = 1 - k * k
+      b.flash = Math.max(b.flash, k * 0.9)
+      b.flashCol = ctx.accent
+      if (!b.gone && Math.random() < 0.8) burst(v3.set(rand(-0.3, 0.3) * b.H, rand(0.1, 0.5) * b.H, rand(-0.1, 0.3) * b.H), 3, 4.5, ctx.accent, 1.8)
+    }
+    if (k >= 1 && !b.gone) {
+      b.gone = true
+      a.root.visible = false
+      startWave()
+    }
+  } else if (b.mode === 'away') {
+    const k = clamp(b.t / b.awayEnd, 0, 1)
+    seal = 0.9 * Math.sin(k * Math.PI)
+    if (k >= 1) a.root.visible = false
+  } else {
+    // 살아 있을 때 — 맞으면 밀리고, 화나면 가끔 무기를 휘두른다
+    if (ctx.rageMix > 0.6 && t - b.swingAt > 4.2 && act(b, b.look.attack, 1.2)) {
+      b.swingAt = t
+      b.lunge = 0
+    }
+    if (b.pop < 1) {
+      b.pop = Math.min(1, b.pop + dt * 2.6)
+      scale = ease(b.pop) * (1 + 0.12 * Math.sin(b.pop * Math.PI))
+    }
   }
-
-  // 몸 전체의 자세
   b.pushV += (-b.push * 70 - b.pushV * 9) * dt
   b.push += b.pushV * dt
   b.tiltV += (-b.tilt * 60 - b.tiltV * 8) * dt
   b.tilt += b.tiltV * dt
-  b.laugh += dt
-  b.roar += dt
-  const fast = 1 + ctx.rageMix * 0.9
-  let y = b.model.floating ? 0.34 + Math.sin(t * 1.5 * fast) * 0.09 : 0
-  if (b.laugh < 1.1) y += Math.abs(Math.sin(b.laugh * 11)) * 0.2 * (1 - b.laugh / 1.1)
-  const lunge = b.roar < 0.9 ? Math.sin((b.roar / 0.9) * Math.PI) : 0
-  g.position.set(0, y, b.push * 0.5 + lunge * 0.55)
-  g.rotation.set(b.push * 0.16 + lunge * 0.1, Math.sin(t * 0.55 * fast) * 0.42 * (1 - lunge), b.tilt * 0.07 + (b.laugh < 1.1 ? Math.sin(b.laugh * 22) * 0.05 : 0))
-  let scale = b.fit * (1 + lunge * 0.05)
-  if (b.pop < 1) {
-    b.pop = Math.min(1, b.pop + dt * 2.4)
-    scale *= 1 - (1 - b.pop) ** 3
-  }
-  if (b.mode === 'away') {
-    // 뒤로 물러나며 빙글 돌아 사라진다
-    const k = clamp(b.t / 1.5, 0, 1)
-    g.position.z -= k * k * 5
-    g.position.y += k * k * 2.6
-    g.rotation.y += k * k * 5
-    scale *= 1 - k * k
-    b.mesh.visible = k < 1
-  }
+  b.lunge += dt
+  const lunge = b.lunge < 0.9 ? Math.sin((b.lunge / 0.9) * Math.PI) : 0
+  g.position.set(0, y, b.push * 0.45 + lunge * 0.9)
+  g.rotation.set(b.push * 0.1, Math.sin(t * 0.5) * 0.14, b.tilt * 0.05)
   g.scale.setScalar(scale)
 
-  if (b.mode === 'assemble') {
-    const T = 0.75
-    let done = true
-    b.parts.forEach((p, i) => {
-      const k = clamp((b.t - p.delay) / T, 0, 1)
-      if (k < 1) done = false
-      const e = 1 - (1 - k) ** 3
-      const a = p.a + (1 - e) * 2.4 + b.t * 0.6 * (1 - e)
-      tmp.position.set(
-        b.base[i * 3] * e + Math.cos(a) * p.r * (1 - e),
-        b.base[i * 3 + 1] * e + p.y * (1 - e),
-        b.base[i * 3 + 2] * e + Math.sin(a) * p.r * (1 - e),
-      )
-      tmp.rotation.set(p.rx * (1 - e), p.ry * (1 - e), 0)
-      tmp.scale.setScalar(b.hidden[i] ? 0 : 0.45 + 0.55 * e)
-      tmp.updateMatrix()
-      b.mesh.setMatrixAt(i, tmp.matrix)
-    })
-    g.rotation.y = (1 - smooth(0, 1.8, b.t)) * -2.2
-    b.mesh.instanceMatrix.needsUpdate = true
-    if (done) {
-      b.mode = 'live'
-      b.parts = null
-      b.landed = true
-      b.flash = 1
-      b.roar = 0
-      ctx.shake = 0.9
-      startWave()
-      for (let k = 0; k < 40; k++) spawnFrom(b, Math.floor(Math.random() * b.n), 2.6)
-    }
-    return
-  }
-
-  // 살아 있는 듯한 움직임 — 숨쉬기, 머리 흔들기, 날갯짓. 블록은 돌지 않고 자리만 옮기니 가볍다.
-  const breathe = Math.sin(t * 2 * fast)
-  const headX = Math.sin(t * 1.15 * fast) * 0.09
-  const headZ = Math.sin(t * 0.85 * fast + 1) * 0.1 + lunge * 0.35
-  const flap = Math.sin(t * 2.7 * fast)
-  const half = b.W / 2
-  for (let i = 0; i < b.n; i++) {
-    const o = i * 16
-    if (b.hidden[i]) {
-      m[o] = m[o + 5] = m[o + 10] = 0
-      continue
-    }
-    const x = b.base[i * 3]
-    const yy = b.base[i * 3 + 1]
-    const z = b.base[i * 3 + 2]
-    const h = yy / b.H
-    const h2 = h * h
-    const side = Math.abs(x) / half
-    const w = smooth(0.42, 1, side) * smooth(0.22, 0.62, h) * b.wing
-    m[o] = m[o + 5] = m[o + 10] = 1
-    m[o + 1] = m[o + 2] = m[o + 3] = m[o + 4] = m[o + 6] = m[o + 7] = m[o + 8] = m[o + 9] = m[o + 11] = 0
-    m[o + 12] = x * (1 + 0.012 * breathe * h) + headX * h2 - Math.sign(x) * w * 0.12 * (1 + flap)
-    m[o + 13] = yy * (1 + 0.012 * breathe) + w * 0.13 * flap
-    m[o + 14] = z * (1 + 0.05 * breathe * h) + headZ * h2 - w * (0.34 + 0.3 * flap)
-    m[o + 15] = 1
-  }
-  b.mesh.instanceMatrix.needsUpdate = true
+  const R = b.H * 0.95
+  ctx.seal.scale.set(R * 2, R * 2, 1)
+  ctx.seal.material.opacity = seal
+  ctx.shade.scale.setScalar(b.H * 0.42 * scale)
+  ctx.shade.position.z = g.position.z
+  ctx.shade.material.opacity = ctx.sun.castShadow || !a.root.visible ? 0 : 1
 }
 
+function fall(p, dt, floor) {
+  p.vy += GRAVITY * dt
+  p.x += p.vx * dt
+  p.y += p.vy * dt
+  p.z += p.vz * dt
+  if (p.y < floor && p.vy < 0) {
+    p.y = floor
+    p.vy *= -0.38
+    p.vx *= 0.6
+    p.vz *= 0.6
+    p.wx *= 0.5
+    p.wy *= 0.5
+    if (Math.abs(p.vy) < 0.5) p.vy = 0
+  }
+  p.rx += p.wx * dt
+  p.ry += p.wy * dt
+}
 function stepDebris(dt) {
   let any = false
   ctx.debris.forEach((d, i) => {
@@ -723,12 +747,42 @@ function stepDebris(dt) {
     any = true
     d.life -= dt
     if (d.life <= 0) return ctx.debrisMesh.setMatrixAt(i, HIDE.matrix)
-    fall(d, dt, (U * d.s) / 2)
+    fall(d, dt, 0.1)
     tmp.position.set(d.x, d.y, d.z)
     tmp.rotation.set(d.rx, d.ry, 0)
-    tmp.scale.setScalar(d.s * clamp(d.life / 0.4, 0, 1))
+    tmp.scale.setScalar(d.s * clamp(d.life / 0.35, 0, 1))
     tmp.updateMatrix()
     ctx.debrisMesh.setMatrixAt(i, tmp.matrix)
   })
   if (any) ctx.debrisMesh.instanceMatrix.needsUpdate = true
+}
+// 날아간 장비 — 바닥에 튕기다 작아져 사라진다
+function stepFlung(dt) {
+  if (!ctx.flung.length) return
+  ctx.flung = ctx.flung.filter((f) => {
+    f.life -= dt
+    const o = f.obj
+    if (f.life <= 0) {
+      ctx.scene.remove(o)
+      return false
+    }
+    f.vy += GRAVITY * dt
+    o.position.x += f.vx * dt
+    o.position.y += f.vy * dt
+    o.position.z += f.vz * dt
+    if (o.position.y < 0.3 && f.vy < 0) {
+      o.position.y = 0.3
+      f.vy *= -0.42
+      f.vx *= 0.6
+      f.vz *= 0.6
+      f.wx *= 0.5
+      f.wy *= 0.5
+      f.wz *= 0.5
+    }
+    o.rotation.x += f.wx * dt
+    o.rotation.y += f.wy * dt
+    o.rotation.z += f.wz * dt
+    o.scale.setScalar(f.r * clamp(f.life / 0.5, 0, 1))
+    return true
+  })
 }

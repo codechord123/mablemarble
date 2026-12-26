@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { HEROES, heroOf } from '../../data/raidHeroes.js'
 import { cheer } from '../../utils/fx.js'
 import { rushAwards } from '../../utils/bossRaid.js'
-import { BossArt, HeroArt, WeaponArt } from '../../raid/raidArt.jsx'
+import { BossArt, HeroArt, WeaponArt, Ico } from '../../raid/raidArt.jsx'
 import { weaponById, bestWeapon, powerText } from '../../data/raidWeapons.js'
 import Boss3D from './Boss3D.jsx'
 import { MissedBoard, WrongList } from './RaidNotes.jsx'
@@ -26,15 +26,16 @@ export function useRemaining(key, secs, running, startAt = null) {
   return { left, frac: secs ? left / secs : 0 }
 }
 
-// 체력 막대 — 깎인 만큼이 잠깐 하얗게 남았다가 뒤따라 줄어든다. 얼마 안 남으면 붉게 깜빡인다.
+// 체력 막대 — 금테 안의 붉은 막대. 깎인 만큼이 잠깐 밝게 남았다가 뒤따라 줄어든다. 절반 아래는 주황, 얼마 안 남으면 보라로 깜빡인다.
 export function HpBar({ hp, maxHp, className = '' }) {
   const pct = maxHp ? Math.max(0, Math.min(100, (hp / maxHp) * 100)) : 0
-  const color = pct > 50 ? '#22c55e' : pct > 20 ? '#f59e0b' : '#ef4444'
+  const tone = pct > 50 ? '' : pct > 20 ? 'rk-hp-mid' : 'rk-hp-low'
   return (
-    <div className={`relative overflow-hidden rounded-full bg-black/40 ring-2 ring-white/20 ${pct > 0 && pct <= 20 ? 'raid-hp-low' : ''} ${className}`}>
-      <div className="absolute inset-y-0 left-0 rounded-full bg-white/80 transition-[width] delay-300 duration-700 ease-out" style={{ width: `${pct}%` }} />
-      <div className="absolute inset-y-0 left-0 rounded-full transition-[width] duration-200 ease-out" style={{ width: `${pct}%`, background: color }} />
-      <div className="absolute inset-0 grid place-items-center text-[0.7em] font-black tabular-nums text-white drop-shadow" data-testid="raid-hp">
+    <div className={`rk-hp ${pct > 0 && pct <= 20 ? 'raid-hp-low' : ''} ${className}`}>
+      <div className="rk-hp-lag" style={{ width: `${pct}%` }} />
+      <div className={`rk-hp-fill ${tone}`} style={{ width: `${pct}%` }} />
+      <div className="rk-hp-ticks" />
+      <div className="rk-hp-text" data-testid="raid-hp">
         {Math.max(0, hp)} / {maxHp}
       </div>
     </div>
@@ -62,7 +63,7 @@ export function Bubble({ text }) {
 
 // 등장 장면의 제목 — 각자 속도 모드는 final·bonus를 방 문서에 싣고, 한 문제씩 모드는 마지막 보스가 최종 보스
 export const introTitle = (boss) =>
-  boss.bonus ? '⚠️ 숨은 보스 등장 ⚠️' : boss.final || (boss.count > 1 && boss.index === boss.count - 1) ? '⚠️ 최종 보스 등장 ⚠️' : '⚠️ 보스 등장 ⚠️'
+  boss.bonus ? '숨은 보스 등장' : boss.final || (boss.count > 1 && boss.index === boss.count - 1) ? '최종 보스 등장' : '보스 등장'
 export const bossNo = (boss) => (boss.count ? `보스 ${boss.index + 1} / ${boss.count}` : `${boss.index + 1}번째 보스`)
 
 // 보스 등장 장면 — 화면 전체를 덮는다(TV). 장면이 끝난 뒤에 싸움이 시작된다.
@@ -72,11 +73,11 @@ export function BossIntro({ boss, hp = 0, three = null }) {
     return (
       <div className="raid-intro" role="status" aria-label={`보스 등장: ${boss.name}`} data-testid="raid-intro">
         <Boss3D api={three} boss={boss} scene="intro" />
-        <div className="raid-warn absolute inset-x-0 top-0 h-6 sm:h-9" />
-        <div className="raid-warn absolute inset-x-0 bottom-0 h-6 sm:h-9" />
-        <div className="raid-intro-title absolute inset-x-0 top-[8%] px-4 text-center text-2xl font-black tracking-[0.25em] text-amber-300 sm:text-4xl">{introTitle(boss)}</div>
-        <div className="absolute inset-x-0 bottom-[7%] px-4 text-center">
-          <div className="raid-intro-name text-[clamp(2.2rem,7vw,5.5rem)] font-black leading-tight text-white" style={{ animationDelay: '1.7s', textShadow: '0 4px 0 #000, 0 0 24px rgba(0,0,0,0.9)' }}>{boss.name}</div>
+        <div className="raid-warn absolute inset-x-0 top-0 z-[2] h-4 sm:h-6" />
+        <div className="raid-warn absolute inset-x-0 bottom-0 z-[2] h-4 sm:h-6" />
+        <div className="raid-intro-title rk-alarm absolute inset-x-0 top-[8%] z-[2] px-4 text-center text-3xl sm:text-5xl">{introTitle(boss)}</div>
+        <div className="absolute inset-x-0 bottom-[7%] z-[2] px-4 text-center">
+          <div className="raid-intro-name rk-title text-[clamp(2.6rem,8vw,6.5rem)] leading-tight" style={{ animationDelay: '1.7s' }}>{boss.name}</div>
           <div className="raid-intro-name text-xl font-black text-rose-200 sm:text-3xl" style={{ animationDelay: '2.05s', textShadow: '0 2px 8px #000' }}>
             {bossNo(boss)}{hp > 0 ? ` · 체력 ${hp}` : ''}
           </div>
@@ -88,13 +89,13 @@ export function BossIntro({ boss, hp = 0, three = null }) {
       <div className="raid-warn absolute inset-x-0 top-0 h-6 sm:h-9" />
       <div className="raid-warn absolute inset-x-0 bottom-0 h-6 sm:h-9" />
       <div className="px-4 text-center">
-        <div className="raid-intro-title text-2xl font-black tracking-[0.25em] text-amber-300 sm:text-4xl">
+        <div className="raid-intro-title rk-alarm text-3xl sm:text-5xl">
           {introTitle(boss)}
         </div>
         <div className="raid-intro-glow mt-3">
           <div className="raid-intro-boss text-[clamp(8rem,26vw,17rem)] leading-none"><BossArt boss={boss} /></div>
         </div>
-        <div className="raid-intro-name mt-3 text-[clamp(2.2rem,7vw,5.5rem)] font-black leading-tight text-white">{boss.name}</div>
+        <div className="raid-intro-name rk-title mt-3 text-[clamp(2.6rem,8vw,6.5rem)] leading-tight">{boss.name}</div>
         <div className="raid-intro-name mt-1 text-xl font-black text-rose-200 sm:text-3xl" style={{ animationDelay: '1.45s' }}>
           {bossNo(boss)}
           {hp > 0 ? ` · 체력 ${hp}` : ''}
@@ -132,7 +133,7 @@ export function HeroPicker({ value, onChange, own = [] }) {
         })}
       </div>
       <p className="mt-2 min-h-[3.25rem] rounded-2xl bg-white/10 px-3 py-2 text-center text-sm font-bold leading-snug text-white/85 break-keep" data-testid="raid-skill-info">
-        ✨ <b className="text-amber-200">{picked.special}</b>
+        <Ico name="gem" /> <b className="text-amber-200">{picked.special}</b>
         <span className="block">{picked.skill.text}</span>
         {held && <span className="block text-amber-200" data-testid="raid-held"><WeaponArt w={held} scale={1.4} /> {held.name} · {powerText(held)}</span>}
       </p>
@@ -162,6 +163,8 @@ export function BossDots({ count, log = [], current }) {
 }
 
 export const medal = (r) => (r === 1 ? '🥇' : r === 2 ? '🥈' : r === 3 ? '🥉' : `${r}등`)
+// 등수 — 1~3등은 금·은·동 표시
+export const Medal = ({ rank }) => (rank <= 3 ? <span className={`rk-medal rk-medal-${rank}`} aria-label={`${rank}등`}>{rank}</span> : <span>{rank}등</span>)
 export const stars = (n) => '★'.repeat(n) + '☆'.repeat(Math.max(0, 3 - n))
 
 // 별이 하나씩 쾅쾅 찍힌다
@@ -170,7 +173,7 @@ function Stars({ n, className = '' }) {
     <div className={`font-black tracking-widest ${className}`} aria-label={`별 ${n}개`}>
       {[0, 1, 2].map((i) => (
         <span key={i} className={`raid-stamp inline-block ${i < n ? 'text-amber-300' : 'text-white/25'}`} style={{ animationDelay: `${0.25 + i * 0.3}s` }}>
-          {i < n ? '★' : '☆'}
+          <Ico name="star" scale={1.05} style={i < n ? undefined : { filter: 'grayscale(1) brightness(0.4)' }} />
         </span>
       ))}
     </div>
@@ -184,9 +187,9 @@ export function RaidLobby({ code, list, bosses, note, busy, onStart, onKick, end
   return (
     <div className="flex flex-1 flex-col items-center justify-center text-center">
       <p className="text-xl font-bold text-white/80 sm:text-3xl">
-        각자 기기에서 <b className="text-amber-300">부르마블 → ⚔️ 보스전 → 번호 입력</b>
+        각자 기기에서 <b className="text-amber-300">부르마블 → <Ico name="sword" /> 보스전 → 번호 입력</b>
       </p>
-      <div className="mt-3 rounded-3xl bg-white px-10 py-4 text-[clamp(4rem,13vw,8.5rem)] font-black leading-none tracking-[0.15em] text-[#1b1440] shadow-2xl" data-testid="raid-code">
+      <div className="mt-3 rk-code px-10 py-4 text-[clamp(4rem,13vw,8.5rem)] leading-none tracking-[0.15em]" data-testid="raid-code">
         {code}
       </div>
       <div className="mt-3 flex items-end justify-center gap-5" aria-label={endless ? '오늘의 보스' : `오늘의 보스 ${bosses.length}마리`}>
@@ -205,13 +208,13 @@ export function RaidLobby({ code, list, bosses, note, busy, onStart, onKick, end
       </p>
       <div className="mt-2 flex max-h-[20vh] max-w-5xl flex-wrap justify-center gap-1.5 overflow-y-auto">
         {list.map((p) => (
-          <button key={p.id} onClick={() => onKick(p)} title="눌러서 내보내기" className="raid-pop rounded-full bg-[#2a2158] px-3 py-1 text-sm font-extrabold text-white ring-1 ring-white/25 sm:text-base">
+          <button key={p.id} onClick={() => onKick(p)} title="눌러서 내보내기" className="raid-pop rk-chip px-3 py-1 text-sm font-extrabold text-white sm:text-base">
             <HeroArt p={p} scale={1.5} /> {p.name}
           </button>
         ))}
       </div>
-      <button onClick={onStart} disabled={busy || list.length === 0} className="mt-5 rounded-2xl bg-amber-400 px-10 py-4 text-2xl font-black text-amber-950 shadow-lg active:scale-[0.98] disabled:opacity-40">
-        ⚔️ 보스전 시작
+      <button onClick={onStart} disabled={busy || list.length === 0} className="rk-btn mt-5 px-10 py-4 text-2xl">
+        <Ico name="sword" /> 보스전 시작
       </button>
     </div>
   )
@@ -237,7 +240,7 @@ export function RaidEnd({ raid, scoreLabel = '맞힌 문제 수', rankTitle = '�
       {res ? (
         <>
           <Stars n={res.stars} className="text-[clamp(2.2rem,5vw,4rem)] leading-none" />
-          <h2 className="raid-stamp text-[clamp(1.8rem,4.2vw,3.4rem)] font-black leading-tight" style={{ animationDelay: '1.1s' }}>{res.title}</h2>
+          <h2 className="raid-stamp rk-title text-[clamp(2rem,4.6vw,3.8rem)] leading-tight" style={{ animationDelay: '1.1s' }}>{res.title}</h2>
           <p className="mt-1 text-lg font-bold text-white/80 sm:text-2xl">{res.text}</p>
           <div className="mt-3 flex flex-wrap justify-center gap-2">
             {(raid.bossLog || []).map((b, i) => (
@@ -266,7 +269,7 @@ export function RaidEnd({ raid, scoreLabel = '맞힌 문제 수', rankTitle = '�
           )}
           {missed.length > 0 && (
             <div className="mt-3 flex gap-2" role="tablist">
-              {[['rank', '🏅 순위'], ['why', `💡 많이 틀린 문제 풀이 ${missed.length}`]].map(([id, label]) => (
+              {[['rank', '순위'], ['why', `💡 많이 틀린 문제 풀이 ${missed.length}`]].map(([id, label]) => (
                 <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)} className={`rounded-full px-5 py-2 text-base font-black sm:text-xl ${tab === id ? 'bg-amber-300 text-amber-950' : 'bg-white/15'}`}>
                   {label}
                 </button>
@@ -275,14 +278,14 @@ export function RaidEnd({ raid, scoreLabel = '맞힌 문제 수', rankTitle = '�
           )}
           {tab === 'why' && <MissedBoard items={missed} />}
           {tab === 'rank' && ranking.length > 0 && (
-            <div className="mt-3 w-full rounded-3xl bg-white/10 p-3 text-left">
+            <div className="mt-3 w-full rk-panel-flat p-3 text-left">
               <div className="text-center text-lg font-black text-amber-200 sm:text-xl">
-                🏅 {rankTitle} <span className="text-sm font-bold text-white/60">({ranking.length}명 · {scoreLabel})</span>
+                <Ico name="crown" /> {rankTitle} <span className="text-sm font-bold text-white/60">({ranking.length}명 · {scoreLabel})</span>
               </div>
               <ol className="mt-2 grid gap-1.5" style={{ gridTemplateColumns: `repeat(auto-fill, minmax(${ranking.length > 40 ? 170 : 200}px, 1fr))` }}>
                 {ranking.map((p) => (
                   <li key={p.id} className={`flex items-center gap-1.5 rounded-xl px-2.5 py-1 ${p.rank <= 3 ? 'bg-amber-300 text-amber-950' : 'bg-white/90 text-[#1b1440]'}`}>
-                    <span className="w-11 shrink-0 whitespace-nowrap text-center text-base font-black">{medal(p.rank)}</span>
+                    <span className="w-11 shrink-0 whitespace-nowrap text-center text-base font-black"><Medal rank={p.rank} /></span>
                     <span className="text-base"><HeroArt p={p} scale={1.5} /></span>
                     <span className="min-w-0 flex-1 truncate text-base font-black">{p.name}</span>
                     <span className="shrink-0 text-base font-black">{p.score}점</span>
@@ -295,7 +298,7 @@ export function RaidEnd({ raid, scoreLabel = '맞힌 문제 수', rankTitle = '�
       ) : (
         <p className="mt-10 text-2xl font-bold text-white/70">보스전을 닫았어요.</p>
       )}
-      <button onClick={onNew} className="mt-4 rounded-2xl bg-white/15 px-6 py-2.5 text-base font-black hover:bg-white/25">새 보스전 만들기</button>
+      <button onClick={onNew} className="rk-btn rk-btn-dark mt-4 px-6 py-2.5 text-base">새 보스전 만들기</button>
     </div>
   )
 }
@@ -324,31 +327,31 @@ export function PlayerEnd({ score, scoreTitle = '내가 맞힌 문제', pid, rai
       {res ? (
         <>
           <Stars n={res.stars} className="text-4xl" />
-          <p className="mt-1 text-3xl font-black">{res.title}</p>
+          <p className="rk-title mt-1 text-4xl">{res.title}</p>
           <p className="mt-1 text-sm font-bold text-white/70">{res.text} · 반 전체 정답률 {res.accuracy}%</p>
         </>
       ) : (
         <p className="mt-6 text-2xl font-black">보스전이 끝났어요</p>
       )}
-      <div className="mt-3 rounded-2xl bg-white px-6 py-3 text-[#1b1440] shadow-xl">
+      <div className="rk-paper mt-3 px-6 py-3">
         <div className="text-sm font-extrabold text-slate-500">{scoreTitle}</div>
-        <div className="text-4xl font-black">⭐ {mine?.score ?? score ?? 0}점</div>
+        <div className="rk-display text-4xl"><Ico name="star" /> {mine?.score ?? score ?? 0}점</div>
         {mine?.tried > 0 && <div className="mt-0.5 text-base font-extrabold text-slate-600" data-testid="raid-solved">{mine.tried}문제 풀어서 {mine.right}문제 맞혔어요</div>}
         {mine && (
           <div className="mt-1 text-xl font-black text-amber-600">
-            {medal(mine.rank)} <span className="text-base font-bold text-slate-500">/ {ranking.length}명</span>
+            <Medal rank={mine.rank} /> <span className="text-base font-bold text-slate-500">/ {ranking.length}명</span>
           </div>
         )}
       </div>
-      {points > 0 && <p className="mt-2 text-base font-black text-amber-200" data-testid="raid-earned">이번 보스전에서 포인트 💰 {points}점을 모았어요</p>}
+      {points > 0 && <p className="mt-2 text-base font-black text-amber-200" data-testid="raid-earned">이번 보스전에서 포인트 <Ico name="coin" /> {points}점을 모았어요</p>}
       {shop && <div className="mt-3 w-full max-w-2xl">{shop}</div>}
       {!!ranking.length && (
         <div className="mt-4 w-full max-w-sm">
-        <p className="pb-1 text-center text-sm font-black text-amber-200">🏅 순위 ({ranking.length}명)</p>
+        <p className="pb-1 text-center text-sm font-black text-amber-200"><Ico name="crown" /> 순위 ({ranking.length}명)</p>
         <ol ref={listEl} className="relative max-h-[42vh] space-y-1 overflow-y-auto rounded-2xl bg-black/20 p-2 text-left">
           {ranking.map((p) => (
             <li key={p.id} ref={p.id === pid ? myRow : undefined} className={`flex items-center gap-2 rounded-xl px-3 py-1.5 text-sm font-bold ${p.id === pid ? 'bg-amber-300 text-amber-950 ring-2 ring-white' : 'bg-white/10 text-white/90'}`}>
-              <span className="w-9 shrink-0 text-center font-black">{medal(p.rank)}</span>
+              <span className="w-9 shrink-0 text-center font-black"><Medal rank={p.rank} /></span>
               <span><HeroArt p={p} scale={1.6} /></span>
               <span className="min-w-0 flex-1 truncate font-black">{p.name}</span>
               <span className="shrink-0 font-black">{p.score}점</span>
@@ -358,7 +361,7 @@ export function PlayerEnd({ score, scoreTitle = '내가 맞힌 문제', pid, rai
         </div>
       )}
       <WrongList items={wrong} note={note} />
-      <button onClick={onLeave} className="mt-6 rounded-2xl bg-white/15 px-6 py-3 font-black">처음으로</button>
+      <button onClick={onLeave} className="rk-btn rk-btn-dark mt-6 px-6 py-3">처음으로</button>
     </div>
   )
 }
@@ -368,14 +371,14 @@ export function HeroTile({ p, value, sub, dim = false, ready = false, innerRef, 
   const h = heroOf(p)
   const w = weaponById(p.wp)
   return (
-    <div ref={innerRef} className={`relative rounded-xl px-1 py-1 text-center transition ${dim ? 'bg-white/5 opacity-45' : 'bg-white/10'} ${ready ? 'raid-ready' : ''}`} style={dim ? undefined : { boxShadow: `inset 0 -3px 0 ${h.color}` }}>
-      {ready && <span className="absolute right-0.5 top-0 text-sm" aria-label="스킬 준비">✨</span>}
-      <div className={`relative ${small ? 'text-2xl' : 'text-3xl'} leading-none`}>
-        <HeroArt p={p} scale={small ? 1.2 : 1.45} />
-        {w && <span className="absolute bottom-0 left-[54%] text-[0.62em]" data-testid="raid-tile-weapon"><WeaponArt w={w} scale={1.5} /></span>}
+    <div ref={innerRef} className={`rk-tile ${dim ? 'rk-tile-dim' : ''} ${ready ? 'raid-ready' : ''}`} style={{ '--c': h.color }}>
+      {ready && <span className="rk-tile-ready text-base" aria-label="스킬 준비"><Ico name="star" /></span>}
+      <div className={`relative ${small ? 'text-[1.7rem]' : 'text-[2.3rem]'} leading-none`}>
+        <span className="rk-face"><HeroArt p={p} scale={1} /></span>
+        {w && <span className="rk-tile-arm text-[0.6em]" data-testid="raid-tile-weapon"><WeaponArt w={w} scale={1} /></span>}
       </div>
       <div className="mt-0.5 truncate text-[11px] font-black leading-tight text-white/90">{p.name}</div>
-      {value != null && <div className="text-xs font-black leading-tight text-amber-300">{value}{sub || ''}</div>}
+      {value != null && <div className="rk-tile-val text-sm">{value}{sub || ''}</div>}
     </div>
   )
 }

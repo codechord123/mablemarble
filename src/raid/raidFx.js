@@ -17,18 +17,18 @@ function sprite(text, size) {
   const el = document.createElement('div')
   el.textContent = text
   el.setAttribute('aria-hidden', 'true')
-  el.style.cssText = `position:fixed;left:0;top:0;z-index:60;pointer-events:none;line-height:1;font-size:${size}px;font-weight:900;will-change:transform,opacity;opacity:0;white-space:nowrap`
+  el.style.cssText = `position:fixed;left:0;top:0;z-index:60;pointer-events:none;line-height:1;font-size:${size}px;font-weight:900;font-family:var(--raid-display);-webkit-text-stroke:0.06em rgba(20,10,40,0.9);paint-order:stroke fill;will-change:transform,opacity;opacity:0;white-space:nowrap`
   document.body.appendChild(el)
   return el
 }
 
-// 날아가는 그림 한 장(픽셀 그림은 또렷하게 키운다)
+// 날아가는 그림 한 장
 function picture(src, size) {
   const el = document.createElement('img')
   el.src = src
   el.alt = ''
   el.setAttribute('aria-hidden', 'true')
-  el.style.cssText = `position:fixed;left:0;top:0;z-index:60;pointer-events:none;width:${size}px;height:${size}px;image-rendering:pixelated;will-change:transform,opacity;opacity:0;filter:drop-shadow(0 0 6px rgba(255,255,255,0.55))`
+  el.style.cssText = `position:fixed;left:0;top:0;z-index:60;pointer-events:none;width:${size}px;height:${size}px;object-fit:contain;will-change:transform,opacity;opacity:0;filter:drop-shadow(0 0 8px rgba(255,255,255,0.6))`
   document.body.appendChild(el)
   return el
 }

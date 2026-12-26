@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { weaponsOf, bestWeapon, powerText, withEul } from '../../data/raidWeapons.js'
-import { WeaponArt } from '../../raid/raidArt.jsx'
+import { WeaponArt, Ico } from '../../raid/raidArt.jsx'
 import { raidSfx } from '../../raid/raidAudio.js'
 import { spark, popText, buzz } from '../../raid/raidFx.js'
 
@@ -39,8 +39,8 @@ export default function WeaponShop({ hero, arms, state = '', guest = false, onBu
   return (
     <section className="w-full rounded-3xl bg-[#241b4d] p-3 text-left ring-1 ring-white/15" data-testid="raid-shop">
       <div className="flex items-center gap-2 px-1">
-        <h3 className="text-lg font-black text-amber-200 sm:text-xl">🛒 무기 상점</h3>
-        <span className="ml-auto rounded-full bg-amber-300 px-3 py-1 text-base font-black text-amber-950" data-testid="raid-points">💰 {arms ? arms.pts : '…'}</span>
+        <h3 className="text-lg font-black text-amber-200 sm:text-xl"><Ico name="chest" /> 무기 상점</h3>
+        <span className="ml-auto rounded-full bg-amber-300 px-3 py-1 text-base font-black text-amber-950" data-testid="raid-points"><Ico name="coin" /> {arms ? arms.pts : '…'}</span>
       </div>
       {!arms && (
         <p className="mt-2 rounded-2xl bg-white/10 px-3 py-3 text-center text-sm font-bold text-white/80">
@@ -75,9 +75,9 @@ export default function WeaponShop({ hero, arms, state = '', guest = false, onBu
                     type="button"
                     onClick={() => buy(w)}
                     disabled={short > 0 || !!busy}
-                    className={`min-w-[6.5rem] shrink-0 rounded-xl px-3 py-2 text-sm font-black transition active:scale-95 ${short > 0 ? 'bg-white/10 text-white/70' : 'bg-amber-400 text-amber-950 shadow-lg disabled:opacity-60'}`}
+                    className={`min-w-[6.5rem] shrink-0 rounded-xl px-3 py-2 text-sm font-black transition active:scale-95 ${short > 0 ? 'rk-ghost text-white/70' : 'rk-btn'}`}
                   >
-                    {busy === w.id ? '사는 중…' : short > 0 ? `💰 ${w.price} · ${short}점 더` : `💰 ${w.price} 사기`}
+                    {busy === w.id ? '사는 중…' : short > 0 ? <><Ico name="coin" /> {w.price} · {short}점 더</> : <><Ico name="coin" /> {w.price} 사기</>}
                   </button>
                 )}
               </li>
