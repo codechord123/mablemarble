@@ -89,11 +89,16 @@ export const boss3dBroken = () => broken
 export const hitBoss3d = (special, color = null) => {
   if (api && wanted()) api.hit(special, color)
 }
+// 보스의 큰 기술을 못 막았다 — 보스가 내려친다
+export const strikeBoss3d = () => {
+  if (api && wanted()) api.strike()
+}
 
 // 3D 보스 한 칸. 부모는 relative이고 크기가 있어야 한다.
 // scene: 'intro'(등장 장면 — 보스가 땅에서 솟아오른다) · 'stage'(전투 칸)
 // state: idle · rage · hit · laugh · down(쓰러짐) · away(도망). frac: 남은 체력(0~1)
-export default function Boss3D({ api: three, boss, bossKey, state = 'idle', frac = 1, scene = 'stage', say = '' }) {
+// mood: 보스의 큰 기술 — 'cast'(준비한다) · 'grog'(막혀서 비틀거린다) · null. moodColor: 기술의 색
+export default function Boss3D({ api: three, boss, bossKey, state = 'idle', frac = 1, scene = 'stage', say = '', mood = null, moodColor = null }) {
   const hostRef = useRef(null)
   const intro = scene === 'intro'
   const key = `${bossKey ?? boss.index}:${boss.art}`
@@ -118,9 +123,14 @@ export default function Boss3D({ api: three, boss, bossKey, state = 'idle', frac
     if (!intro) apply(three, { frac, state })
   }, [three, frac, state, intro])
   useEffect(() => {
-    if (say && !intro && state !== 'down' && state !== 'away') three.roar()
+    if (say && !intro && !mood && state !== 'down' && state !== 'away') three.roar()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [say])
+  const calm = intro || state === 'down' || state === 'away'
+  useEffect(() => {
+    three.setMood(calm ? null : mood, moodColor)
+  }, [three, mood, moodColor, calm, key])
+  useEffect(() => () => three.setMood(null), [three])
   return <div ref={hostRef} className={`pointer-events-none absolute inset-0 overflow-hidden ${intro ? 'rk-scene-full' : 'rk-scene'}`} aria-hidden="true" data-raid3d={scene} />
 }
 

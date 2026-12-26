@@ -1088,3 +1088,48 @@ body {
 .rk-pip-on { background: linear-gradient(180deg, #fff6c2, #ffcf3a 55%, #f08a1c); border-color: #fff1b8; }
 /* 단추 안의 작은 설명 글은 읽기 쉬운 글꼴로 */
 .rk-btn > span.block { font-family: 'Pretendard Variable', Pretendard, 'Noto Sans KR', system-ui, sans-serif; font-weight: 700; letter-spacing: 0; text-shadow: none; }
+
+/* ── 레이드: 공격대 생명 · 역할 · 보스의 큰 기술 ── */
+.rk-life { display: inline-flex; align-items: center; gap: 0.14em; }
+.rk-heart { display: inline-flex; line-height: 0; transition: transform 0.3s, filter 0.3s, opacity 0.3s; filter: drop-shadow(0 2px 0 rgba(0, 0, 0, 0.55)); }
+.rk-heart-off { filter: grayscale(1) brightness(0.4); opacity: 0.6; transform: scale(0.8); }
+.rk-life-hit { animation: rk-life-hit 0.7s ease-out 1; }
+.rk-life-up { animation: rk-life-up 0.7s ease-out 1; }
+.rk-role { display: inline-flex; align-items: center; gap: 0.25em; border-radius: 9999px; padding: 0.08em 0.6em 0.08em 0.4em; font-weight: 900; color: #fff; white-space: nowrap; background: color-mix(in srgb, var(--c) 32%, #1b1440); border: 2px solid var(--c); box-shadow: 0 2px 0 #090617; }
+.rk-role-none { opacity: 0.45; filter: saturate(0.3); }
+.rk-tile-role { position: absolute; left: 2px; top: 2px; display: grid; place-items: center; width: 1.35rem; height: 1.35rem; border-radius: 9999px; font-size: 0.95rem; line-height: 0; background: rgba(9, 6, 23, 0.72); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.22); }
+.rk-tile-call { border-color: var(--mc, #fde047); animation: rk-call 0.7s ease-in-out infinite; }
+.rk-move { position: relative; border-radius: 1rem; padding: 0.5em 0.8em 0.6em; color: #fff; text-align: left; background: linear-gradient(180deg, color-mix(in srgb, var(--mc) 34%, #150f33) 0%, rgba(21, 15, 51, 0.96) 100%); border: 3px solid var(--mc); box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.6), 0 0 24px color-mix(in srgb, var(--mc) 60%, transparent), 0 6px 0 rgba(0, 0, 0, 0.4); animation: rk-move-in 0.35s cubic-bezier(0.2, 1.4, 0.4, 1) 1; }
+.rk-move-cast { animation: rk-move-in 0.35s cubic-bezier(0.2, 1.4, 0.4, 1) 1, rk-move-pulse 0.9s ease-in-out 0.35s infinite; }
+.rk-move-top { display: flex; align-items: center; gap: 0.45em; }
+.rk-move-warn { display: grid; place-items: center; width: 1.25em; height: 1.25em; flex: none; border-radius: 0.3em; background: var(--mc); color: #150f33; font-family: var(--raid-display); font-weight: 400; transform: rotate(-6deg); animation: raid-blink 0.5s steps(2, start) infinite; }
+.rk-move-name { min-width: 0; flex: 1; font-family: var(--raid-display); font-weight: 400; letter-spacing: 0.02em; line-height: 1.1; text-shadow: 0 3px 0 rgba(0, 0, 0, 0.6); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rk-move-time { flex: none; min-width: 1.9em; text-align: center; border-radius: 0.5em; padding: 0 0.3em; font-family: var(--raid-display); font-weight: 400; color: #150f33; background: var(--mc); box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.25); }
+.rk-move-call { margin-top: 0.15em; font-weight: 900; line-height: 1.25; word-break: keep-all; }
+.rk-move-gauge { position: relative; margin-top: 0.3em; height: 1.3em; overflow: hidden; border-radius: 0.5em; background: #0a0716; border: 2px solid rgba(255, 255, 255, 0.35); box-shadow: inset 0 3px 6px rgba(0, 0, 0, 0.9); }
+.rk-move-fill { position: absolute; inset: 0 auto 0 0; background: linear-gradient(180deg, rgba(255, 255, 255, 0.55) 0%, rgba(255, 255, 255, 0.1) 45%, rgba(0, 0, 0, 0.2) 100%), var(--mc); transition: width 0.3s ease-out; }
+.rk-move-num { position: absolute; inset: 0; display: grid; place-items: center; font-family: var(--raid-display); font-weight: 400; font-size: 0.66em; line-height: 1; letter-spacing: 0.04em; text-shadow: 0 2px 0 #000, 0 0 6px #000; }
+.rk-move-mine { margin-top: 0.3em; font-size: 0.72em; font-weight: 800; color: rgba(255, 255, 255, 0.85); word-break: keep-all; }
+.rk-move-mine b { color: #fde047; }
+.rk-move-grog { --mc: #fde047; background: linear-gradient(180deg, rgba(180, 120, 10, 0.75) 0%, rgba(40, 26, 6, 0.96) 100%); }
+.rk-move-grog .rk-move-name { color: #fff3c4; }
+.rk-move-fail { --mc: #f43f5e; background: linear-gradient(180deg, rgba(150, 20, 45, 0.85) 0%, rgba(40, 8, 18, 0.96) 100%); animation: rk-move-in 0.3s ease-out 1, raid-shake-x 0.5s ease-out 1; }
+.rk-move-miss { --mc: #94a3b8; background: linear-gradient(180deg, rgba(71, 85, 105, 0.85) 0%, rgba(21, 15, 51, 0.96) 100%); }
+/* 생명이 1칸 남았다 — 남은 하트가 두근거린다 */
+.rk-life[data-life='1'] .rk-heart:not(.rk-heart-off) { animation: rk-life-low 0.8s ease-in-out infinite; }
+@keyframes rk-life-low { 0%, 100% { transform: scale(1); filter: none; } 50% { transform: scale(1.28); filter: drop-shadow(0 0 6px #fb7185); } }
+.rk-grog-tag { display: inline-block; border-radius: 0.4em; padding: 0 0.35em; font-family: var(--raid-display); font-weight: 400; color: #2b1c07; background: linear-gradient(180deg, #ffe58a, #f5b62b); box-shadow: 0 2px 0 #7a4a06; }
+/* 3D를 못 쓸 때의 보스 그림 — 기술을 준비한다 · 비틀거린다 */
+.raid-boss-cast { animation: raid-cast 0.7s ease-in-out infinite; filter: drop-shadow(0 0 18px var(--mc, #c084fc)) drop-shadow(0 12px 18px rgba(0, 0, 0, 0.45)); }
+.raid-boss-grog { animation: raid-grog 1.3s ease-in-out infinite; filter: saturate(0.55) brightness(1.15) drop-shadow(0 12px 18px rgba(0, 0, 0, 0.45)); }
+@keyframes raid-cast { 0%, 100% { transform: translateY(-3%) scale(1.06); } 50% { transform: translateY(-5%) scale(1.12); } }
+@keyframes raid-grog { 0%, 100% { transform: rotate(-9deg) translateY(4%); } 50% { transform: rotate(9deg) translateY(6%); } }
+@keyframes raid-shake-x { 0%, 100% { transform: translateX(0); } 20% { transform: translateX(-10px); } 40% { transform: translateX(9px); } 60% { transform: translateX(-6px); } 80% { transform: translateX(4px); } }
+@keyframes rk-call { 0%, 100% { box-shadow: 0 0 0 0 transparent; transform: translateY(0); } 50% { box-shadow: 0 0 16px 4px var(--mc, #fde047); transform: translateY(-2px); } }
+@keyframes rk-move-in { 0% { transform: scale(0.6); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+@keyframes rk-move-pulse { 0%, 100% { box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.6), 0 0 14px color-mix(in srgb, var(--mc) 45%, transparent), 0 6px 0 rgba(0, 0, 0, 0.4); } 50% { box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.6), 0 0 34px color-mix(in srgb, var(--mc) 95%, transparent), 0 6px 0 rgba(0, 0, 0, 0.4); } }
+@keyframes rk-life-hit { 0% { transform: scale(1); } 25% { transform: scale(1.45) rotate(-8deg); filter: brightness(2) saturate(2); } 100% { transform: scale(1); } }
+@keyframes rk-life-up { 0% { transform: scale(1); } 30% { transform: scale(1.4); filter: brightness(1.8) drop-shadow(0 0 10px #34d399); } 100% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) {
+  .rk-move, .rk-move-cast, .rk-move-fail, .rk-move-warn, .rk-tile-call, .raid-boss-cast, .raid-boss-grog, .rk-life-hit, .rk-life-up { animation: none; }
+}

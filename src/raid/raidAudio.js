@@ -146,6 +146,27 @@ export const raidSfx = {
   rage() {
     return play('roar', { volume: 0.9, rate: 1.12, gap: 4000 })
   },
+  // 보스가 큰 기술을 준비한다 — 경보 두 번
+  warn(quiet = false) {
+    const a = play('alarm', { volume: quiet ? 0.3 : 0.55, rate: 1.25 })
+    play('alarm', { volume: quiet ? 0.3 : 0.55, rate: 1.25, delay: 380 })
+    return a
+  },
+  // 기술을 막았다 — 보스가 비틀거린다
+  block(quiet = false) {
+    return play('crit', { volume: quiet ? 0.5 : 0.9 }) | play('powerup', { volume: quiet ? 0.35 : 0.6, rate: 1.2, delay: 140 })
+  },
+  // 못 막았다 — 보스가 내려친다. wipe: 공격대 생명이 0이 되었다
+  strike(quiet = false, wipe = false) {
+    const a = play('boom', { volume: quiet ? 0.5 : 0.95, rate: 0.8 })
+    play('roar', { volume: quiet ? 0.3 : 0.7, rate: wipe ? 0.75 : 1.05, delay: 120 })
+    if (wipe) play('down', { volume: quiet ? 0.4 : 0.8, delay: 500 })
+    return a
+  },
+  // 치유 — 공격대 생명이 찼다
+  heal() {
+    return play('powerup', { volume: 0.45, rate: 1.8 })
+  },
   // 하나도 안 맞았을 때 — 보스가 비웃는다
   laugh() {
     return play('roar', { volume: 0.6, rate: 1.5, gap: 1500 })

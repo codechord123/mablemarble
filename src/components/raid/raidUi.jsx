@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { HEROES, heroOf } from '../../data/raidHeroes.js'
+import { HEROES, heroOf, ROLES, ROLE_ORDER, roleOf, roleCounts } from '../../data/raidHeroes.js'
+import { LIFE_MAX, GROG_MULT, GROG_SKILL, moveById, moveState, movePoints } from '../../utils/raidMoves.js'
 import { cheer } from '../../utils/fx.js'
 import { rushAwards } from '../../utils/bossRaid.js'
 import { BossArt, HeroArt, WeaponArt, Ico } from '../../raid/raidArt.jsx'
@@ -43,9 +44,10 @@ export function HpBar({ hp, maxHp, className = '' }) {
 }
 
 // 보스 — 그림을 크게. state: idle(둥실) · rage(체력이 얼마 안 남음) · hit(맞음) · laugh(안 맞음) · down(쓰러짐) · away(도망)
-export function Boss({ boss, state = 'idle', className = '' }) {
+//   cast(큰 기술을 준비한다 — color: 기술의 색) · grog(막혀서 비틀거린다)
+export function Boss({ boss, state = 'idle', className = '', color = null }) {
   return (
-    <div className={`raid-boss raid-boss-${state} select-none leading-none ${className}`} aria-hidden="true">
+    <div className={`raid-boss raid-boss-${state} select-none leading-none ${className}`} style={color ? { '--mc': color } : undefined} aria-hidden="true">
       <BossArt boss={boss} />
     </div>
   )
@@ -126,15 +128,15 @@ export function HeroPicker({ value, onChange, own = [] }) {
               onClick={() => onChange(h.id)}
               className={`rounded-2xl px-0.5 py-2 text-center transition active:scale-95 ${on ? 'bg-amber-300 text-amber-950 shadow-lg ring-4 ring-white' : 'bg-white/10 text-white hover:bg-white/20'}`}
             >
-              <div className={`relative text-4xl leading-none ${on ? 'raid-boss-idle' : ''}`}><HeroArt p={{ hero: h.id }} scale={1.25} />{bestWeapon(own, h.id) && <span className="absolute bottom-0 right-0 text-lg"><WeaponArt w={bestWeapon(own, h.id)} scale={1.3} /></span>}</div>
+              <div className={`relative text-4xl leading-none ${on ? 'raid-boss-idle' : ''}`}><HeroArt p={{ hero: h.id }} scale={1.25} />{bestWeapon(own, h.id) && <span className="absolute bottom-0 right-0 text-lg"><WeaponArt w={bestWeapon(own, h.id)} scale={1.3} /></span>}<span className="absolute left-0.5 top-0 text-base" title={roleOf(h).name}><Ico name={roleOf(h).ico} scale={1} /></span></div>
               <div className="mt-1 whitespace-nowrap text-[11px] font-black tracking-tight">{h.name}</div>
             </button>
           )
         })}
       </div>
       <p className="mt-2 min-h-[3.25rem] rounded-2xl bg-white/10 px-3 py-2 text-center text-sm font-bold leading-snug text-white/85 break-keep" data-testid="raid-skill-info">
-        <Ico name="gem" /> <b className="text-amber-200">{picked.special}</b>
-        <span className="block">{picked.skill.text}</span>
+        <span className="block" data-testid="raid-role-info"><RoleTag role={roleOf(picked)} className="mr-1 text-xs" /> {roleOf(picked).job}</span>
+        <span className="mt-1 block"><Ico name="gem" /> <b className="text-amber-200">{picked.special}</b> · {picked.skill.text}</span>
         {held && <span className="block text-amber-200" data-testid="raid-held"><WeaponArt w={held} scale={1.4} /> {held.name} · {powerText(held)}</span>}
       </p>
     </div>
@@ -182,7 +184,8 @@ function Stars({ n, className = '' }) {
 
 // ─── TV: 대기실 ───
 // 번호를 크게 띄우고, 들어온 친구(캐릭터)가 톡톡 나타난다. 오늘의 보스는 그림자로만 보여 준다.
-export function RaidLobby({ code, list, bosses, note, busy, onStart, onKick, endless = false }) {
+// roles: 역할 구성을 보여 준다(각자 속도 모드 — 보스의 큰 기술을 역할이 힘을 모아 막는다)
+export function RaidLobby({ code, list, bosses, note, busy, onStart, onKick, endless = false, roles = false }) {
   const shown = endless ? bosses.slice(0, 4) : bosses
   return (
     <div className="flex flex-1 flex-col items-center justify-center text-center">
@@ -206,6 +209,7 @@ export function RaidLobby({ code, list, bosses, note, busy, onStart, onKick, end
       <p className="mt-3 text-lg font-bold text-white/70 sm:text-2xl">
         지금 {list.length}명 들어왔어요{note ? ` · ${note}` : ''}
       </p>
+      {roles && <RoleRow list={list} className="mt-2" />}
       <div className="mt-2 flex max-h-[20vh] max-w-5xl flex-wrap justify-center gap-1.5 overflow-y-auto">
         {list.map((p) => (
           <button key={p.id} onClick={() => onKick(p)} title="눌러서 내보내기" className="raid-pop rk-chip px-3 py-1 text-sm font-extrabold text-white sm:text-base">
@@ -367,11 +371,13 @@ export function PlayerEnd({ score, scoreTitle = '내가 맞힌 문제', pid, rai
 }
 
 // 캐릭터 한 칸 — TV의 '우리 반 용사들'. 공격이 여기서 날아간다(바깥에서 ref로 자리를 잡는다). ready: 에너지가 다 차서 스킬을 쓸 수 있다
-export function HeroTile({ p, value, sub, dim = false, ready = false, innerRef, small = false }) {
+// role: 역할 아이콘을 보여 준다 · call: 지금 보스의 기술을 막을 주인공 역할이다(빛난다)
+export function HeroTile({ p, value, sub, dim = false, ready = false, innerRef, small = false, role = false, call = false }) {
   const h = heroOf(p)
   const w = weaponById(p.wp)
   return (
-    <div ref={innerRef} className={`rk-tile ${dim ? 'rk-tile-dim' : ''} ${ready ? 'raid-ready' : ''}`} style={{ '--c': h.color }}>
+    <div ref={innerRef} className={`rk-tile ${dim && !call ? 'rk-tile-dim' : ''} ${call ? 'rk-tile-call' : ready ? 'raid-ready' : ''}`} style={{ '--c': h.color }} data-role={roleOf(h).id}>
+      {role && <span className="rk-tile-role" title={roleOf(h).name}><Ico name={roleOf(h).ico} scale={1} /></span>}
       {ready && <span className="rk-tile-ready text-base" aria-label="스킬 준비"><Ico name="star" /></span>}
       <div className={`relative ${small ? 'text-[1.7rem]' : 'text-[2.3rem]'} leading-none`}>
         <span className="rk-face"><HeroArt p={p} scale={1} /></span>
@@ -379,6 +385,129 @@ export function HeroTile({ p, value, sub, dim = false, ready = false, innerRef, 
       </div>
       <div className="mt-0.5 truncate text-[11px] font-black leading-tight text-white/90">{p.name}</div>
       {value != null && <div className="rk-tile-val text-sm">{value}{sub || ''}</div>}
+    </div>
+  )
+}
+
+// ═══════════════ 레이드 요소 — 역할 · 공격대 생명 · 보스의 큰 기술 ═══════════════
+export const RoleTag = ({ role, className = '' }) => (
+  <span className={`rk-role ${className}`} style={{ '--c': role.color }} data-role={role.id}>
+    <Ico name={role.ico} scale={1} /> {role.name}
+  </span>
+)
+// 대기실 — 우리 공격대의 역할 구성
+export function RoleRow({ list, className = '' }) {
+  const counts = roleCounts(list)
+  const none = list.length >= 4 ? ROLE_ORDER.filter((r) => !counts[r]) : []
+  return (
+    <div className={`text-center ${className}`} data-testid="raid-roles">
+      <div className="flex flex-wrap items-center justify-center gap-2 text-base sm:text-xl">
+        {ROLE_ORDER.map((r) => (
+          <span key={r} className={`rk-role ${counts[r] ? '' : 'rk-role-none'}`} style={{ '--c': ROLES[r].color }} data-role={r} data-count={counts[r]}>
+            <Ico name={ROLES[r].ico} scale={1} /> {ROLES[r].name} <b className="rk-display text-amber-200">{counts[r]}</b>
+          </span>
+        ))}
+      </div>
+      <p className="mt-1 text-sm font-bold text-white/60 sm:text-base">
+        {none.length ? <span className="text-amber-200">{none.map((r) => ROLES[r].name).join('·')} 역할이 아직 없어요. </span> : null}
+        보스의 큰 기술은 역할이 힘을 모아 막아요 — 골고루 있으면 유리해요
+      </p>
+    </div>
+  )
+}
+// 공격대 생명 — 하트 n칸
+export function Life({ n, max = LIFE_MAX, className = '' }) {
+  const shown = Math.max(0, Math.min(max, n ?? max))
+  const was = useRef(shown)
+  const [fx, setFx] = useState('')
+  useEffect(() => {
+    if (shown === was.current) return
+    setFx(shown < was.current ? 'rk-life-hit' : 'rk-life-up')
+    was.current = shown
+    const t = setTimeout(() => setFx(''), 750)
+    return () => clearTimeout(t)
+  }, [shown])
+  return (
+    <span className={`rk-life ${fx} ${className}`} data-testid="raid-life" data-life={shown} role="img" aria-label={`공격대 생명 ${shown}칸`}>
+      {Array.from({ length: max }, (_, i) => (
+        <span key={i} className={`rk-heart ${i < shown ? '' : 'rk-heart-off'}`}><Ico name="heart" scale={1} /></span>
+      ))}
+    </span>
+  )
+}
+
+// 방 소식(mv)이 이 기기에 도착한 때를 기억한다 — 남은 시간을 이 기기 시계로 재려고(기기마다 시계가 달라도 어긋나지 않게).
+// 돌려주는 것: { at 도착한 시각, fresh 화면을 보는 중에 도착했는가 }
+export function useMoveClock(raid) {
+  const ref = useRef({ w: undefined, at: 0, fresh: false, seen: false })
+  if (raid) {
+    const w = raid.mv?.w ?? null
+    const c = ref.current
+    if (!c.seen) ref.current = { w, at: Date.now(), fresh: false, seen: true }
+    else if (c.w !== w) ref.current = { w, at: Date.now(), fresh: true, seen: true }
+  }
+  return ref.current
+}
+// 화면에 띄울 기술 상태 — phase: cast(준비 중) · tally(시간이 끝나 세는 중) · grog(막아서 보스가 비틀거린다) · fail(못 막았다, 잠깐만)
+export function moveView(mv, clock, now) {
+  const move = moveById(mv?.kind)
+  if (!move) return null
+  const base = { move, n: mv.n, got: mv.got || 0, need: mv.need || 1, wipe: !!mv.wipe }
+  const live = moveState(mv, clock.at, now, clock.fresh)
+  if (live?.casting) return { ...base, phase: 'cast', left: live.left, total: (mv.secs || 20) * 1000 }
+  if (live?.grog) return { ...base, phase: 'grog', left: live.left, total: move.grog * 1000 }
+  if (mv.state === 'cast' && clock.fresh && now - clock.at < (mv.t || 0) + 6000) return { ...base, phase: 'tally', left: 0, total: 1 }
+  if (mv.state === 'fail' && clock.fresh && now - clock.at < 4500) return { ...base, phase: 'fail', left: 0, total: 1 }
+  return null
+}
+// 보스의 큰 기술 알림 — TV(big)와 학생 기기가 함께 쓴다.
+// mine: 내 역할(학생 기기) · my: 이번 기술에 내가 보탠 점수
+export function MoveBanner({ view, big = false, mine = null, my = 0, className = '' }) {
+  if (!view) return null
+  const { move, phase } = view
+  const role = ROLES[move.role]
+  const size = big ? 'text-2xl sm:text-3xl' : 'text-lg lg:text-2xl'
+  const secs = Math.max(0, Math.ceil(view.left / 1000))
+  if (phase === 'grog')
+    return (
+      <div className={`rk-move rk-move-grog ${size} ${className}`} data-testid="raid-move" data-kind={move.id} data-phase={phase} aria-live="polite">
+        <div className="rk-move-top">
+          <span className="rk-move-name">{move.ok}</span>
+          <span className="rk-move-time">{secs}</span>
+        </div>
+        <div className="rk-move-call text-[0.68em]">
+          보스가 비틀거린다! 지금 피해 <span className="rk-grog-tag">{GROG_MULT}배</span>
+          {mine === 'dps' ? <> · 내 스킬은 <span className="rk-grog-tag">{GROG_SKILL}배</span></> : big ? <> · 공격 역할의 스킬은 {GROG_SKILL}배</> : null}
+        </div>
+        <div className="rk-move-gauge" style={{ height: '0.7em' }}><div className="rk-move-fill" style={{ width: `${Math.max(0, Math.min(100, (view.left / view.total) * 100))}%` }} /></div>
+      </div>
+    )
+  if (phase === 'fail')
+    return (
+      <div className={`rk-move ${move.hurts ? 'rk-move-fail' : 'rk-move-miss'} ${size} ${className}`} data-testid="raid-move" data-kind={move.id} data-phase={phase} aria-live="polite">
+        <div className="rk-move-top"><span className="rk-move-name">{move.fail}</span></div>
+        <div className="rk-move-call text-[0.68em]">{view.wipe ? '공격대가 쓰러졌다… 보스가 기운을 되찾았다!' : move.hurts ? <>공격대 생명 <Ico name="heart" scale={1} /> −1</> : '다음 빈틈을 노리자'}</div>
+      </div>
+    )
+  const key = mine === move.role
+  return (
+    <div className={`rk-move rk-move-cast ${size} ${className}`} style={{ '--mc': move.color }} data-testid="raid-move" data-kind={move.id} data-phase={phase} aria-live="polite">
+      <div className="rk-move-top">
+        <span className="rk-move-warn">!</span>
+        <span className="rk-move-name">{move.name}</span>
+        <span className="rk-move-time" data-testid="raid-move-left">{phase === 'tally' ? '…' : secs}</span>
+      </div>
+      <div className="rk-move-call text-[0.68em]"><Ico name={role.ico} scale={1.1} /> {move.call}</div>
+      <div className="rk-move-gauge">
+        <div className="rk-move-fill" style={{ width: `${Math.max(0, Math.min(100, (view.got / view.need) * 100))}%` }} />
+        <span className="rk-move-num" data-testid="raid-move-gauge">{move.unit} {Math.min(view.got, view.need)} / {view.need}</span>
+      </div>
+      {mine && (
+        <div className="rk-move-mine" data-testid="raid-move-mine">
+          {key ? <><b>내 차례!</b> 맞히면 {move.unit} +{movePoints(mine, move)} · 스킬은 +{movePoints(mine, move, true)}</> : <>맞히면 {move.unit} +{movePoints(mine, move)} · {role.name} 역할을 도와요</>}
+          {my > 0 && <> · 내가 보탠 {move.unit} <b>{my}</b></>}
+        </div>
+      )}
     </div>
   )
 }

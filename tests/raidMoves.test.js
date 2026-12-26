@@ -1,0 +1,170 @@
+import { describe, it, expect } from 'vitest'
+import { MOVES, LIFE_MAX, LIFE_AFTER_WIPE, EASE_FIRST, nextEase, healNeed, GROG_MULT, movePoints, addMovePoints, moveGot, moveSecs, moveNeed, pickMove, moveNo, moveOrder, bossHpNow, failMove, healLife, moveState } from '../src/utils/raidMoves.js'
+import { rushAnswer, castSkill, ENERGY_MAX } from '../src/utils/bossRaid.js'
+import { HEROES, ROLES, ROLE_ORDER, roleOf, roleCounts, heroById } from '../src/data/raidHeroes.js'
+
+const mc = (i, difficulty = 1) => ({ id: `q${i}`, type: 'multiple_choice', question: `문제 ${i}는 무엇일까요?`, choices: ['1', '2', '3', '4'], answer: 0, difficulty })
+const pool = Array.from({ length: 40 }, (_, i) => mc(i))
+const boss = { index: 0, maxHp: 100 }
+
+describe('역할', () => {
+  it('캐릭터 10명이 모두 역할을 하나씩 갖고, 역할마다 고를 캐릭터가 둘 이상이다', () => {
+    for (const h of HEROES) expect(ROLE_ORDER).toContain(h.role)
+    for (const r of ROLE_ORDER) expect(HEROES.filter((h) => h.role === r).length).toBeGreaterThanOrEqual(2)
+    expect(roleOf(heroById('knight'))).toBe(ROLES.tank)
+    expect(roleOf(heroById('water'))).toBe(ROLES.heal)
+    expect(roleOf(null)).toBe(ROLES.dps)
+  })
+  it('공격대의 역할별 인원을 센다 — 예전 캐릭터 이름도 센다', () => {
+    const c = roleCounts([{ hero: 'knight' }, { hero: 'dwarf' }, { hero: 'mage' }, { hero: 'water' }, { hero: 'cat' }, { hero: 'robot' }, {}])
+    expect(c).toEqual({ tank: 4, dps: 1, magic: 1, heal: 1 }) // robot → 도끼 전사(방어), 캐릭터가 없으면 기사(방어)
+  })
+})
+
+describe('보스의 큰 기술', () => {
+  it('기술마다 주인공 역할이 다르고, 네 역할이 모두 한 번씩 주인공이다', () => {
+    expect(Object.values(MOVES).map((m) => m.role).sort()).toEqual([...ROLE_ORDER].sort())
+  })
+  it('주인공 역할이 맞히면 3점, 다른 역할은 1점. 스킬은 6점과 2점', () => {
+    expect(movePoints('tank', MOVES.smash)).toBe(3)
+    expect(movePoints('dps', MOVES.smash)).toBe(1)
+    expect(movePoints('tank', MOVES.smash, true)).toBe(6)
+    expect(movePoints('heal', MOVES.smash, true)).toBe(2)
+    expect(movePoints('tank', null)).toBe(0)
+  })
+  it('내 점수는 같은 기술 안에서만 쌓이고, 반의 게이지는 그 기술의 점수만 더한다', () => {
+    let st = addMovePoints({ s: 3 }, 1, 3)
+    st = addMovePoints(st, 1, 1)
+    expect(st).toEqual({ s: 3, mv: { n: 1, c: 4 } })
+    st = addMovePoints(st, 2, 6) // 다음 기술 — 앞 점수는 버린다
+    expect(st.mv).toEqual({ n: 2, c: 6 })
+    expect(moveGot([{ mv: { n: 2, c: 6 } }, { mv: { n: 1, c: 9 } }, {}, { mv: { n: 2, c: 1 } }], 2)).toBe(7)
+  })
+  it('예고 시간은 문제 길이에 맞추되 18~32초 사이', () => {
+    expect(moveSecs(pool)).toBeGreaterThanOrEqual(18)
+    expect(moveSecs(pool)).toBeLessThanOrEqual(32)
+    const long = pool.map((q) => ({ ...q, type: 'short_answer', question: q.question.repeat(12) }))
+    expect(moveSecs(long)).toBe(32)
+    expect(moveSecs([])).toBeGreaterThanOrEqual(18)
+  })
+  it('채울 게이지는 인원이 많을수록, 주인공 역할이 많을수록, 게이지 배수가 클수록 크다', () => {
+    const secs = moveSecs(pool)
+    const need = (counts, more = {}) => moveNeed({ pool, secs, move: MOVES.smash, counts, ...more })
+    const small = need({ tank: 1, dps: 2, magic: 1, heal: 1 })
+    const big = need({ tank: 5, dps: 10, magic: 5, heal: 5 })
+    expect(big).toBeGreaterThan(small * 3)
+    expect(need({ tank: 10, dps: 5, magic: 5, heal: 5 })).toBeGreaterThan(big)
+    expect(need({ tank: 5, dps: 10, magic: 5, heal: 5 }, { ease: 1.1 })).toBeGreaterThan(big)
+    expect(need({ tank: 5, dps: 10, magic: 5, heal: 5 }, { speed: 0.5 })).toBeLessThan(big)
+    expect(need({ tank: 0, dps: 1, magic: 0, heal: 0 })).toBeGreaterThanOrEqual(2) // 혼자여도 2점은 채워야 한다
+  })
+  it('25명 반이 보통 속도로 풀면 채울 만한 크기다 — 주인공 역할이 빠지면 못 채운다', () => {
+    const secs = moveSecs(pool)
+    const counts = { tank: 5, dps: 10, magic: 5, heal: 5 }
+    const need = moveNeed({ pool, secs, move: MOVES.smash, counts, speed: 1 })
+    const each = (secs / 18) * 0.75 // 한 명이 그 시간에 맞힐 만한 문제 수(한 문제 18초, 정답률 75%)
+    expect(each * (5 * 3 + 20)).toBeGreaterThan(need) // 모두 함께하면 넘긴다
+    expect(each * 20).toBeLessThan(need) // 방어 역할이 손을 놓으면 모자란다
+  })
+  it('게이지는 막으면 커지고 못 막으면 작아진다 — 못 막을 때 더 크게 내려간다', () => {
+    expect(nextEase(undefined, true)).toBeGreaterThan(EASE_FIRST)
+    expect(nextEase(EASE_FIRST, false)).toBeLessThan(EASE_FIRST)
+    expect(nextEase(nextEase(1, true), false)).toBeLessThan(1) // 한 번 막고 한 번 못 막으면 처음보다 쉽다
+    let e = EASE_FIRST
+    for (let i = 0; i < 30; i++) e = nextEase(e, true)
+    expect(e).toBeLessThanOrEqual(1.3) // 끝없이 커지지 않는다
+    for (let i = 0; i < 30; i++) e = nextEase(e, false)
+    expect(e).toBeGreaterThanOrEqual(0.45) // 끝없이 작아지지도 않는다
+    const counts = { tank: 5, dps: 10, magic: 5, heal: 5 }
+    const at = (ease) => moveNeed({ pool, secs: moveSecs(pool), move: MOVES.smash, counts, speed: 1, ease })
+    expect(at(nextEase(1, true))).toBeGreaterThan(at(1))
+    expect(at(nextEase(1, false))).toBeLessThan(at(1))
+  })
+  it('치유 역할이 많으면 여럿이 함께 써야 생명 1칸이 찬다', () => {
+    expect(healNeed(0)).toBe(1)
+    expect(healNeed(1)).toBe(1)
+    expect(healNeed(2)).toBe(1)
+    expect(healNeed(5)).toBe(3)
+    expect(healNeed(8)).toBe(4)
+  })
+  it('공격대에 있는 역할의 기술만 고른다 — 차례대로 돌아가며', () => {
+    const all = { tank: 2, dps: 3, magic: 2, heal: 1 }
+    const seen = new Set([0, 1, 2, 3].map((k) => pickMove(all, k).id))
+    expect(seen.size).toBe(4)
+    const noHeal = { tank: 2, dps: 3, magic: 2, heal: 0 }
+    for (let k = 0; k < 12; k++) expect(pickMove(noHeal, k, 5).id).not.toBe('poison')
+    // 공격 역할뿐이어도 생명이 걸린 기술이 하나는 나온다(모두 1점씩으로 막는다)
+    const onlyDps = { tank: 0, dps: 4, magic: 0, heal: 0 }
+    expect(new Set([0, 1, 2, 3].map((k) => pickMove(onlyDps, k).id))).toEqual(new Set(['smash', 'weak']))
+    expect(pickMove({}, 0).id).toBe('smash')
+  })
+  it('기술 번호는 보스가 바뀌어도 겹치지 않는다', () => {
+    expect(moveNo(0, 0)).toBe(1)
+    expect(moveNo(0, 1)).toBe(2)
+    expect(moveNo(1, 0)).toBe(101)
+    expect(moveOrder(moveNo(3, 2))).toBe(2)
+    expect(moveOrder(0)).toBe(-1)
+  })
+})
+
+describe('공격대 생명', () => {
+  it('못 막으면 1칸 줄고, 빈틈을 놓친 것은 생명이 줄지 않는다', () => {
+    expect(failMove(3, boss, 30, MOVES.smash)).toEqual({ life: 2, wipe: false, heal: 0 })
+    expect(failMove(3, boss, 30, MOVES.weak)).toEqual({ life: 3, wipe: false, heal: 0 })
+    expect(failMove(undefined, boss, 30, MOVES.curse).life).toBe(LIFE_MAX - 1)
+  })
+  it('0칸이 되면 보스가 체력을 되찾고 3칸으로 다시 시작한다 — 깎은 만큼만 되찾는다', () => {
+    expect(failMove(1, boss, 60, MOVES.poison)).toEqual({ life: LIFE_AFTER_WIPE, wipe: true, heal: 20 })
+    expect(failMove(1, boss, 8, MOVES.poison)).toEqual({ life: LIFE_AFTER_WIPE, wipe: true, heal: 8 })
+    // 이미 되찾은 적이 있어도 최대 체력을 넘지 않는다
+    expect(failMove(1, { ...boss, heal: 20 }, 25, MOVES.smash).heal).toBe(5)
+  })
+  it('보스 체력은 준 피해에서 되찾은 체력을 뺀 만큼 줄어 있다', () => {
+    expect(bossHpNow(boss, 30)).toBe(70)
+    expect(bossHpNow({ ...boss, heal: 20 }, 30)).toBe(90)
+    expect(bossHpNow({ ...boss, heal: 20 }, 130)).toBe(0)
+    expect(bossHpNow({ ...boss, heal: 20 }, 5)).toBe(100)
+    expect(bossHpNow(null, 5)).toBe(0)
+  })
+  it('치유는 1칸씩, 가득이면 그대로', () => {
+    expect(healLife(1)).toBe(2)
+    expect(healLife(LIFE_MAX)).toBe(LIFE_MAX)
+  })
+})
+
+describe('그로기', () => {
+  it('그로기 동안에는 맞힌 피해가 2배 — 포인트는 그대로', () => {
+    const a = rushAnswer({}, 0, mc(1), true, 1)
+    const b = rushAnswer({}, 0, mc(1), true, 1, { mult: GROG_MULT })
+    expect(b.damage).toBe(a.damage * 2)
+    expect(b.points).toBe(a.points)
+    expect(b.stats.bd['0']).toBe(a.damage * 2)
+    expect(rushAnswer({}, 0, mc(1), false, 1, { mult: GROG_MULT }).damage).toBe(0)
+  })
+  it('스킬 피해에도 배수가 붙는다', () => {
+    const full = { e: ENERGY_MAX }
+    const skill = heroById('knight').skill
+    expect(castSkill(full, 0, skill, 1, 3).damage).toBe(castSkill(full, 0, skill, 1).damage * 3)
+  })
+})
+
+describe('학생 기기에서 보는 기술 상태', () => {
+  const cast = { n: 1, kind: 'smash', state: 'cast', t: 20000, w: 5000 }
+  it('예고 중이면 남은 시간을 도착한 때부터 이 기기 시계로 잰다', () => {
+    const s = moveState(cast, 100000, 106000)
+    expect(s).toMatchObject({ n: 1, casting: true, grog: false, left: 14000 })
+    expect(s.move).toBe(MOVES.smash)
+    expect(moveState(cast, 100000, 120500)).toBe(null) // 시간이 지났다
+  })
+  it('막았으면 그로기, 못 막았으면 아무 일도 없다', () => {
+    expect(moveState({ ...cast, state: 'ok', t: 10000 }, 100000, 103000)).toMatchObject({ grog: true, casting: false, left: 7000 })
+    expect(moveState({ ...cast, state: 'fail', t: 0 }, 100000, 100100)).toBe(null)
+    expect(moveState(null, 0, 0)).toBe(null)
+    expect(moveState({ n: 1, kind: '없는 기술', state: 'cast', t: 9000 }, 0, 0)).toBe(null)
+  })
+  it('새로 들어와 처음 받은 소식은 적힌 뒤 지난 시간을 뺀다', () => {
+    // TV가 5000에 적었고 이 기기 시계로 12000에 받았다 → 이미 7초가 지났다
+    expect(moveState({ ...cast, state: 'ok', t: 10000 }, 12000, 12000, false).left).toBe(3000)
+    expect(moveState({ ...cast, state: 'ok', t: 10000 }, 30000, 30000, false)).toBe(null)
+  })
+})

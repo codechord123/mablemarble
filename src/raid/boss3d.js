@@ -228,7 +228,7 @@ function build(lite) {
     renderer, canvas, scene, camera, sun, rim, torches, debrisMesh, debris, nextDebris: 0,
     emberMesh, embers, seal, wave, waveT: 9, shade, bossGroup, boss: null, wantKey: '', flung: [],
     hosts: [], host: null, ro: null, raf: 0, last: 0, t: 0, shake: 0, camDist: 13, camY: 2.2, wantDist: 13, wantY: 2.2,
-    accent: new Color(0xa882ff), rage: false, rageMix: 0, room: null,
+    accent: new Color(0xa882ff), rage: false, rageMix: 0, room: null, mood: null, moodCol: new Color(0xffffff), castMix: 0, grogMix: 0, starAt: 0,
     lite, quality: lite ? 1 : 0, slowN: 0, warm: 0, frames: 0, ms: 16, waveCol: null,
   }
   loadModel('arena').then((gltf) => buildRoom(made, gltf)).catch(() => {})
@@ -432,7 +432,10 @@ export function clearBoss() {
 
 function idle(b, fade = 0.2) {
   b.busy = false
-  b.actor.play(b.look.idle || 'Idle', { fade, speed: 1 + ctx.rageMix * 0.7 })
+  // 큰 기술을 준비할 때는 두 팔을 들고 버틴다. 막혀서 비틀거릴 때는 맞은 동작을 느리게 되풀이한다
+  if (ctx.mood === 'cast') b.actor.play('Spellcast_Raise', { loop: false, hold: true, fade: 0.3, speed: 0.5 })
+  else if (ctx.mood === 'grog') b.actor.play(b.look.hurt, { fade, speed: 0.32 })
+  else b.actor.play(b.look.idle || 'Idle', { fade, speed: 1 + ctx.rageMix * 0.7 })
 }
 // 한 번 하고 돌아오는 동작(맞기·비웃기·휘두르기). 하는 중에는 다른 동작이 끼어들지 않는다
 function act(b, name, speed = 1) {
@@ -465,6 +468,37 @@ export function setHp(frac, quiet = false) {
       ctx.shake = Math.max(ctx.shake, 0.6)
     }
   }
+}
+// 보스의 큰 기술 — mood: 'cast'(기술을 준비한다) · 'grog'(막혀서 비틀거린다) · null(평소). color: 기술의 색
+export function setMood(mood = null, color = null) {
+  if (!ctx) return
+  if (color) ctx.moodCol.set(color)
+  if (ctx.mood === mood) return
+  ctx.mood = mood
+  const b = ctx.boss
+  if (!b || b.mode !== 'live') return
+  idle(b, 0.3)
+  if (mood === 'cast') {
+    ctx.shake = Math.max(ctx.shake, 0.5)
+    startWave(ctx.moodCol)
+  } else if (mood === 'grog') {
+    b.flashCol = WHITE
+    b.flash = 1
+    b.pushV -= 5
+    ctx.shake = Math.max(ctx.shake, 0.8)
+    burst(bodyPoint(b), 22, 6, 0xfde047)
+  }
+}
+// 기술을 못 막았다 — 보스가 앞으로 다가와 내려친다
+export function strike() {
+  const b = ctx?.boss
+  if (!b || b.mode !== 'live') return
+  b.busy = false
+  if (act(b, b.look.attack, 0.9)) b.lunge = 0
+  b.flashCol = RED
+  b.flash = 0.9
+  ctx.shake = Math.max(ctx.shake, 1.3)
+  startWave(RED)
 }
 export function setRage(on) {
   if (ctx) ctx.rage = !!on
@@ -506,7 +540,7 @@ export function hit(special = false, color = null) {
   if (big && color) startWave(color)
   burst(bodyPoint(b), special ? 10 : 3, special ? 5.5 : 3.6, special && color ? color : 0xfff1b8)
   // 움찔하는 동작은 큰 공격이거나 한동안 없었을 때만 — 공격이 몰려도 덜덜 떨지 않게
-  if ((big || ctx.t - b.hurtAt > 1.6) && act(b, b.look.hurt, 1.25)) b.hurtAt = ctx.t
+  if (!ctx.mood && (big || ctx.t - b.hurtAt > 1.6) && act(b, b.look.hurt, 1.25)) b.hurtAt = ctx.t
 }
 export function laugh() {
   const b = ctx?.boss
@@ -525,6 +559,7 @@ export function shatter() {
   b.t = 0
   b.busy = true
   ctx.rage = false
+  ctx.mood = null
   b.flash = 1
   b.flashCol = WHITE
   ctx.shake = 1
@@ -543,6 +578,7 @@ export function leave() {
   b.t = 0
   b.busy = true
   ctx.rage = false
+  ctx.mood = null
   const a = b.actor.play(b.look.enter, { loop: false, fade: 0.15, speed: -1.5 })
   if (a) a.time = b.actor.clipTime(b.look.enter)
   b.awayEnd = a ? (b.actor.clipTime(b.look.enter) - (b.look.enter === 'Spawn_Ground_Skeletons' ? 1.1 : 0)) / 1.5 : 0.4
@@ -596,15 +632,18 @@ function step(dt) {
   const { t } = ctx
   const b = ctx.boss
   ctx.rageMix += ((ctx.rage ? 1 : 0) - ctx.rageMix) * Math.min(1, dt * 3)
+  const live = b?.mode === 'live'
+  ctx.castMix += ((live && ctx.mood === 'cast' ? 1 : 0) - ctx.castMix) * Math.min(1, dt * 4)
+  ctx.grogMix += ((live && ctx.mood === 'grog' ? 1 : 0) - ctx.grogMix) * Math.min(1, dt * 5)
   if (b) stepBoss(b, dt)
   stepDebris(dt)
   stepFlung(dt)
 
   // 무대 색 — 보스의 색, 화나면 붉게
-  col.copy(ctx.accent).lerp(RED, ctx.rageMix)
+  col.copy(ctx.accent).lerp(RED, ctx.rageMix).lerp(ctx.moodCol, ctx.castMix * 0.9)
   const pulse = 0.75 + 0.25 * Math.sin(t * (2 + ctx.rageMix * 5))
   ctx.rim.color.copy(col)
-  ctx.rim.intensity = 55 + 60 * ctx.rageMix * pulse
+  ctx.rim.intensity = 55 + 60 * ctx.rageMix * pulse + 110 * ctx.castMix * (0.6 + 0.4 * Math.sin(t * 9))
   ctx.emberMesh.material.color.copy(col)
   ctx.seal.material.color.copy(col)
   ctx.seal.rotation.z = t * 0.16
@@ -652,7 +691,9 @@ function stepBoss(b, dt) {
   // 번쩍임 + 화났을 때 붉은 맥박
   b.flash = Math.max(0, b.flash - dt * 4.2)
   const angry = ctx.rageMix * (0.12 + 0.08 * Math.sin(t * 5))
-  if (b.flash > angry) a.flash(b.flash, b.flashCol)
+  const charge = ctx.castMix * (0.2 + 0.16 * Math.sin(t * 9)) // 기술을 준비하는 동안 기술의 색으로 빠르게 맥박친다
+  if (b.flash > Math.max(angry, charge)) a.flash(b.flash, b.flashCol)
+  else if (charge > angry) a.flash(charge, ctx.moodCol)
   else a.flash(angry, RED)
   col.copy(b.eye).lerp(RED, ctx.rageMix)
   a.setEye(col, 2.4 + ctx.rageMix * 1.6 * (0.7 + 0.3 * Math.sin(t * 6)))
@@ -696,13 +737,29 @@ function stepBoss(b, dt) {
     if (k >= 1) a.root.visible = false
   } else {
     // 살아 있을 때 — 맞으면 밀리고, 화나면 가끔 무기를 휘두른다
-    if (ctx.rageMix > 0.6 && t - b.swingAt > 4.2 && act(b, b.look.attack, 1.2)) {
+    if (!ctx.mood && ctx.rageMix > 0.6 && t - b.swingAt > 4.2 && act(b, b.look.attack, 1.2)) {
       b.swingAt = t
       b.lunge = 0
     }
     if (b.pop < 1) {
       b.pop = Math.min(1, b.pop + dt * 2.6)
       scale = ease(b.pop) * (1 + 0.12 * Math.sin(b.pop * Math.PI))
+    }
+    // 기술을 준비한다 — 몸이 커지며 떠오르고 마법진이 빠르게 빛난다
+    if (ctx.castMix > 0.01) {
+      scale *= 1 + ctx.castMix * (0.1 + 0.02 * Math.sin(t * 9))
+      y = b.H * 0.05 * ctx.castMix
+      seal = Math.max(seal, ctx.castMix * (0.75 + 0.25 * Math.sin(t * 9)))
+      if (Math.random() < 0.5 * ctx.castMix) {
+        const ang = rand(0, Math.PI * 2)
+        burst(v3.set(Math.cos(ang) * b.H * 0.7, 0.05, Math.sin(ang) * b.H * 0.5), 1, 2.2, ctx.moodCol, 2.4)
+      }
+    }
+    // 비틀거린다 — 머리 위로 별이 돈다
+    if (ctx.grogMix > 0.5 && t - ctx.starAt > 0.16) {
+      ctx.starAt = t
+      const ang = t * 5
+      burst(v3.set(Math.cos(ang) * b.H * 0.22, b.H * 1.02, Math.sin(ang) * b.H * 0.16 + g.position.z), 1, 0.9, 0xfde047, 0.5)
     }
   }
   b.pushV += (-b.push * 70 - b.pushV * 9) * dt
@@ -712,7 +769,8 @@ function stepBoss(b, dt) {
   b.lunge += dt
   const lunge = b.lunge < 0.9 ? Math.sin((b.lunge / 0.9) * Math.PI) : 0
   g.position.set(0, y, b.push * 0.45 + lunge * 0.9)
-  g.rotation.set(b.push * 0.1, Math.sin(t * 0.5) * 0.14, b.tilt * 0.05)
+  const dizzy = ctx.grogMix
+  g.rotation.set(b.push * 0.1 + dizzy * 0.2, Math.sin(t * 0.5) * 0.14 + dizzy * Math.sin(t * 2.2) * 0.3, b.tilt * 0.05 + dizzy * Math.sin(t * 3.1) * 0.16)
   g.scale.setScalar(scale)
 
   const R = b.H * 0.95

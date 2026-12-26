@@ -391,7 +391,8 @@ export function rushNext(questions, who, stats) {
 // (own 산 무기 · wp 들고 있는 무기는 화면이 적는다 — 여기서는 그대로 둔다)
 // every: 무기의 힘 — every번 맞힐 때마다 공격 +1(0이면 무기 없음). retry: 다시 도전한 문제인지
 // 돌려주는 것: damage 준 피해 · power 스킬로 더해진 피해 · arm 무기로 더해진 피해 · points 얻은 포인트 · energy 이번에 찬 에너지 · kept 틀렸지만 연속이 지켜졌는지
-export function rushAnswer(stats, bossIndex, q, ok, qIndex = null, { every = 0, retry = false } = {}) {
+// mult: 보스가 비틀거리는 동안(그로기)의 피해 배수 — 포인트는 그대로다
+export function rushAnswer(stats, bossIndex, q, ok, qIndex = null, { every = 0, retry = false, mult = 1 } = {}) {
   const st = stats || {}
   const fx = st.fx?.n > 0 ? st.fx : null
   const kept = !ok && !!fx?.guard && (st.k || 0) > 0
@@ -401,7 +402,7 @@ export function rushAnswer(stats, bossIndex, q, ok, qIndex = null, { every = 0, 
   const base = ok ? baseDamage(q) : 0
   const power = ok ? base * (fx?.double ? 1 : 0) + (fx?.plus || 0) : 0
   const arm = ok && every > 0 && s % every === 0 ? 1 : 0
-  const damage = base + power + arm
+  const damage = (base + power + arm) * Math.max(1, mult)
   const points = ok ? questionPoints(q, retry) : 0
   const e = Math.min(ENERGY_MAX, (st.e || 0) + (ok ? 1 + (k % STREAK_BONUS === 0 ? 1 : 0) : 0))
   const x = { ...(st.x || {}) }
@@ -438,10 +439,11 @@ export function rushAnswer(stats, bossIndex, q, ok, qIndex = null, { every = 0, 
   }
 }
 // 스킬 쓰기 — skill: 직업의 스킬(data/raidHeroes.js), hpFrac: 보스의 남은 체력(0~1). 에너지가 덜 찼으면 null.
-export function castSkill(stats, bossIndex, skill, hpFrac = 1) {
+// mult: 그로기 동안의 피해 배수
+export function castSkill(stats, bossIndex, skill, hpFrac = 1, mult = 1) {
   const st = stats || {}
   if ((st.e || 0) < ENERGY_MAX || !skill) return null
-  const damage = (skill.now || 0) + (hpFrac > 0.5 ? skill.high || 0 : skill.low || 0) + Math.min(skill.streak || 0, st.k || 0)
+  const damage = ((skill.now || 0) + (hpFrac > 0.5 ? skill.high || 0 : skill.low || 0) + Math.min(skill.streak || 0, st.k || 0)) * Math.max(1, mult)
   return {
     damage,
     stats: { ...st, ...hurt(st, bossIndex, damage), e: skill.back || 0, u: (st.u || 0) + 1, fx: skill.next ? { ...skill.next } : st.fx || null },

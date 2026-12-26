@@ -6,8 +6,9 @@ import { shakeEl, popEl } from '../../utils/juice.js'
 import { isCorrect } from '../../utils/questionPicker.js'
 import { useHideSoundToggle, SoundMini } from '../ui/MuteToggle.jsx'
 import { rushNext, rushAnswer, castSkill, answerText, stunMs, readLockMs, ENERGY_MAX } from '../../utils/bossRaid.js'
+import { LIFE_MAX, GROG_MULT, GROG_SKILL, moveState, movePoints, addMovePoints } from '../../utils/raidMoves.js'
 import { subscribeRaid, saveProgress, isGone, timed } from '../../raid/raidStore.js'
-import { heroOf } from '../../data/raidHeroes.js'
+import { heroOf, roleOf } from '../../data/raidHeroes.js'
 import { flyEmoji, popText, spark, flashScreen, buzz } from '../../raid/raidFx.js'
 import { BossArt, HeroArt, shotOf, Ico } from '../../raid/raidArt.jsx'
 import { raidSfx } from '../../raid/raidAudio.js'
@@ -16,8 +17,8 @@ import { useWallet, armsOf, loadWallet, sendNotes, buyWeapon } from '../../raid/
 import { buyArm, guestArms } from '../../utils/raidArms.js'
 import { bestWeapon, weaponById } from '../../data/raidWeapons.js'
 import { useAccount } from '../../account/store.js'
-import { HpBar, Boss, PlayerEnd, Medal, introTitle } from './raidUi.jsx'
-import { useBoss3d, hitBoss3d } from './Boss3D.jsx'
+import { HpBar, Boss, PlayerEnd, Medal, introTitle, Life, MoveBanner, RoleTag, useMoveClock, moveView } from './raidUi.jsx'
+import { useBoss3d, hitBoss3d, strikeBoss3d } from './Boss3D.jsx'
 import BossStage, { useWide } from './BossStage.jsx'
 import Toggle3D from './Toggle3D.jsx'
 import WeaponShop, { WeaponCharge } from './WeaponShop.jsx'
@@ -27,11 +28,13 @@ import WeaponShop, { WeaponCharge } from './WeaponShop.jsx'
 // 맞힐 때마다 에너지가 차고, 다 차면 직업 스킬을 직접 눌러 쓴다. 문제는 끝이 없어서 보스가 바뀌어도 이어서 푼다.
 // 맞히면 포인트도 모인다. 보스와 보스 사이(그리고 대기실·끝난 뒤)에 상점이 열려 무기를 산다. 틀린 문제는 조금 뒤에 한 번 다시 나온다.
 // 넓은 화면은 왼쪽에 큰 보스, 오른쪽에 문제와 답. 좁은 화면은 보스를 위에 작게 둔다.
+// 보스가 큰 기술을 예고하면(방 소식의 mv) 그동안 맞힌 답과 쓴 스킬이 '막는 점수'가 된다 — 내 역할이 그 기술의 주인공이면 더 크게.
+// 막아서 보스가 비틀거리는 동안(그로기)에는 피해가 2배다.
 // 채점은 이 기기에서 바로 한다(문제와 정답을 입장할 때 한 번 받았다). 서버에는 내 기록만, 1.5초에 한 번까지만 적는다.
 const CIRCLED = ['①', '②', '③', '④', '⑤', '⑥']
 const CHOICE_BG = ['#e5484d', '#3e63dd', '#2f9e5f', '#e8a317', '#8e4ec6', '#0d9488']
 const SAVE_GAP = 1500
-const EMPTY = { s: 0, d: 0, k: 0, b: 0, t: 0, w: 0, bd: {}, e: 0, u: 0, fx: null, x: {}, pt: 0, rq: [], rt: 0, own: [], wp: null }
+const EMPTY = { s: 0, d: 0, k: 0, b: 0, t: 0, w: 0, bd: {}, e: 0, u: 0, fx: null, x: {}, pt: 0, rq: [], rt: 0, own: [], wp: null, mv: null }
 const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
 const localKey = (code, pid) => `boomarble_raid_rush_${code}_${pid}`
 
@@ -54,13 +57,15 @@ function writeLocal(code, pid, data) {
 }
 
 // 스킬을 쓴 순간의 장면 — 문제를 가리지 않게 보스 쪽(넓은 화면은 왼쪽 칸, 좁은 화면은 맨 위)에만 나온다
-function CutIn({ hero, self, className = '' }) {
+// mult: 보스가 비틀거리는 동안 쓴 스킬의 피해 배수
+function CutIn({ hero, self, className = '', mult = 1 }) {
   return (
     <div className={`pointer-events-none z-[61] ${className}`} data-testid="raid-cutin" aria-live="polite">
       <div className="raid-cutin flex h-36 items-center justify-center overflow-hidden" style={{ background: `linear-gradient(90deg, transparent, ${hero.color} 14%, #1b1440 50%, ${hero.color} 86%, transparent)` }}>
         <div className="raid-cutin-hero flex items-center gap-3">
           <span className="text-7xl leading-none sm:text-8xl"><HeroArt p={self} full scale={1.5} /></span>
           <span className="whitespace-nowrap text-3xl font-black text-white sm:text-4xl" style={{ textShadow: '0 3px 0 #000' }}>{hero.special}!</span>
+          {mult > 1 && <span className="rk-grog-tag text-2xl sm:text-3xl" data-testid="raid-cutin-mult">{mult}배</span>}
         </div>
       </div>
     </div>
@@ -73,6 +78,7 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
   useHideSoundToggle()
   const { questions } = keyData
   const hero = heroOf(self)
+  const role = roleOf(hero)
   const me = useAccount((s) => s.me)
   const wide = useWide()
   const three = useBoss3d({ on: wide, lite: true })
@@ -155,6 +161,37 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
   // 남은 시간 — 방 소식이 도착한 때부터 이 기기 시계로 잰다(기기마다 시계가 달라도 어긋나지 않게). 0.7초 일찍 닫는다.
   const left = fighting ? Math.max(0, sync.current.left - 0.7 - (now - sync.current.at) / 1000) : 0
   const open = fighting && left > 0
+  // ─── 보스의 큰 기술 ─── 남은 시간은 소식이 도착한 때부터 이 기기 시계로 잰다
+  const clock = useMoveClock(raid)
+  const mvHere = open && raid.mv && raid.mv.boss === boss?.index ? raid.mv : null
+  const view = mvHere ? moveView(mvHere, clock, now) : null
+  const mood = view?.phase === 'cast' || view?.phase === 'tally' ? 'cast' : view?.phase === 'grog' ? 'grog' : null
+  // 답을 내는 바로 그 순간의 상태(화면 시계는 0.25초에 한 번만 움직인다)
+  const liveMove = () => (mvHere ? moveState(mvHere, clock.at, Date.now(), clock.fresh) : null)
+  const moveKey = mvHere ? `${mvHere.n}:${mvHere.state}` : ''
+  const moveSeen = useRef(null)
+  useEffect(() => {
+    const first = moveSeen.current === null
+    const was = moveSeen.current
+    moveSeen.current = moveKey
+    if (first || !moveKey || moveKey === was || !clock.fresh) return
+    const v = moveView(mvHere, clock, Date.now())
+    if (!v) return
+    if (v.phase === 'cast') {
+      raidSfx.warn(true)
+      buzz(60)
+    } else if (v.phase === 'grog') {
+      raidSfx.block(true)
+      flashScreen('rgba(253, 224, 71, 0.35)')
+    } else if (v.phase === 'fail' && v.move.hurts) {
+      strikeBoss3d()
+      raidSfx.strike(true, v.wipe)
+      flashScreen('rgba(244, 63, 94, 0.45)', 500)
+      shakeEl(cardEl.current)
+      buzz(150)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [moveKey])
 
   // ─── 내 기록 서버에 적기(몰아서) ───
   function flush() {
@@ -253,6 +290,10 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
     if (answered.current) next()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bossIndex])
+  // 보스가 체력을 되찾았다(공격대 생명이 0이 되었다) — 내가 어림한 체력을 버리고 방 소식을 따른다
+  useEffect(() => {
+    setLocalHp(null)
+  }, [boss?.heal])
   // 싸움이 시작되는 순간부터 읽는 시간을 잰다
   useEffect(() => {
     if (fighting) setCur((c) => ({ ...c, at: Date.now() }))
@@ -288,15 +329,18 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
     setNow(Date.now()) // 쉬는 시간을 지금부터 센다(화면 시계가 조금 늦어 1초 더 길게 보이지 않게)
     const ok = isCorrect(q, value)
     const was = statsRef.current
-    const r = rushAnswer(was, bossIndex, q, ok, cur.idx, { every: weaponById(was.wp)?.every || 0, retry: cur.retry })
+    const live = liveMove()
+    const r = rushAnswer(was, bossIndex, q, ok, cur.idx, { every: weaponById(was.wp)?.every || 0, retry: cur.retry, mult: live?.grog ? GROG_MULT : 1 })
     if (!ok) wrongPick[cur.idx] = value
-    commit(r.stats, ok ? 0 : Date.now() + stunMs(r.stats.w))
+    // 보스가 기술을 준비하는 중에 맞혔다 — 막는 점수를 보탠다(바로 서버에 적어 TV 게이지가 움직이게)
+    const help = ok && live?.casting ? movePoints(role.id, live.move) : 0
+    commit(help ? addMovePoints(r.stats, live.n, help) : r.stats, ok ? 0 : Date.now() + stunMs(r.stats.w), help > 0)
     noteAnswer(me, q, ok, { pt: r.points, re: cur.retry })
     setPick(value)
     setPrev({ q, ok, mine: value })
     if (ok) {
       const big = r.damage >= 4
-      setResult({ ok, damage: r.damage, power: r.power, arm: r.arm, points: r.points, retry: cur.retry, until: Date.now() + (cur.retry ? 1300 : 950) })
+      setResult({ ok, damage: r.damage, power: r.power, arm: r.arm, points: r.points, retry: cur.retry, grog: !!live?.grog, help, unit: live?.move.unit || '', until: Date.now() + (cur.retry ? 1300 : 950) })
       raidSfx.correct()
       buzz(35)
       if (r.stats.e >= ENERGY_MAX && (was.e || 0) < ENERGY_MAX) setTimeout(() => raidSfx.ready(), 350)
@@ -310,11 +354,11 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
   }
   const stunSaved = () => Number(saved()?.stunUntil) || 0
   // 내 기록을 이 기기에 남기고 서버에 보낼 차례에 넣는다
-  function commit(nextStats, stunUntil = 0) {
+  function commit(nextStats, stunUntil = 0, soon = false) {
     statsRef.current = nextStats
     setStats(nextStats)
     writeLocal(code, pid, { stats: nextStats, stunUntil, picks: wrongPick, room: self.room || null })
-    queueSave()
+    queueSave(soon)
   }
   // 공격이 날아가 보스에 닿는다
   function strike(damage, big) {
@@ -339,13 +383,17 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
   const ready = (stats.e || 0) >= ENERGY_MAX
   function castNow() {
     if (!ready || !open || !boss || hpShown <= 0) return
-    const r = castSkill(statsRef.current, bossIndex, hero.skill, hpShown / (boss.maxHp || 1))
+    // 비틀거리는 보스에게는 스킬 피해가 2배, 공격 역할은 3배. 기술을 준비하는 중이면 스킬이 막는 점수도 보탠다
+    const live = liveMove()
+    const mult = live?.grog ? (role.id === 'dps' ? GROG_SKILL : GROG_MULT) : 1
+    const r = castSkill(statsRef.current, bossIndex, hero.skill, hpShown / (boss.maxHp || 1), mult)
     if (!r) return
-    commit(r.stats, stunSaved())
+    const help = live?.casting ? movePoints(role.id, live.move, true) : 0
+    commit(help ? addMovePoints(r.stats, live.n, help) : r.stats, stunSaved(), true)
     raidSfx.special()
     flashScreen('rgba(255, 247, 204, 0.3)')
     buzz(120)
-    setCutin({ key: r.stats.u, damage: r.damage })
+    setCutin({ key: r.stats.u, damage: r.damage, mult, help, unit: live?.move.unit || '' })
     if (r.damage > 0) setTimeout(() => strike(r.damage, true), 380)
   }
   useEffect(() => {
@@ -363,6 +411,7 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
     )
 
   const mineHere = stats.bd?.[String(bossIndex)] || 0
+  const life = raid.life ?? LIFE_MAX
   const hpShown = boss ? Math.max(0, Math.min(localHp ?? boss.hp, boss.hp)) : 0
   const shortChoices = q?.type === 'multiple_choice' && q.choices.length % 2 === 0 && q.choices.every((c) => String(c).length <= 9)
   const showAnswer = !!result && !result.ok
@@ -372,7 +421,11 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
   const bossState = phase === 'clear' && st ? (st.defeated ? 'down' : 'away') : hpShown / (boss?.maxHp || 1) <= 0.3 ? 'rage' : 'idle'
   const fightView = (phase === 'intro' ? wide : fighting || phase === 'clear') && boss
   const wrongItems = phase === 'end' ? Object.entries(stats.x || {}).filter(([i]) => questions[i]).map(([i, n]) => ({ q: questions[i], mine: wrongPick[i] ?? null, n })) : []
-  const skillBar = <SkillBar hero={hero} stats={stats} ready={ready} disabled={!open || hpShown <= 0} onUse={castNow} wide={wide} />
+  const myHelp = view && stats.mv?.n === view.n ? stats.mv.c || 0 : 0
+  // 지금 스킬을 쓰면 좋은 때를 알려 준다
+  const skillHint = view?.phase === 'cast' && role.id === view.move.role ? `지금 쓰면 ${view.move.unit} +${movePoints(role.id, view.move, true)}!` : view?.phase === 'grog' ? `지금 쓰면 피해 ${role.id === 'dps' ? GROG_SKILL : GROG_MULT}배!` : role.id === 'heal' && life < LIFE_MAX ? '지금 쓰면 생명이 차요!' : ''
+  const banner = view ? <MoveBanner view={view} mine={role.id} my={myHelp} /> : null
+  const skillBar = <SkillBar hero={hero} stats={stats} ready={ready} disabled={!open || hpShown <= 0} onUse={castNow} wide={wide} hint={skillHint} />
   const shop = (note = '') => <WeaponShop hero={hero} arms={arms} state={wallet.state} guest={!me} onBuy={buy} onReload={() => loadWallet(me).catch(() => {})} note={note} />
   const coin = <span className="shrink-0 text-amber-200" data-testid="raid-coin"><Ico name="coin" /> {arms ? arms.pts : stats.pt}</span>
   const timer = (
@@ -386,6 +439,8 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
       <header className="flex shrink-0 items-center gap-2 px-4 py-3 lg:py-2">
         <span className="rk-display shrink-0 whitespace-nowrap text-xl text-amber-200"><Ico name="sword" /> {code}</span>
         <span className="min-w-0 truncate text-sm font-bold text-white/70"><HeroArt p={self} scale={1.5} /> {self.name}</span>
+        <RoleTag role={role} className="shrink-0 text-xs" />
+        {(fighting || phase === 'clear') && <Life n={life} className="shrink-0 text-base lg:text-xl" />}
         <span ref={scoreEl} className="ml-auto shrink-0 rounded-full bg-amber-400/20 px-2.5 py-1 text-sm font-black text-amber-200" data-testid="raid-score"><Ico name="sword" /> {stats.d}</span>
         {wide && <span className="shrink-0 rounded-full bg-amber-400/20 px-2.5 py-1 text-sm font-black">{coin}</span>}
         {stats.k >= 2 && <span className="shrink-0 rounded-full bg-rose-500/30 px-2.5 py-1 text-sm font-black text-rose-100">🔥 {stats.k}연속</span>}
@@ -394,13 +449,14 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
       </header>
       {err && <p className="mx-4 rounded-xl bg-rose-500/25 px-3 py-2 text-sm font-bold text-rose-100">{err}</p>}
       {saveState === 'slow' && <p className="mx-4 rounded-xl bg-white/10 px-3 py-1.5 text-center text-xs font-bold text-white/70">📡 인터넷이 느려요. 기록은 곧 다시 보내요 — 계속 풀어도 돼요</p>}
-      {cutin && !wide && <CutIn key={cutin.key} hero={hero} self={self} className="fixed inset-x-0 top-14" />}
+      {cutin && !wide && <CutIn key={cutin.key} hero={hero} self={self} mult={cutin.mult} className="fixed inset-x-0 top-14" />}
 
       <main className="flex min-h-0 flex-1 flex-col px-4 pb-6 lg:pb-4">
         {phase === 'lobby' && (
           <div className="flex flex-1 flex-col items-center justify-center text-center">
             <div className="raid-boss-idle text-7xl"><HeroArt p={self} full scale={1.9} /></div>
             <p className="rk-display mt-3 text-3xl">{hero.name} 입장 완료!</p>
+            <p className="mt-2 font-bold text-white/85" data-testid="raid-my-role">내 역할 <RoleTag role={role} className="mx-1 text-base" /> {role.job}</p>
             <p className="mt-1 font-bold text-white/70">TV를 보세요. 곧 보스가 나타나요.</p>
             <HowTo hero={hero} />
             {me && <div className="mt-4 w-full max-w-2xl">{shop()}</div>}
@@ -434,7 +490,10 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
                 bossEl={bossEl}
                 intro={phase === 'intro' ? introTitle(boss) : ''}
                 badge={<>이번 보스 <Ico name="sword" /> {mineHere}{weapon && <> · <WeaponCharge weapon={weapon} right={stats.s} /></>}</>}
-                over={cutin && <CutIn key={cutin.key} hero={hero} self={self} className="absolute inset-x-0 top-[32%]" />}
+                over={cutin && <CutIn key={cutin.key} hero={hero} self={self} mult={cutin.mult} className="absolute inset-x-0 top-[32%]" />}
+                mood={mood}
+                moodColor={view?.move.color || null}
+                top={banner}
               >
                 <div className="mt-2 shrink-0">{skillBar}</div>
               </BossStage>
@@ -442,7 +501,7 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
               <div>
                 <div className="flex items-center gap-3 rk-panel-flat px-3 py-2">
                   <div ref={bossEl}>
-                    <Boss key={phase === 'clear' ? 'end' : hitKey} boss={boss} state={phase !== 'clear' && hitKey > 0 ? 'hit' : bossState} className="text-6xl sm:text-8xl" />
+                    <Boss key={phase === 'clear' ? 'end' : mood || hitKey} boss={boss} state={mood ? mood : phase !== 'clear' && hitKey > 0 ? 'hit' : bossState} color={view?.move.color || null} className="text-6xl sm:text-8xl" />
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-sm font-black sm:text-lg">{boss.name} <span className="font-bold text-white/50">{boss.index + 1}번째</span></div>
@@ -451,6 +510,7 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
                   </div>
                   {timer}
                 </div>
+                {banner && <div className="mt-2">{banner}</div>}
                 <div className="mt-2">{skillBar}</div>
               </div>
             )}
@@ -558,7 +618,8 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
 
                   {result?.ok && (
                     <p className="raid-pop mt-4 rounded-2xl bg-emerald-500/30 px-4 py-3 text-center text-xl font-black text-emerald-100" data-testid="raid-result">
-                      {result.retry ? '🔁 이번엔 맞혔어요!' : '⭕ 정답!'} 보스에게 −{result.damage} <span className="whitespace-nowrap text-amber-200"><Ico name="coin" /> +{result.points}</span>
+                      {result.retry ? '🔁 이번엔 맞혔어요!' : '⭕ 정답!'} 보스에게 −{result.damage} {result.grog && <span className="rk-grog-tag text-base" data-testid="raid-grog-hit">그로기 {GROG_MULT}배</span>} <span className="whitespace-nowrap text-amber-200"><Ico name="coin" /> +{result.points}</span>
+                      {result.help > 0 && <span className="block text-sm text-sky-100" data-testid="raid-help">{result.unit} +{result.help} 보탰어요!</span>}
                       {(result.power > 0 || result.arm > 0) && <span className="block text-sm">{[result.power > 0 && `${hero.special} +${result.power}`, result.arm > 0 && weapon && `${weapon.name} +${result.arm}`].filter(Boolean).join(' · ')}</span>}
                     </p>
                   )}
@@ -632,6 +693,8 @@ function HowTo({ hero }) {
       <li><Ico name="shield" /> 내 속도로 풀어요. 많이 풀수록 많이 공격해요</li>
       <li><Ico name="gem" /> 맞히면 에너지가 1칸, 3번 연속이면 1칸 더 차요</li>
       <li><Ico name="gem" /> 5칸이 차면 스킬 <b className="text-amber-200">{hero.special}</b>! {hero.skill.text}</li>
+      <li><Ico name="skull" /> 보스가 큰 기술을 준비하면 다 같이 맞혀서 막아요. 막으면 피해 {GROG_MULT}배!</li>
+      <li><Ico name={roleOf(hero).ico} /> 나는 <b className="text-amber-200">{roleOf(hero).name}</b> 역할 — {roleOf(hero).job}</li>
       <li><Ico name="coin" /> 맞히면 포인트! 보스를 잡고 나면 상점에서 무기를 사요</li>
       <li><Ico name="scroll" /> 틀리면 풀이를 봐요. 그 문제는 조금 뒤에 한 번 더 나와요</li>
     </ul>
@@ -639,9 +702,10 @@ function HowTo({ hero }) {
 }
 
 // 에너지 칸 + 스킬 단추. 다 차면 빛나고, 눌러야 나간다.
-function SkillBar({ hero, stats, ready, disabled, onUse, wide }) {
+// hint: 지금 스킬을 쓰면 좋은 까닭(보스의 기술을 막을 때·보스가 비틀거릴 때)
+function SkillBar({ hero, stats, ready, disabled, onUse, wide, hint = '' }) {
   const e = stats.e || 0
-  const fx = fxText(stats.fx)
+  const fx = hint || fxText(stats.fx)
   return (
     <div className="flex items-stretch gap-2" data-testid="raid-skill">
       <div className="flex min-w-0 flex-1 flex-col justify-center rk-panel-flat px-3 py-2">
@@ -662,7 +726,7 @@ function SkillBar({ hero, stats, ready, disabled, onUse, wide }) {
         data-testid="raid-skill-use"
       >
         {hero.special}
-        <span className="block text-xs font-bold opacity-90">{ready ? '눌러서 쓰기!' : `${e} / ${ENERGY_MAX}`}</span>
+        <span className="block text-xs font-bold opacity-90" data-testid="raid-skill-hint">{ready ? hint || '눌러서 쓰기!' : `${e} / ${ENERGY_MAX}`}</span>
       </button>
     </div>
   )
