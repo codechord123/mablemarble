@@ -85,6 +85,21 @@ function Switch({ on, onClick, label, icon, iconOff, name }) {
   )
 }
 
+// 화면 안에 넣는 글자 달린 소리 버튼(음악·효과음) — 보스전 대기실의 '소리 점검' 줄에서 쓴다
+export function SoundSwitches({ music = true }) {
+  const { sfxOn, musicOn, toggleSfx, toggleMusic } = useSoundState()
+  return (
+    <>
+      {music && <Switch on={musicOn} onClick={toggleMusic} name="음악" label={musicOn ? '배경음악 끄기' : '배경음악 켜기'} icon="🎵" iconOff="🔕" />}
+      <Switch on={sfxOn} onClick={toggleSfx} name="효과음" label={sfxOn ? '효과음 끄기' : '효과음 켜기'} icon="🔊" iconOff="🔇" />
+    </>
+  )
+}
+// 글자 달린 켜고 끄는 버튼 하나 — 다른 설정(학생 기기 소리 등)에도 같은 모양으로 쓴다
+export function LabeledSwitch(props) {
+  return <Switch {...props} />
+}
+
 export default function MuteToggle() {
   const { sfxOn, musicOn, toggleSfx, toggleMusic } = useSoundState()
   const [isHidden, setHidden] = useState(hidden > 0)

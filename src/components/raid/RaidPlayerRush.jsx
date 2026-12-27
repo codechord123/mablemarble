@@ -11,13 +11,13 @@ import { subscribeRaid, saveProgress, isGone, timed } from '../../raid/raidStore
 import { heroOf, roleOf } from '../../data/raidHeroes.js'
 import { flyEmoji, popText, spark, flashScreen, buzz } from '../../raid/raidFx.js'
 import { BossArt, HeroArt, shotOf, Ico } from '../../raid/raidArt.jsx'
-import { raidSfx } from '../../raid/raidAudio.js'
+import { raidSfx, setRaidQuiet } from '../../raid/raidAudio.js'
 import { noteAnswer, pendingPoints } from '../../raid/raidNotes.js'
 import { useWallet, armsOf, loadWallet, sendNotes, buyWeapon } from '../../raid/raidWallet.js'
 import { buyArm, guestArms } from '../../utils/raidArms.js'
 import { bestWeapon, weaponById } from '../../data/raidWeapons.js'
 import { useAccount } from '../../account/store.js'
-import { HpBar, Boss, PlayerEnd, Medal, introTitle, Life, MoveBanner, RoleTag, useMoveClock, moveView } from './raidUi.jsx'
+import { HpBar, Boss, PlayerEnd, Medal, introTitle, Life, MoveBanner, RoleTag, useMoveClock, moveView, SoundCheck } from './raidUi.jsx'
 import { useBoss3d, hitBoss3d, strikeBoss3d } from './Boss3D.jsx'
 import BossStage, { useWide } from './BossStage.jsx'
 import Toggle3D from './Toggle3D.jsx'
@@ -129,6 +129,12 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
       ),
     [code],
   )
+  // 선생님이 '학생 기기 소리'를 껐으면 이 기기의 효과음을 멈춘다(나가면 원래대로)
+  const quiet = !!raid?.quiet
+  useEffect(() => {
+    setRaidQuiet(quiet)
+    return () => setRaidQuiet(false)
+  }, [quiet])
   const kicked = raid === null || !!raid?.kicked?.includes(pid)
   useEffect(() => {
     if (kicked) onKicked()
@@ -458,6 +464,7 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
             <p className="rk-display mt-3 text-3xl">{hero.name} 입장 완료!</p>
             <p className="mt-2 font-bold text-white/85" data-testid="raid-my-role">내 역할 <RoleTag role={role} className="mx-1 text-base" /> {role.job}</p>
             <p className="mt-1 font-bold text-white/70">TV를 보세요. 곧 보스가 나타나요.</p>
+            <SoundCheck quiet={!!raid.quiet} className="mt-3" />
             <HowTo hero={hero} />
             {me && <div className="mt-4 w-full max-w-2xl">{shop()}</div>}
             <button onClick={onLeave} className="mt-8 text-sm font-bold text-white/50">나가기</button>

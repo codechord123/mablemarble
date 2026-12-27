@@ -6,7 +6,7 @@ import { HEROES, heroById, heroOf } from '../../data/raidHeroes.js'
 import { shakeEl } from '../../utils/juice.js'
 import { flyEmoji, popText, spark, buzz } from '../../raid/raidFx.js'
 import { BossArt, HeroArt, shotOf, Ico } from '../../raid/raidArt.jsx'
-import { raidSfx } from '../../raid/raidAudio.js'
+import { raidSfx, setRaidQuiet } from '../../raid/raidAudio.js'
 import RaidPlayerRush from './RaidPlayerRush.jsx'
 import { noteReveal, wrongItems, forgetWrong, pendingPoints } from '../../raid/raidNotes.js'
 import { useWallet, armsOf, loadWallet, sendNotes, buyWeapon } from '../../raid/raidWallet.js'
@@ -16,7 +16,7 @@ import { useAccount } from '../../account/store.js'
 import { sfx } from '../../utils/sounds.js'
 import { useHideSoundToggle, SoundMini } from '../ui/MuteToggle.jsx'
 import { joinRaid, subscribeRaid, answerRaid, isGone, raidPlayerId, recallName, rememberName, readSaved, saveRoom, timed, JOIN_KEY } from '../../raid/raidStore.js'
-import { useRemaining, HpBar, Boss, HeroPicker, PlayerEnd } from './raidUi.jsx'
+import { useRemaining, HpBar, Boss, HeroPicker, PlayerEnd, SoundCheck } from './raidUi.jsx'
 import { useBoss3d, hitBoss3d } from './Boss3D.jsx'
 import BossStage, { useWide } from './BossStage.jsx'
 import Toggle3D from './Toggle3D.jsx'
@@ -188,6 +188,12 @@ function Playing({ code, pid, self, onLeave, onKicked }) {
 
   useEffect(() => subscribeRaid(code, setRaid, (e) => setErr(e.message)), [code])
   // 선생님이 내보냈거나 방이 사라졌으면 처음 화면으로
+  // 선생님이 '학생 기기 소리'를 껐으면 이 기기의 효과음을 멈춘다(나가면 원래대로)
+  const quiet = !!raid?.quiet
+  useEffect(() => {
+    setRaidQuiet(quiet)
+    return () => setRaidQuiet(false)
+  }, [quiet])
   const kicked = raid === null || !!raid?.kicked?.includes(pid)
   useEffect(() => {
     if (kicked) onKicked()
@@ -363,6 +369,7 @@ function Playing({ code, pid, self, onLeave, onKicked }) {
             <div className="raid-boss-idle text-7xl"><HeroArt p={self} full scale={1.9} /></div>
             <p className="rk-display mt-3 text-3xl">{hero.name} 입장 완료!</p>
             <p className="mt-1 font-bold text-white/70">TV를 보세요. 곧 보스가 나타나요.</p>
+            <SoundCheck quiet={!!raid.quiet} className="mt-3" />
             <p className="mt-4 rounded-2xl bg-white/10 px-5 py-3 text-sm font-bold text-white/85">{hero.weapon} 문제를 맞히면 보스를 공격해요. 틀려도 다음 문제에서 또 공격할 수 있어요.</p>
             <button onClick={onLeave} className="mt-10 text-sm font-bold text-white/50">나가기</button>
           </div>

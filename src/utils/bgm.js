@@ -67,19 +67,19 @@ function pause() {
   fadeTo(0, 400, () => audio.pause())
 }
 
-// 첫 사용자 입력에서 재생을 연다
+// 사용자가 화면을 누르거나 키를 칠 때마다 — 나와야 하는데 멈춰 있으면 다시 튼다.
+// 첫 입력 한 번만 시도하면 안 된다: 터치 기기는 누르는 순간(pointerdown)에는 아직 재생이 막혀 있어 실패하고,
+// 손가락을 뗄 때(pointerup·touchend·click)에야 열린다. 전화·화면 잠금으로 멈춘 뒤에도 다음 입력에서 이어진다.
+const GESTURES = ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']
 function unlock() {
-  if (unlocked) return
   unlocked = true
-  play()
-  window.removeEventListener('pointerdown', unlock)
-  window.removeEventListener('keydown', unlock)
+  if (off || held > 0 || document.hidden) return
+  if (!audio || audio.paused) play()
 }
 
 export function initMusic() {
   if (typeof window === 'undefined') return
-  window.addEventListener('pointerdown', unlock)
-  window.addEventListener('keydown', unlock)
+  GESTURES.forEach((type) => window.addEventListener(type, unlock, true))
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) pause()
     else if (unlocked) play()

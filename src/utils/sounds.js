@@ -17,13 +17,46 @@ function ensureCtx() {
   }
 }
 
-// 브라우저가 소리를 막아 둔 상태(suspended)로 만들어졌으면, 화면을 누르거나 키를 칠 때 풀어 준다
+// 브라우저는 화면을 누르기 전에는 소리를 막는다(오디오 장치가 suspended로 만들어진다).
+// 마우스는 누르는 순간(pointerdown)에 풀리지만, 터치는 손가락을 뗄 때(pointerup·touchend·click)부터 '눌렀다'고 친다 —
+// 누르는 순간만 들으면 터치 기기에서는 첫 터치에 풀리지 않는다. 그래서 누를 때·뗄 때·키를 칠 때 모두 풀어 본다.
+// 아이폰·아이패드는 전화가 오거나 화면을 잠갔다 켜면 다시 막히므로(interrupted), 풀린 뒤에도 계속 듣는다.
+const GESTURES = ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']
+const gestureFns = new Set()
 function resume() {
-  if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {})
+  if (ctx && ctx.state !== 'running' && ctx.state !== 'closed') ctx.resume().catch(() => {})
+}
+function onGesture() {
+  resume()
+  gestureFns.forEach((fn) => {
+    try {
+      fn()
+    } catch {
+      /* 소리 때문에 게임이 멈추면 안 된다 */
+    }
+  })
 }
 if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
-  window.addEventListener('pointerdown', resume, true)
-  window.addEventListener('keydown', resume, true)
+  GESTURES.forEach((type) => window.addEventListener(type, onGesture, true))
+  // 아이폰·아이패드의 무음 모드에서도 효과음이 나게 한다(배경음악은 원래 나온다) — 끄고 싶으면 화면의 소리 버튼으로
+  try {
+    if (navigator.audioSession) navigator.audioSession.type = 'playback'
+  } catch {
+    /* 지원하지 않는 브라우저 */
+  }
+}
+// 화면을 누르거나 키를 칠 때마다 부른다 — 막혀 있던 음악을 다시 틀 때 쓴다. 돌려주는 것: 그만 듣기
+export function onUserGesture(fn) {
+  gestureFns.add(fn)
+  return () => gestureFns.delete(fn)
+}
+// 소리가 막혀 있으면 풀어 본다(이미 한 번 누른 뒤라면 누르는 순간이 아니어도 풀린다)
+export function resumeAudio() {
+  resume()
+}
+// 지금 소리를 낼 수 있는가 — 'running'이 아니면 화면을 한 번 눌러야 한다
+export function audioState() {
+  return ctx ? ctx.state : 'none'
 }
 
 // 다른 소리 모듈(보스전 음악·효과음)이 같은 오디오 장치를 쓴다
@@ -33,7 +66,7 @@ export function getAudioContext() {
 
 function tone(freq, duration = 200, type = 'sine', volume = 0.08, delay = 0) {
   const c = ensureCtx()
-  if (!c || muted) return
+  if (!c || muted || hushed) return
   const now = c.currentTime + delay / 1000
   const osc = c.createOscillator()
   const gain = c.createGain()
@@ -150,6 +183,15 @@ export const sfx = {
     ;[440, 392, 330, 262, 196, 131].forEach((f, i) => tone(f, 170, 'sawtooth', 0.08, i * 90))
     ;[523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, 200, 'triangle', 0.1, 700 + i * 120))
   },
+}
+
+// 잠깐 조용히 — 보스전에서 선생님이 '학생 기기 소리'를 껐을 때. 소리 버튼의 켜고 끔(muted)은 건드리지 않는다
+let hushed = false
+export function setHushed(value) {
+  hushed = !!value
+}
+export function isHushed() {
+  return hushed
 }
 
 export function setMuted(value) {

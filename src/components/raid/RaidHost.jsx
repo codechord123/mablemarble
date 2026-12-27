@@ -605,6 +605,8 @@ function Live({ code, questions, bosses, onClose, onBack }) {
             list={list}
             bosses={bosses}
             note={`보스 ${bosses.length}마리 · 문제 ${questions.length}개`}
+            quiet={!!raid.quiet}
+            onQuiet={() => updateRaid(code, { quiet: !raid.quiet }).catch(() => {})}
             busy={busy}
             onStart={() => begin(bosses[0].from, 0)}
             onKick={(p) => window.confirm(`${p.name} 학생을 내보낼까요?`) && kickPlayer(code, p.id).catch(() => {})}

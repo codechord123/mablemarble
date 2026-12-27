@@ -493,6 +493,9 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [three, phase, boss?.index])
 
+  // 학생 기기 소리 켜고 끄기 — 25대가 한꺼번에 울려 시끄러우면 TV 소리만 남긴다(방 문서에 한 번 적는다)
+  const toggleQuiet = () => updateRaid(code, { quiet: !raidRef.current?.quiet }).catch(() => {})
+
   function close() {
     if (phase !== 'end' && !window.confirm('보스전을 닫을까요? 아이들 화면도 끝나요.')) return
     if (phase !== 'end') updateRaid(code, { phase: 'end', ranking: null, result: null }).catch(() => {})
@@ -537,6 +540,11 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack 
         <div className="rk-chip ml-auto px-3 py-1.5 text-base font-black text-emerald-200 sm:text-xl">참가 {list.length}명</div>
         <Toggle3D />
         <SoundMini />
+        {phase !== 'lobby' && phase !== 'end' && (
+          <button type="button" onClick={toggleQuiet} className={`h-9 rounded-full px-2.5 text-xs font-extrabold transition ${raid.quiet ? 'bg-black/20 text-white/60' : 'bg-white/90 text-[#1b1440] shadow'}`} aria-pressed={!raid.quiet} title="학생 기기에서 나는 효과음을 한꺼번에 켜고 꺼요" data-testid="raid-quiet-btn">
+            {raid.quiet ? '🔇 학생 소리 꺼짐' : '📱 학생 소리 켜짐'}
+          </button>
+        )}
         <button onClick={close} className="rk-ghost px-3 py-1.5 text-xs font-bold text-white/60">닫기</button>
       </header>
       {err && <p className="mx-4 rounded-xl bg-rose-500/25 px-3 py-2 text-sm font-bold text-rose-100 sm:mx-8">{err}</p>}
@@ -550,6 +558,8 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack 
             note={`전투 시간 ${Math.round(total / 60)}분 · 시간이 끝날 때까지 보스가 계속 나와요`}
             endless
             roles
+            quiet={!!raid.quiet}
+            onQuiet={toggleQuiet}
             busy={busy}
             onStart={startBoss}
             onKick={(p) => window.confirm(`${p.name} 학생을 내보낼까요?`) && kickPlayer(code, p.id).catch(() => {})}

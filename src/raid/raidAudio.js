@@ -3,7 +3,7 @@
 // · 효과음은 누구 기기에서나, 음악은 진행 화면(TV)에서만 튼다 — 25대가 저마다 음악을 틀면 교실이 시끄럽다.
 // · 소리 버튼(음악/효과음)의 켜고 끔을 그대로 따른다.
 // · 파일을 아직 못 받았으면 조용히 넘어간다(게임은 소리 없이도 그대로 진행된다).
-import { getAudioContext, isMuted } from '../utils/sounds.js'
+import { getAudioContext, isMuted, isHushed, setHushed, onUserGesture, resumeAudio } from '../utils/sounds.js'
 import { isMusicOff, onMusicChange } from '../utils/bgm.js'
 
 const SFX_URLS = import.meta.glob('../assets/raid/sfx/*.mp3', { eager: true, query: '?url', import: 'default' })
@@ -69,19 +69,27 @@ export function preloadRaidAudio(music = []) {
 }
 
 // ─── 효과음 ───
+// 선생님이 TV에서 '학생 기기 소리'를 껐다 — 25대가 한꺼번에 울리면 교실이 시끄러울 때. 학생 기기에서만 켠다.
+export function setRaidQuiet(on) {
+  setHushed(on) // 키 누르는 소리 같은 다른 효과음도 함께 멈춘다
+}
 const lastAt = new Map()
 let voices = 0
 const MAX_VOICES = 14
 // name: 파일 이름. gap(ms) 안에 같은 종류(group)가 또 울리면 건너뛴다 — 25명이 동시에 맞혀도 소리가 뭉개지지 않게.
 function play(name, { volume = 1, rate = 1, delay = 0, gap = 0, group = name } = {}) {
-  if (isMuted()) return false
+  if (isMuted() || isHushed()) return false
   const o = nodes()
   const buf = ready.get(`sfx:${name}`)
   if (!o || !buf) {
     if (o) load('sfx', name)
     return false
   }
-  if (o.ctx.state !== 'running') return false
+  // 소리가 아직 막혀 있다 — 풀어 보고 이번 소리는 건너뛴다(쌓아 두면 나중에 한꺼번에 터진다)
+  if (o.ctx.state !== 'running') {
+    resumeAudio()
+    return false
+  }
   const now = performance.now() + delay
   if (gap && now - (lastAt.get(group) || -1e9) < gap) return false
   if (voices >= MAX_VOICES) return false
@@ -188,6 +196,10 @@ export const raidSfx = {
   tick(urgent = false) {
     return play('tick', { volume: urgent ? 0.7 : 0.45, rate: urgent ? 1.25 : 1, gap: 300 })
   },
+  // 소리 시험(대기실) — 소리가 났으면 true. 아직 파일을 받는 중이거나 소리가 막혀 있으면 false
+  test() {
+    return !!(play('correct', { volume: 0.8 }) | play('powerup', { volume: 0.6, delay: 260 }))
+  },
   // 친구가 들어왔다 · 답을 냈다
   join(i = 0) {
     return play('join', { volume: 0.4, rate: 0.9 + (i % 8) * 0.045, gap: 60 })
@@ -231,6 +243,7 @@ function startWanted() {
   const o = nodes()
   const w = wanted
   if (!o || !w || isMusicOff() || (typeof document !== 'undefined' && document.hidden)) return stopCurrent()
+  if (o.ctx.state !== 'running') resumeAudio() // 막혀 있으면 풀어 본다 — 풀리는 순간부터 곡이 들린다
   if (current?.name === w.name) {
     current.src.playbackRate.setTargetAtTime(w.rate, o.ctx.currentTime, 0.4)
     return
@@ -263,10 +276,10 @@ function hook() {
   hiddenHooked = true
   document.addEventListener('visibilitychange', startWanted) // 다른 탭으로 가면 멈추고, 돌아오면 다시
   onMusicChange(startWanted) // 음악 버튼
-  // 아직 소리가 막혀 있을 때 고른 곡은, 화면을 처음 누른 뒤에 나온다
-  const kick = () => setTimeout(startWanted, 50)
-  window.addEventListener('pointerdown', kick)
-  window.addEventListener('keydown', kick)
+  // 아직 소리가 막혀 있을 때 고른 곡은, 화면을 누른 뒤에 나온다(터치는 손가락을 뗄 때 풀린다)
+  onUserGesture(() => {
+    if (wanted && !current) setTimeout(startWanted, 50)
+  })
 }
 
 // name: lobby | fight1 | fight2 | boss | ending. rate: 빠르기(막바지에는 1.1쯤으로 몰아친다)

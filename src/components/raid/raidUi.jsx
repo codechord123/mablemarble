@@ -7,6 +7,9 @@ import { BossArt, HeroArt, WeaponArt, Ico } from '../../raid/raidArt.jsx'
 import { weaponById, bestWeapon, powerText } from '../../data/raidWeapons.js'
 import Boss3D from './Boss3D.jsx'
 import { MissedBoard, WrongList } from './RaidNotes.jsx'
+import { SoundSwitches, LabeledSwitch } from '../ui/MuteToggle.jsx'
+import { raidSfx, preloadRaidAudio } from '../../raid/raidAudio.js'
+import { audioState } from '../../utils/sounds.js'
 
 // 보스전 공용 — 남은 시간, 보스 모습, 체력 막대, 캐릭터 고르기, 보스 등장 장면, 대기실·결과 화면
 
@@ -185,7 +188,35 @@ function Stars({ n, className = '' }) {
 // ─── TV: 대기실 ───
 // 번호를 크게 띄우고, 들어온 친구(캐릭터)가 톡톡 나타난다. 오늘의 보스는 그림자로만 보여 준다.
 // roles: 역할 구성을 보여 준다(각자 속도 모드 — 보스의 큰 기술을 역할이 힘을 모아 막는다)
-export function RaidLobby({ code, list, bosses, note, busy, onStart, onKick, endless = false, roles = false }) {
+// ─── 소리 점검 ─── 대기실에서 소리가 켜져 있는지 보고, 눌러서 들어 본다
+// tv: 진행 화면(음악 버튼과 '학생 기기 소리' 버튼도 보인다). quiet: 선생님이 학생 기기 소리를 껐다. onQuiet: 그 버튼을 눌렀다
+export function SoundCheck({ tv = false, quiet = false, onQuiet, className = '' }) {
+  const [msg, setMsg] = useState('')
+  useEffect(() => {
+    preloadRaidAudio()
+  }, [])
+  function test() {
+    if (!tv && quiet) return setMsg('선생님이 학생 기기 소리를 꺼 두었어요.')
+    const ok = raidSfx.test()
+    if (ok) setMsg(tv ? '소리가 들렸나요? 안 들리면 TV·컴퓨터 음량을 확인해 주세요.' : '소리가 들렸나요? 안 들리면 기기 음량을 올려요.')
+    else if (audioState() !== 'running') setMsg('소리를 여는 중이에요. 한 번 더 눌러 주세요.')
+    else setMsg('효과음이 꺼져 있거나 아직 소리를 받는 중이에요. 효과음을 켜고 다시 눌러 주세요.')
+  }
+  return (
+    <div className={`flex flex-col items-center gap-1.5 ${className}`} data-testid="raid-sound">
+      <div className="flex flex-wrap items-center justify-center gap-2">
+        <span className="text-sm font-black text-white/70">소리</span>
+        <SoundSwitches music={tv} />
+        {tv && onQuiet && <LabeledSwitch on={!quiet} onClick={onQuiet} name="학생 기기 소리" label={quiet ? '학생 기기 소리 켜기' : '학생 기기 소리 끄기'} icon="📱" iconOff="🔇" />}
+        <button type="button" onClick={test} className="rk-ghost h-10 px-4 text-sm font-extrabold text-white" data-testid="raid-sound-test">▶ 소리 시험</button>
+      </div>
+      {!tv && quiet && !msg && <p className="text-xs font-bold text-white/60" data-testid="raid-quiet">선생님이 학생 기기 소리를 꺼 두었어요. 소리는 TV에서 나와요.</p>}
+      {msg && <p className="text-xs font-bold text-amber-100" data-testid="raid-sound-msg" aria-live="polite">{msg}</p>}
+    </div>
+  )
+}
+
+export function RaidLobby({ code, list, bosses, note, busy, onStart, onKick, endless = false, roles = false, quiet = false, onQuiet }) {
   const shown = endless ? bosses.slice(0, 4) : bosses
   return (
     <div className="flex flex-1 flex-col items-center justify-center text-center">
@@ -220,6 +251,7 @@ export function RaidLobby({ code, list, bosses, note, busy, onStart, onKick, end
       <button onClick={onStart} disabled={busy || list.length === 0} className="rk-btn mt-5 px-10 py-4 text-2xl">
         <Ico name="sword" /> 보스전 시작
       </button>
+      <SoundCheck tv quiet={quiet} onQuiet={onQuiet} className="mt-4" />
     </div>
   )
 }
