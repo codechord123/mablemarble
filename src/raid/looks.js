@@ -73,6 +73,40 @@ export const BOSS_LOOKS = {
   inferno_lord: sk('mage', { parts: ['Skeleton_Mage_Hat'], right: 'Staff', paint: [{ ...BONE, tint: '#55393a', k: 0.85, keep: true }, { ...PALE, tint: '#55393a', k: 0.85, keep: true }, { ...PURPLE, to: 8, sat: 2.2, val: 1.5 }, { ...CRIMSON, to: 36, val: 1.5 }], eye: '#ffb01f', aura: '#ff6a1f', attack: 'Spellcast_Raise' }),
   abyss_lord: sk('rogue', { parts: ['Skeleton_Rogue_Hood', 'Skeleton_Rogue_Cape'], right: 'Blade', left: 'Blade', paint: [{ ...BONE, tint: '#2f4a52', k: 0.85, keep: true }, { ...PALE, tint: '#2f4a52', k: 0.85, keep: true }, { ...PURPLE, to: 178, sat: 1.6, val: 0.9 }, { ...CRIMSON, to: 165, val: 1.1 }], eye: '#3dffd0', aura: '#2fe0c0', attack: 'Dualwield_Melee_Attack_Slice' }),
 }
+// ─── 통짜 몬스터(용·박쥐·슬라임) ─── 해골·사람과 몸집부터 다르다. 색은 재질 이름으로 정한다(raid/actors.js의 makeMonster).
+// h: 키(학생 캐릭터가 2.4쯤) · lift: 떠 있는 높이(키의 몇 배) · bob: 둥실거리는 폭 · glow: 은은하게 빛나는 재질
+const mon = (model, more) => ({ model, idle: 'Flying', hurt: 'Hit', die: 'Death', enter: null, taunt: 'Attack2', attack: 'Attack', cast: 'Attack2', ...more })
+// 덧붙이는 장식 — 자리와 크기의 단위는 몸의 키(raid/actors.js)
+const crownOn = (on, y, r, color) => [
+  { on, kind: 'ring', at: [0, y, 0], turn: [Math.PI / 2, 0, 0], size: [r, r * 0.16], color, glow: true },
+  ...Array.from({ length: 6 }, (_, i) => ({ on, kind: 'cone', at: [Math.cos((i / 6) * Math.PI * 2) * r, y + r * 0.45, Math.sin((i / 6) * Math.PI * 2) * r], size: [r * 0.22, r * 0.8], color, glow: true })),
+]
+const horns = (color, { y = 0.15, x = 0.07, long = 0.22 } = {}) => [-1, 1].map((d) => ({ on: 'Head', kind: 'cone', at: [d * x, y, -0.04], turn: [-0.55, 0, -d * 0.4], size: [long * 0.16, long], sides: 5, color }))
+const dragon = (colors, more) => mon('dragon', { h: 2.9, lift: 0.1, bob: 0.03, arrive: 'swoop', colors, ...more })
+const bat = (colors, more) => mon('bat', { h: 2.5, lift: 0.22, bob: 0.05, arrive: 'swoop', colors, ...more })
+const slime = (colors, more) => mon('slime', { h: 1.5, turn: -Math.PI / 2, arrive: 'grow', idle: 'Idle', hurt: 'Walk', taunt: 'Walk', cast: 'Walk', castSpeed: 1.6, colors, ...more })
+Object.assign(BOSS_LOOKS, {
+  // 1단계
+  slime_venom: slime({ Body: '#5fd23a' }, { eye: '#eaff7a', aura: '#8ff04a', glow: { Body: '#0e2a05' } }),
+  slime_magma: slime({ Body: '#e2521c' }, { eye: '#fff07a', aura: '#ff7a2e', glow: { Body: '#5a1400' } }),
+  bat_cave: bat({ Main: '#4b3a8c', Black: '#1b1630', Belly: '#d9a441', Nose: '#e58aa6' }, { eye: '#ff5c7a', aura: '#9c7bff' }),
+  // 2단계
+  bat_blood: bat({ Main: '#7a1626', Black: '#16080c', Belly: '#2a2026', Nose: '#3a0a12' }, { eye: '#ffd24a', aura: '#ff3d5a', h: 2.6 }),
+  drake_frost: dragon({ Main: '#3f8fd8', Wings: '#b8e6ff', Belly: '#e6f6ff', Claws: '#f2fbff' }, { eye: '#e8fbff', aura: '#8fe3ff' }),
+  slime_king: slime({ Body: '#8d4be0' }, { eye: '#ffe14a', aura: '#c77bff', glow: { Body: '#22084a' }, h: 1.9, extras: crownOn('Head', 0.3, 0.2, '#ffd24a') }),
+  // 3단계 — 마지막 보스
+  dragon_red: dragon({ Main: '#a51d18', Wings: '#2a0a0c', Belly: '#e89a2c', Claws: '#1c1416' }, { eye: '#ffe14a', aura: '#ff5a2e', extras: horns('#2a1a1c') }),
+  dragon_shadow: dragon({ Main: '#221d36', Wings: '#7a3bd6', Belly: '#4a3470', Claws: '#c9b8ff' }, { eye: '#d77bff', aura: '#a04aff', glow: { Wings: '#1c0a3a' }, extras: horns('#b79bff', { long: 0.28 }) }),
+  dragon_storm: dragon({ Main: '#17666d', Wings: '#f2d24a', Belly: '#bfe9d6', Claws: '#fff4b0' }, { eye: '#fff36b', aura: '#4af0d8', extras: horns('#f2d24a') }),
+})
+// 고대 기계 병기 — 몸에 그림(texture)이 있어 색은 paint 규칙으로 바꾼다
+const mech = (model, more) => ({ model: `mech_${model}`, h: 2.7, arrive: 'drop', idle: 'Idle', hurt: 'HitRecieve_1', die: 'Death', enter: null, taunt: 'Hello', attack: 'Punch', cast: 'Jump', castSpeed: 0.5, rough: 0.55, ...more })
+Object.assign(BOSS_LOOKS, {
+  mech_scout: mech('scout', { aura: '#7be05a' }),
+  mech_walker: mech('walker', { aura: '#ffb347', attack: 'Kick' }),
+  mech_guard: mech('guard', { aura: '#4af0d8' }),
+  mech_titan: mech('heavy', { aura: '#ff5a5a', h: 2.9, paint: [{ h: [150, 260], s: [0.06, 1], to: 356, sat: 2.4, val: 0.62 }, { s: [0, 0.06], v: [0.55, 1], val: 0.5 }] }),
+})
 // 단계별 크기(학생 캐릭터의 몇 배인지)
 export const TIER_SCALE = { 1: 1.45, 2: 1.75, 3: 2.1 }
 // 모르는 보스(예전 방)는 단계에 맞는 보스로

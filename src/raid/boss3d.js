@@ -353,8 +353,9 @@ function fit(jump = false) {
   cam.updateProjectionMatrix()
   const tan = Math.tan((FOV * Math.PI) / 360)
   const H = ctx.boss?.H || 3.8
+  const W = Math.max(H * 1.55, (ctx.boss?.actor.width || 0) * 1.08) // 날개를 편 몸은 키보다 옆으로 넓다
   // 위아래로는 보스 키보다 조금 넉넉하게, 양옆으로는 무기를 든 팔까지 들어오게
-  ctx.wantDist = Math.max(((H * 1.2 + 1.5) * host.wide) / 2 / tan, (H * 1.55 + 1.2) / 2 / (tan * cam.aspect))
+  ctx.wantDist = Math.max(((H * 1.2 + 1.5) * host.wide) / 2 / tan, (W + 1.2) / 2 / (tan * cam.aspect))
   ctx.wantY = H * 0.5 + 0.15
   if (jump) {
     ctx.camDist = ctx.wantDist
@@ -364,7 +365,12 @@ function fit(jump = false) {
 
 // ─── 보스 올리기 ───
 // 다음 보스의 모델을 미리 받아 둔다
-export const preload = (boss) => (boss ? Promise.all([loadModel(`body-${bossLook(boss).body}`), loadModel('rig'), loadModel('props')]).catch(() => null) : null)
+export function preload(boss) {
+  if (!boss) return null
+  const look = bossLook(boss)
+  const files = look.model ? [`mon-${look.model}`] : [`body-${look.body}`, 'rig', 'props']
+  return Promise.all(files.map(loadModel)).catch(() => null)
+}
 
 const HEAD = /Helmet|Hat|Hood/
 const OFF = /^left$|Shield|Offhand|Spellbook/
@@ -409,8 +415,9 @@ export async function setBoss(key, { boss, enter = 'pop', frac = 1 }) {
     // 솟아오르는 동작은 앞부분이 땅속이라 조금 건너뛴다
     const act = actor.play(look.enter, { loop: false, fade: 0 })
     if (act) act.time = look.enter === 'Spawn_Ground_Skeletons' ? 0.95 : 0
+    else if (look.arrive) actor.play(look.idle, { fade: 0, speed: 1.5 }) // 동작이 없는 몬스터는 날아 내려오거나 부풀어 오른다(stepBoss)
     else b.mode = 'live'
-    b.enterEnd = act ? actor.clipTime(look.enter) - act.time : 0
+    b.enterEnd = act ? actor.clipTime(look.enter) - act.time : look.arrive === 'drop' ? 0.8 : look.arrive ? 1.25 : 0
     actor.mixer.update(0)
   } else idle(b, 0)
   setHp(frac, true)
@@ -433,7 +440,8 @@ export function clearBoss() {
 function idle(b, fade = 0.2) {
   b.busy = false
   // 큰 기술을 준비할 때는 두 팔을 들고 버틴다. 막혀서 비틀거릴 때는 맞은 동작을 느리게 되풀이한다
-  if (ctx.mood === 'cast') b.actor.play('Spellcast_Raise', { loop: false, hold: true, fade: 0.3, speed: 0.5 })
+  if (ctx.mood === 'cast' && b.look.model) b.actor.play(b.look.cast || b.look.idle, { fade: 0.3, speed: b.look.castSpeed || 0.6 }) // 몬스터는 준비 동작을 느리게 되풀이한다
+  else if (ctx.mood === 'cast') b.actor.play('Spellcast_Raise', { loop: false, hold: true, fade: 0.3, speed: 0.5 })
   else if (ctx.mood === 'grog') b.actor.play(b.look.hurt, { fade, speed: 0.32 })
   else b.actor.play(b.look.idle || 'Idle', { fade, speed: 1 + ctx.rageMix * 0.7 })
 }
@@ -581,7 +589,7 @@ export function leave() {
   ctx.mood = null
   const a = b.actor.play(b.look.enter, { loop: false, fade: 0.15, speed: -1.5 })
   if (a) a.time = b.actor.clipTime(b.look.enter)
-  b.awayEnd = a ? (b.actor.clipTime(b.look.enter) - (b.look.enter === 'Spawn_Ground_Skeletons' ? 1.1 : 0)) / 1.5 : 0.4
+  b.awayEnd = a ? (b.actor.clipTime(b.look.enter) - (b.look.enter === 'Spawn_Ground_Skeletons' ? 1.1 : 0)) / 1.5 : b.look.arrive ? 0.9 : 0.4
 }
 function startWave(color = null) {
   ctx.waveT = 0
@@ -688,6 +696,7 @@ function stepBoss(b, dt) {
   const a = b.actor
   b.t += dt
   a.mixer.update(dt)
+  a.tick?.(t)
   // 번쩍임 + 화났을 때 붉은 맥박
   b.flash = Math.max(0, b.flash - dt * 4.2)
   const angry = ctx.rageMix * (0.12 + 0.08 * Math.sin(t * 5))
@@ -706,6 +715,14 @@ function stepBoss(b, dt) {
   if (b.mode === 'enter') {
     seal = 0.95
     if (b.t < 0.9 && Math.random() < 0.6) burst(v3.set(rand(-0.3, 0.3) * b.H, 0.1, rand(-0.2, 0.3) * b.H), 2, 3.2, 0x8a7a6a, 1.4)
+    if (b.look.arrive) {
+      const k = clamp(b.t / b.enterEnd, 0, 1)
+      if (b.look.arrive === 'swoop') {
+        y = (1 - ease(k)) * b.H * 1.5 // 위에서 날아 내려온다
+        scale = 0.55 + 0.45 * ease(k)
+      } else if (b.look.arrive === 'drop') y = (1 - k * k) * b.H * 1.7 // 위에서 쿵 떨어진다
+      else scale = Math.max(0.02, ease(k) * (1 + 0.25 * Math.sin(k * Math.PI * 3) * (1 - k))) // 바닥에서 출렁이며 부풀어 오른다
+    }
     if (b.t >= b.enterEnd) {
       b.mode = 'live'
       b.flash = 1
@@ -734,6 +751,8 @@ function stepBoss(b, dt) {
   } else if (b.mode === 'away') {
     const k = clamp(b.t / b.awayEnd, 0, 1)
     seal = 0.9 * Math.sin(k * Math.PI)
+    if (b.look.arrive === 'swoop' || b.look.arrive === 'drop') y = k * k * b.H * 1.8 // 날아올라 사라진다
+    else if (b.look.arrive) scale = Math.max(0.02, 1 - k * k)
     if (k >= 1) a.root.visible = false
   } else {
     // 살아 있을 때 — 맞으면 밀리고, 화나면 가끔 무기를 휘두른다
@@ -768,7 +787,7 @@ function stepBoss(b, dt) {
   b.tilt += b.tiltV * dt
   b.lunge += dt
   const lunge = b.lunge < 0.9 ? Math.sin((b.lunge / 0.9) * Math.PI) : 0
-  g.position.set(0, y, b.push * 0.45 + lunge * 0.9)
+  g.position.set(0, y, b.push * 0.45 + lunge * Math.min(0.9, b.H * 0.2)) // 작은 보스는 카메라가 가까워서 조금만 다가온다
   const dizzy = ctx.grogMix
   g.rotation.set(b.push * 0.1 + dizzy * 0.2, Math.sin(t * 0.5) * 0.14 + dizzy * Math.sin(t * 2.2) * 0.3, b.tilt * 0.05 + dizzy * Math.sin(t * 3.1) * 0.16)
   g.scale.setScalar(scale)

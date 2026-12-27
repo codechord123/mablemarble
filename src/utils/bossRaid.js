@@ -55,41 +55,62 @@ export function pickRaidQuestions({ sets, count = 15, seed = 1 }) {
 // 뒤로 갈수록 센 보스 — tier 1(문지기) → 2(강적) → 3(군주). 마지막 보스는 언제나 군주다.
 // art: 생김새의 이름(3D는 raid/looks.js, 2D 그림은 src/assets/raid/art/boss-*.png), emoji: 그림을 못 쓸 때의 글자
 // 방에 저장된 보스가 여기 없는 이름이면(예전에 만든 방) 단계에 맞는 보스의 그림으로 대신한다.
+// family: 갈래(해골·악당·용·박쥐·슬라임·고대 기계) — 몸집과 움직임이 서로 다르다. 한 판에서는 갈래가 골고루 섞여 나온다.
 export const BOSS_ROSTER = [
-  { art: 'bone_soldier', name: '해골 병사', tier: 1, emoji: '💀' },
-  { art: 'bone_archer', name: '해골 저격수', tier: 1, emoji: '🏹' },
-  { art: 'moss_bones', name: '이끼 해골', tier: 1, emoji: '🌿' },
-  { art: 'tomb_thief', name: '무덤 도굴꾼', tier: 1, emoji: '🗡️' },
-  { art: 'bone_adept', name: '해골 주술사', tier: 1, emoji: '🔮' },
-  { art: 'rust_guard', name: '녹슨 문지기', tier: 1, emoji: '🪓' },
-  { art: 'frost_bones', name: '서리 해골', tier: 1, emoji: '❄️' },
-  { art: 'bone_knight', name: '해골 기사', tier: 2, emoji: '⚔️' },
-  { art: 'ice_lich', name: '서리 리치', tier: 2, emoji: '🧊' },
-  { art: 'ember_wraith', name: '불씨 망령', tier: 2, emoji: '🔥' },
-  { art: 'venom_shaman', name: '맹독 주술사', tier: 2, emoji: '☠️' },
-  { art: 'dark_knight', name: '암흑 기사', tier: 2, emoji: '⚔️' },
-  { art: 'berserker', name: '오크 광전사', tier: 2, emoji: '👹' },
-  { art: 'night_stalker', name: '그림자 암살자', tier: 2, emoji: '🌑' },
-  { art: 'warlock', name: '흑마법사', tier: 2, emoji: '🧙' },
-  { art: 'bone_king', name: '해골 왕', tier: 3, emoji: '👑' },
-  { art: 'lich_king', name: '리치 왕', tier: 3, emoji: '☠️' },
-  { art: 'death_knight', name: '죽음의 기사', tier: 3, emoji: '💀' },
-  { art: 'frost_emperor', name: '서리 황제', tier: 3, emoji: '❄️' },
-  { art: 'inferno_lord', name: '화염 군주', tier: 3, emoji: '🔥' },
-  { art: 'abyss_lord', name: '심연의 군주', tier: 3, emoji: '🌊' },
+  // 1단계 — 문지기
+  { art: 'slime_venom', name: '맹독 슬라임', tier: 1, emoji: '🟢', family: 'slime' },
+  { art: 'slime_magma', name: '용암 슬라임', tier: 1, emoji: '🌋', family: 'slime' },
+  { art: 'bat_cave', name: '동굴 박쥐', tier: 1, emoji: '🦇', family: 'bat' },
+  { art: 'mech_scout', name: '고철 정찰병', tier: 1, emoji: '🤖', family: 'mech' },
+  { art: 'bone_soldier', name: '해골 병사', tier: 1, emoji: '💀', family: 'bone' },
+  { art: 'bone_archer', name: '해골 저격수', tier: 1, emoji: '🏹', family: 'bone' },
+  { art: 'bone_adept', name: '해골 주술사', tier: 1, emoji: '🔮', family: 'bone' },
+  // 2단계 — 강적
+  { art: 'bat_blood', name: '흡혈 박쥐', tier: 2, emoji: '🦇', family: 'bat' },
+  { art: 'drake_frost', name: '서리 비룡', tier: 2, emoji: '🐲', family: 'dragon' },
+  { art: 'slime_king', name: '슬라임 대왕', tier: 2, emoji: '👑', family: 'slime' },
+  { art: 'mech_walker', name: '외눈 보행 병기', tier: 2, emoji: '🤖', family: 'mech' },
+  { art: 'mech_guard', name: '강철 파수꾼', tier: 2, emoji: '🤖', family: 'mech' },
+  { art: 'dark_knight', name: '암흑 기사', tier: 2, emoji: '⚔️', family: 'human' },
+  { art: 'berserker', name: '오크 광전사', tier: 2, emoji: '👹', family: 'human' },
+  { art: 'night_stalker', name: '그림자 암살자', tier: 2, emoji: '🌑', family: 'human' },
+  { art: 'warlock', name: '흑마법사', tier: 2, emoji: '🧙', family: 'human' },
+  { art: 'bone_knight', name: '해골 기사', tier: 2, emoji: '⚔️', family: 'bone' },
+  { art: 'ice_lich', name: '서리 리치', tier: 2, emoji: '🧊', family: 'bone' },
+  // 3단계 — 군주(마지막 보스)
+  { art: 'dragon_red', name: '화염룡', tier: 3, emoji: '🐉', family: 'dragon' },
+  { art: 'dragon_shadow', name: '그림자 용', tier: 3, emoji: '🐉', family: 'dragon' },
+  { art: 'dragon_storm', name: '폭풍룡', tier: 3, emoji: '🐉', family: 'dragon' },
+  { art: 'mech_titan', name: '고대 병기 타이탄', tier: 3, emoji: '🤖', family: 'mech' },
+  { art: 'bone_king', name: '해골 왕', tier: 3, emoji: '👑', family: 'bone' },
+  { art: 'lich_king', name: '리치 왕', tier: 3, emoji: '☠️', family: 'bone' },
+  { art: 'death_knight', name: '죽음의 기사', tier: 3, emoji: '💀', family: 'bone' },
 ]
+// 예전에는 해골이 17마리라 다 비슷해 보였다. 색만 다른 해골 9마리(이끼 해골·무덤 도굴꾼·녹슨 문지기·서리 해골·불씨 망령·맹독 주술사·
+// 서리 황제·화염 군주·심연의 군주)는 새 판에 나오지 않는다 — 생김새와 그림은 남겨 두어 예전에 만든 방에서는 그대로 보인다.
+export const BOSS_FAMILIES = { slime: '슬라임', bat: '박쥐', dragon: '용', mech: '고대 기계', human: '악당', bone: '해골' }
+export const bossFamily = (art) => BOSS_ROSTER.find((b) => b.art === art)?.family || 'bone'
+// 갈래가 골고루 나오게 pool에서 하나 꺼낸다 — 지금까지 가장 적게 나온 갈래, 같으면 가장 오래전에 나온 갈래에서. seen: 나온 갈래의 차례
+function takeVaried(pool, seen) {
+  const score = (b) => seen.filter((f) => f === b.family).length * 1000 + seen.lastIndexOf(b.family)
+  const best = Math.min(...pool.map(score))
+  const pick = pool.splice(pool.findIndex((b) => score(b) === best), 1)[0]
+  seen.push(pick.family)
+  return pick
+}
 // 보스 n마리의 단계 — 마지막은 3, 그 앞은 절반씩 1과 2
 export function bossTiers(n) {
   return Array.from({ length: n }, (_, i) => (i === n - 1 ? 3 : i < (n - 1) / 2 ? 1 : 2))
 }
-// 보스 n마리를 고른다 — 같은 seed면 언제나 같은 보스(새로고침해도 그대로), 한 판 안에서는 겹치지 않는다
+// 보스 n마리를 고른다 — 같은 seed면 언제나 같은 보스(새로고침해도 그대로), 한 판 안에서는 겹치지 않고 갈래도 섞인다
 export function pickBosses(n, seed = 1) {
   const rnd = seededRandom(seed)
   const pools = {}
   for (const t of [1, 2, 3]) pools[t] = shuffled(BOSS_ROSTER.filter((b) => b.tier === t), rnd)
+  const seen = []
   return bossTiers(n).map((t, i) => {
     if (!pools[t].length) pools[t] = shuffled(BOSS_ROSTER.filter((b) => b.tier === t), rnd)
-    const b = pools[t].shift()
+    const b = takeVaried(pools[t], seen)
     return { art: b.art, name: b.name, emoji: b.emoji, tier: b.tier, final: i === n - 1 }
   })
 }
@@ -318,12 +339,13 @@ export function nextRushBoss({ bosses, log = [], total, players, pool }) {
   const who = (final && (fresh.find((b) => b.tier === 3) || bosses.find((b) => b.tier === 3))) || fresh[0] || bosses[index % bosses.length]
   return { index, final, bonus: log.some((b) => b.final), maxHp, name: who.name, art: who.art, emoji: who.emoji, tier: who.tier }
 }
-// 나올 보스의 차례 — 모두 다른 25마리. 문지기 → 강적 → 용이 되풀이된다.
+// 나올 보스의 차례 — 모두 다른 25마리. 문지기 → 강적 → 군주가 되풀이되고, 갈래(해골·용·슬라임…)가 골고루 섞인다.
 export function planRushBosses(seed = 1) {
   const rnd = seededRandom(seed)
   const pools = [1, 2, 3].map((t) => shuffled(BOSS_ROSTER.filter((b) => b.tier === t), rnd))
   const out = []
-  while (pools.some((p) => p.length)) for (const p of pools) if (p.length) out.push(p.shift())
+  const seen = []
+  while (pools.some((p) => p.length)) for (const p of pools) if (p.length) out.push(takeVaried(p, seen))
   return out.map(({ name, art, emoji, tier }) => ({ name, art, emoji, tier }))
 }
 // 끝난 뒤 별 — 최종 보스를 잡았거나 나타난 보스를 모두 잡았으면 별 셋

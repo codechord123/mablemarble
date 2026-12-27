@@ -4,7 +4,7 @@ import { HEROES, heroById, heroOf } from '../src/data/raidHeroes.js'
 import { BOSS_LOOKS, HERO_LOOKS, bossLook, bossLookKey } from '../src/raid/looks.js'
 import { BUNDLED_SETS } from '../src/data/bundledSets.js'
 import {
-  pickRaidQuestions, planBosses, pickBosses, bossTiers, BOSS_ROSTER, bossHp, judgeRaid, raidDamage, applyRound, rankRaid, boardAccuracy, raidGrade, publicQuestion, answerText, bossLine, bossTaunt, bossRaging,
+  pickRaidQuestions, planBosses, pickBosses, bossTiers, BOSS_ROSTER, BOSS_FAMILIES, bossFamily, bossHp, judgeRaid, raidDamage, applyRound, rankRaid, boardAccuracy, raidGrade, publicQuestion, answerText, bossLine, bossTaunt, bossRaging,
   expectedSecs, avgDamage, rushReach, baseDamage, rushOrder, rushQuestionAt, rushAnswer, castSkill, rushDealt, rankRush, rushAccuracy, mostMissed, stunMs, readLockMs, rushTaunt, rushAwards,
   RUSH_TOTALS, RUSH_TOTAL, RUSH_MIN_LEFT, ENERGY_MAX, RETRY_GAP, rushNext, questionPoints, STREAK_BONUS, rushBossSecs, rushLeft, rushSpeed, nextRushBoss, planRushBosses, rushGrade,
   RAID_LEVELS, CRIT_RATE,
@@ -102,12 +102,30 @@ describe('보스전 · 보스 나누기', () => {
     expect(planBosses(qs, 9).map((b) => b.name)).toEqual(pickBosses(3, 9).map((b) => b.name))
     expect(planBosses(qs, 9).every((b) => b.art && b.emoji && b.unit === 'u')).toBe(true)
   })
+  it('보스 갈래: 한 판에서 해골만 잇달아 나오지 않고 여러 갈래가 섞인다', () => {
+    expect(BOSS_ROSTER.every((b) => BOSS_FAMILIES[b.family])).toBe(true)
+    expect(new Set(BOSS_ROSTER.map((b) => b.family)).size).toBe(6)
+    expect(BOSS_ROSTER.filter((b) => b.family === 'bone').length).toBeLessThanOrEqual(8) // 예전에는 21마리 가운데 17마리가 해골이었다
+    expect(bossFamily('dragon_red')).toBe('dragon')
+    expect(bossFamily('moss_bones')).toBe('bone') // 예전 보스
+    for (let seed = 1; seed <= 80; seed++) {
+      const fam = planRushBosses(seed).map((b) => bossFamily(b.art))
+      expect(new Set(fam.slice(0, 4)).size, `seed ${seed}`).toBe(4) // 처음 네 마리는 모두 다른 갈래
+      expect(new Set(fam.slice(0, 6)).size, `seed ${seed}`).toBeGreaterThanOrEqual(5)
+      for (let i = 1; i < 12; i++) expect(fam[i] === fam[i - 1], `seed ${seed} #${i}`).toBe(false)
+      expect(new Set(pickBosses(3, seed).map((b) => bossFamily(b.art))).size).toBe(3)
+    }
+  })
   it('보스 목록: 이름과 그림이 겹치지 않고, 그림 파일이 모두 있다', () => {
     expect(new Set(BOSS_ROSTER.map((b) => b.name)).size).toBe(BOSS_ROSTER.length)
     expect(new Set(BOSS_ROSTER.map((b) => b.art)).size).toBe(BOSS_ROSTER.length)
     for (const b of BOSS_ROSTER) expect(existsSync(new URL(`../src/assets/raid/art/boss-${b.art}.png`, import.meta.url)), b.art).toBe(true)
     for (const b of BOSS_ROSTER) expect(BOSS_LOOKS[b.art], b.art).toBeTruthy() // 3D 생김새도 있다
-    expect(Object.keys(BOSS_LOOKS).sort()).toEqual(BOSS_ROSTER.map((b) => b.art).sort())
+    // 새 판에 나오지 않는 예전 보스도 생김새와 그림은 남아 있다(예전에 만든 방)
+    for (const art of Object.keys(BOSS_LOOKS)) expect(existsSync(new URL(`../src/assets/raid/art/boss-${art}.png`, import.meta.url)), art).toBe(true)
+    for (const art of ['moss_bones', 'tomb_thief', 'rust_guard', 'frost_bones', 'ember_wraith', 'venom_shaman', 'frost_emperor', 'inferno_lord', 'abyss_lord']) expect(BOSS_LOOKS[art], art).toBeTruthy()
+    // 통짜 몬스터(용·박쥐·슬라임·기계)는 모델 파일이 있다
+    for (const look of Object.values(BOSS_LOOKS)) if (look.model) expect(existsSync(new URL(`../src/assets/raid/models/mon-${look.model}.glb`, import.meta.url)), look.model).toBe(true)
     // 예전에 만든 방의 보스(이름이 바뀐 것)는 단계에 맞는 보스로 보인다
     expect(bossLookKey({ art: 'stone_golem', tier: 1 })).toBe('bone_soldier')
     expect(bossLookKey({ art: 'fire_dragon', tier: 3 })).toBe('bone_king')
