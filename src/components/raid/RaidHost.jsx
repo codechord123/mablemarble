@@ -109,8 +109,9 @@ function Setup({ onBack, onReady }) {
       const code = await createRaid({ questions, bosses, secs, level, target: RAID_LEVELS[level].target, mode, totalSecs: rush ? totalSecs : null })
       // 닫지 않고 두고 온 방이 있으면(탭을 그냥 닫았을 때 — 싸우던 방이든 끝난 방이든) 닫는다.
       // 그 방에 남아 있던 학생 기기가 저절로 나와 새 번호를 넣을 수 있게
-      const left = readSaved(LAST_KEY)
-      if (left && left.code !== code) closeLeftRaid(left)
+      // (HOST_KEY: 하다가 두고 온 방 — 이 기능이 생기기 전에 연 방도 여기에 남아 있다)
+      const left = [readSaved(LAST_KEY), saved].filter((x, i, a) => x && x.code !== code && a.findIndex((y) => y?.code === x.code) === i)
+      left.forEach((x) => closeLeftRaid(x))
       saveRoom(LAST_KEY, code)
       saveRoom(HOST_KEY, code)
       onReady({ code, questions, bosses, mode })
