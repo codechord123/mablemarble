@@ -94,9 +94,8 @@ describe('보스전 · 보스 나누기', () => {
       lasts.add(pickBosses(3, seed)[2].name)
     }
     // 여러 판을 하면 여러 보스를 만난다(예전에는 늘 같은 보스였다)
-    // 해골은 맨 뒤로 보냈다 — 첫 보스는 슬라임 둘·박쥐·고철 정찰병, 마지막 보스는 용 셋·타이탄 가운데
-    expect(firsts.size).toBe(4)
-    expect(lasts.size).toBe(4)
+    expect(firsts.size).toBeGreaterThanOrEqual(6) // 문지기 7마리
+    expect(lasts.size).toBeGreaterThanOrEqual(6) // 군주 7마리
     expect(pickBosses(3, 77)).toEqual(pickBosses(3, 77)) // 같은 판은 새로고침해도 같은 보스
     // 문제를 나눈 결과에 보스가 그대로 붙는다
     const qs = Array.from({ length: 12 }, (_, i) => ({ id: 'x' + i, unit: 'u', difficulty: 1, category: 'a' }))
@@ -109,29 +108,47 @@ describe('보스전 · 보스 나누기', () => {
     expect(BOSS_ROSTER.filter((b) => b.family === 'bone').length).toBeLessThanOrEqual(8) // 예전에는 21마리 가운데 17마리가 해골이었다
     expect(bossFamily('dragon_red')).toBe('dragon')
     expect(bossFamily('moss_bones')).toBe('bone') // 예전 보스
+    // 갈래를 제비뽑기로 고른다 — 해골도 여섯 갈래 가운데 하나로 섞여 나온다(단계에 맞는 해골이). 예전에는 첫 보스가 해골일 때가 43%였다.
     const first = new Set()
-    for (let seed = 1; seed <= 300; seed++) {
+    const N = 400
+    let boneFirst = 0
+    let boneIn3 = 0
+    let boneIn6 = 0
+    const bonePos = new Set()
+    for (let seed = 1; seed <= N; seed++) {
       const plan = planRushBosses(seed)
       const fam = plan.map((b) => bossFamily(b.art))
       first.add(plan[0].name)
-      // 해골은 맨 뒤로 — 처음 12마리에는 해골이 없다(아이들이 "보스가 해골밖에 없다"고 했다)
-      expect(fam.slice(0, 12).includes('bone'), `seed ${seed} ${fam.slice(0, 12)}`).toBe(false)
-      expect(fam.filter((f) => f === 'bone').length).toBe(8) // 맨 뒤에는 그대로 있다
+      if (fam[0] === 'bone') boneFirst++
+      const in3 = fam.slice(0, 3).filter((f) => f === 'bone').length
+      const in6 = fam.slice(0, 6).filter((f) => f === 'bone').length
+      if (in3) boneIn3++
+      boneIn6 += in6
+      bonePos.add(fam.indexOf('bone'))
+      expect(in3, `seed ${seed} ${fam.slice(0, 6)}`).toBeLessThanOrEqual(1) // 처음 세 마리에 해골은 많아야 하나
+      expect(in6, `seed ${seed} ${fam.slice(0, 6)}`).toBeLessThanOrEqual(2)
+      expect(fam.slice(0, 12).filter((f) => f === 'bone').length, `seed ${seed}`).toBeLessThanOrEqual(3) // 열두 마리에 두세 마리
+      expect(fam.indexOf('bone'), `seed ${seed}`).toBeLessThan(6) // 맨 뒤로 미루지도 않는다 — 여섯 마리 안에 한 번은 나온다
       expect(new Set(fam.slice(0, 3)).size, `seed ${seed}`).toBe(3) // 처음 세 마리는 모두 다른 갈래
-      expect(new Set(fam.slice(0, 6)).size, `seed ${seed}`).toBeGreaterThanOrEqual(4)
-      expect(new Set(fam.slice(0, 9)).size, `seed ${seed}`).toBe(5) // 아홉 마리 안에 해골 말고 다섯 갈래가 모두
+      expect(new Set(fam.slice(0, 6)).size, `seed ${seed}`).toBeGreaterThanOrEqual(5)
       for (let i = 1; i < 9; i++) expect(fam[i] === fam[i - 1], `seed ${seed} #${i} ${fam.slice(0, 12)}`).toBe(false) // 아홉 마리까지는 같은 갈래가 잇달아 나오지 않는다
-      // 한 문제씩 모드(보스 1~6마리)에도 해골이 없고, 세 마리면 모두 다른 갈래
+      // 단계는 그대로 — 문지기 → 강적 → 군주
+      expect(plan.slice(0, 6).map((b) => b.tier)).toEqual([1, 2, 3, 1, 2, 3])
+      // 한 문제씩 모드(보스 1~6마리)에도 같은 갈래가 잇달아 나오지 않고, 해골은 많아야 한두 마리
       for (const n of [1, 2, 3, 4, 5, 6]) {
         const f = pickBosses(n, seed).map((b) => bossFamily(b.art))
-        expect(f.includes('bone'), `pick ${n} seed ${seed} ${f}`).toBe(false)
+        expect(f.filter((x) => x === 'bone').length, `pick ${n} seed ${seed} ${f}`).toBeLessThanOrEqual(n <= 3 ? 1 : 2)
         for (let i = 1; i < n; i++) expect(f[i] === f[i - 1], `pick ${n} seed ${seed} ${f}`).toBe(false)
       }
       expect(new Set(pickBosses(3, seed).map((b) => bossFamily(b.art))).size).toBe(3)
     }
-    expect(first.size).toBe(4) // 첫 보스는 슬라임 둘·박쥐·고철 정찰병 가운데 — 판마다 다르다
-    // 마지막 보스(군주)는 용이나 고대 병기
-    for (let seed = 1; seed <= 60; seed++) expect(['dragon', 'mech']).toContain(bossFamily(planRushBosses(seed).find((b) => b.tier === 3).art))
+    expect(first.size).toBe(7) // 문지기 7마리가 모두 첫 보스로 나올 수 있다
+    expect(boneFirst / N).toBeLessThan(0.22) // 첫 보스가 해골인 판은 일곱에 하나쯤(예전 43%)
+    expect(boneFirst / N).toBeGreaterThan(0.06)
+    expect(boneIn3 / N).toBeLessThan(0.55) // 처음 세 마리 안에 해골이 있는 판은 절반이 안 된다(예전 78%)
+    expect(boneIn6 / N).toBeGreaterThan(0.9) // 여섯 마리에 한 마리꼴
+    expect(boneIn6 / N).toBeLessThan(1.15)
+    expect(bonePos.size).toBe(6) // 해골이 처음 나오는 자리는 판마다 다르다(1~6번째)
   })
   it('보스 목록: 이름과 그림이 겹치지 않고, 그림 파일이 모두 있다', () => {
     expect(new Set(BOSS_ROSTER.map((b) => b.name)).size).toBe(BOSS_ROSTER.length)

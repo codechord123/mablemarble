@@ -90,17 +90,24 @@ export const BOSS_ROSTER = [
 // 서리 황제·화염 군주·심연의 군주)는 새 판에 나오지 않는다 — 생김새와 그림은 남겨 두어 예전에 만든 방에서는 그대로 보인다.
 export const BOSS_FAMILIES = { slime: '슬라임', bat: '박쥐', dragon: '용', mech: '고대 기계', human: '악당', bone: '해골' }
 export const bossFamily = (art) => BOSS_ROSTER.find((b) => b.art === art)?.family || 'bone'
-// 갈래가 골고루 나오게 pool에서 하나 꺼낸다 — 지금까지 가장 적게 나온 갈래, 같으면 가장 오래전에 나온 갈래에서. seen: 나온 갈래의 차례
-// · 해골은 맨 뒤로 — 다른 갈래(슬라임·박쥐·용·고대 기계·악당)가 남아 있는 동안에는 해골을 꺼내지 않는다(아이들이 "보스가 해골밖에 없다"고 했다).
+// 갈래가 골고루 나오게 pool에서 하나 꺼낸다. seen: 지금까지 나온 갈래들
+// · 먼저 갈래를 고른다 — 지금까지 가장 적게 나온 갈래들 가운데서 제비뽑기. 그다음 그 갈래의 보스 하나(pool은 이미 섞여 있다).
+//   보스가 많은 갈래가 더 자주 뽑히지 않는다(예전에는 문지기 7마리 가운데 해골이 3마리라 첫 보스가 해골일 때가 43%였다).
+// · 해골은 다른 갈래의 절반만큼만 뽑힌다(BONE_WEIGHT) — 모든 단계에 다 있어서, 그냥 두면 다른 갈래보다 먼저 나오기 쉽다.
+//   아이들이 "보스가 해골밖에 없다"고 했다. 그래도 없애지는 않는다 — 여섯 마리에 한 번쯤, 단계에 맞는 해골이 섞여 나온다.
 // · avoid: 바로 옆자리에 놓일 보스의 갈래 — 같은 갈래가 잇달아 나오지 않게 되도록 피한다
-function takeVaried(pool, seen, avoid = []) {
-  const others = pool.filter((b) => b.family !== 'bone')
-  const from = others.length ? others : pool
-  const score = (b) => seen.filter((f) => f === b.family).length * 1000 + (avoid.includes(b.family) ? 1500 : 0) + seen.lastIndexOf(b.family)
-  const best = Math.min(...from.map(score))
-  const pick = from.find((b) => score(b) === best)
+const BONE_WEIGHT = 0.5
+function takeVaried(pool, seen, avoid, rnd) {
+  const fams = [...new Set(pool.map((b) => b.family))].sort()
+  const score = (f) => seen.filter((x) => x === f).length * 1000 + (avoid.includes(f) ? 1500 : 0)
+  const best = Math.min(...fams.map(score))
+  const ties = fams.filter((f) => score(f) === best)
+  const weight = (f) => (f === 'bone' ? BONE_WEIGHT : 1)
+  let r = rnd() * ties.reduce((n, f) => n + weight(f), 0)
+  const fam = ties.find((f) => (r -= weight(f)) < 0) || ties[ties.length - 1]
+  const pick = pool.find((b) => b.family === fam)
   pool.splice(pool.indexOf(pick), 1)
-  seen.push(pick.family)
+  seen.push(fam)
   return pick
 }
 // 보스 n마리의 단계 — 마지막은 3, 그 앞은 절반씩 1과 2
@@ -119,7 +126,7 @@ export function pickBosses(n, seed = 1) {
   for (const i of [n - 1, ...Array.from({ length: Math.max(0, n - 1) }, (_, k) => k)]) {
     const t = tiers[i]
     if (!pools[t].length) pools[t] = shuffled(BOSS_ROSTER.filter((b) => b.tier === t), rnd)
-    got[i] = takeVaried(pools[t], seen, [got[i - 1]?.family, got[i + 1]?.family])
+    got[i] = takeVaried(pools[t], seen, [got[i - 1]?.family, got[i + 1]?.family], rnd)
   }
   return got.map((b, i) => ({ art: b.art, name: b.name, emoji: b.emoji, tier: b.tier, final: i === n - 1 }))
 }
@@ -348,8 +355,8 @@ export function nextRushBoss({ bosses, log = [], total, players, pool }) {
   const who = (final && (fresh.find((b) => b.tier === 3) || bosses.find((b) => b.tier === 3))) || fresh[0] || bosses[index % bosses.length]
   return { index, final, bonus: log.some((b) => b.final), maxHp, name: who.name, art: who.art, emoji: who.emoji, tier: who.tier }
 }
-// 나올 보스의 차례 — 모두 다른 25마리. 문지기 → 강적 → 군주가 되풀이되고, 갈래(슬라임·박쥐·용·고대 기계·악당)가 골고루 섞인다.
-// 처음 12마리에는 해골이 없다 — 해골은 다른 갈래가 다 나온 뒤에야 나온다(한 판에서 12마리를 넘기는 일은 거의 없다).
+// 나올 보스의 차례 — 모두 다른 25마리. 문지기 → 강적 → 군주가 되풀이되고(단계에 맞는 보스), 여섯 갈래가 제비뽑기로 골고루 섞인다.
+// 해골도 그 가운데 하나다 — 여섯 마리에 한 번쯤, 어느 자리에 나올지는 판마다 다르다.
 export function planRushBosses(seed = 1) {
   const rnd = seededRandom(seed)
   const [gate, foe, lord] = [1, 2, 3].map((t) => shuffled(BOSS_ROSTER.filter((b) => b.tier === t), rnd))
@@ -358,9 +365,9 @@ export function planRushBosses(seed = 1) {
   while (gate.length || foe.length || lord.length) {
     const before = out[out.length - 1]?.family
     // 한 바퀴(문지기 → 강적 → 군주)를 고를 때는 군주부터 — 고를 수 있는 갈래가 가장 적다
-    const c = lord.length ? takeVaried(lord, seen) : null
-    const a = gate.length ? takeVaried(gate, seen, [before]) : null
-    const b = foe.length ? takeVaried(foe, seen, [a ? a.family : before, c?.family]) : null
+    const c = lord.length ? takeVaried(lord, seen, [], rnd) : null
+    const a = gate.length ? takeVaried(gate, seen, [before], rnd) : null
+    const b = foe.length ? takeVaried(foe, seen, [a ? a.family : before, c?.family], rnd) : null
     for (const x of [a, b, c]) if (x) out.push(x)
   }
   return out.map(({ name, art, emoji, tier }) => ({ name, art, emoji, tier }))
