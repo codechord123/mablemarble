@@ -166,8 +166,43 @@ export const moveGap = (hpFrac) => (hpFrac <= RAGE_AT ? MOVE_GAP * RAGE_GAP : MO
 export const moveNo = (bossIndex, k) => bossIndex * 100 + k + 1
 export const moveOrder = (n) => (n > 0 ? (n - 1) % 100 : -1) // 그 보스에서 몇 번째였는지
 
-// 보스의 지금 체력 — heal: 보스가 되찾은 체력(모두 더한 값)
-export const bossHpNow = (boss, dealt) => (boss ? Math.max(0, Math.min(boss.maxHp, boss.maxHp + (boss.heal || 0) - dealt)) : 0)
+// 보스의 지금 체력 — heal: 보스가 되찾은 체력(모두 더한 값) · xd: 합동 공격으로 더 깎은 체력(모두 더한 값)
+export const bossHpNow = (boss, dealt) => (boss ? Math.max(0, Math.min(boss.maxHp, boss.maxHp + (boss.heal || 0) - (boss.xd || 0) - dealt)) : 0)
+// 그 보스에게 실제로 들어간 피해 — 학생들이 준 피해에 합동 공격의 추가 피해를 더한다(보스가 되찾은 체력을 다시 깎은 것까지)
+export const bossHurt = (boss, dealt) => (boss ? Math.max(0, Math.min(dealt + (boss.xd || 0), boss.maxHp + (boss.heal || 0))) : 0)
+
+// ─── 합동 공격 ─── 여러 명이 몇 초 안에 스킬을 함께 쓰면 보스가 추가 피해를 입는다.
+// 누가 스킬을 쓰면 '창'이 열리고, 그 안에 필요한 수만큼 모이면 터진다. TV가 센다(학생 기기는 평소처럼 스킬만 쓴다).
+export const COMBO_WINDOW = 6000 // 첫 스킬부터 이 안에 모여야 한다(ms)
+export const COMBO_RATE = 0.5 // 함께 쓴 스킬 피해의 이만큼이 추가 피해
+// 필요한 사람 수 — 지금 싸우는 인원의 5분의 1쯤(25명이면 5명). 적어도 2명, 많아도 6명. 혼자서는 못 한다
+export const comboNeed = (active) => Math.max(2, Math.min(6, Math.ceil((active || 0) / 5)))
+// 스킬 하나를 창에 넣는다 — combo: { at 창이 열린 때, ids 쓴 학생들, dmg 그 스킬들의 피해 합, done 이미 터졌는가 } 또는 null
+// 돌려주는 것: { combo, fired } — fired: 이번 스킬로 터졌으면 { count 함께한 수, ids, bonus 추가 피해 }
+export function comboAdd(combo, { id, damage = 0 }, now, need) {
+  const open = combo && !combo.done && now - combo.at <= COMBO_WINDOW
+  const cur = open ? combo : { at: now, ids: [], dmg: 0, done: false }
+  if (cur.ids.includes(id)) return { combo: cur, fired: null }
+  const next = { ...cur, ids: [...cur.ids, id], dmg: cur.dmg + Math.max(0, damage || 0) }
+  if (next.ids.length < need) return { combo: next, fired: null }
+  // 치유 스킬처럼 피해가 없는 스킬만 모여도 조금은 깎는다
+  return { combo: { ...next, done: true }, fired: { count: next.ids.length, ids: next.ids, bonus: Math.max(need * 2, Math.round(next.dmg * COMBO_RATE)) } }
+}
+// 화면에 보일 창의 상태 — 열려 있지 않으면 null
+export function comboView(combo, now, need) {
+  if (!combo || combo.done || now - combo.at > COMBO_WINDOW) return null
+  return { got: combo.ids.length, need, left: Math.max(0, COMBO_WINDOW - (now - combo.at)) }
+}
+
+// ─── 쓰러진 친구 깨우기 ─── 연달아 틀려 오래 쉬는 친구를, 치유 역할의 스킬이 깨운다.
+// 풀이를 읽을 시간은 남긴다(WAKE_READ). 깨어난 친구는 '연달아 틀린 수'도 처음으로 돌아가, 다음에 틀려도 짧게 쉰다.
+export const DOWN_RUN = 2 // 이만큼 연달아 틀리면 '쓰러진' 것으로 본다(쉬는 시간이 8초부터)
+export const WAKE_READ = 4000 // 깨어나도 틀린 뒤 이만큼은 풀이를 읽는다(ms)
+export const WAKE_WORTH = 1500 // 남은 쉬는 시간이 이보다 짧으면 깨우지 않는다(ms)
+// 학생 기기 — 깨어난 뒤 쉬는 시간이 끝나는 때. wrongAt: 틀린 때, until: 원래 끝나는 때
+export const wakeUntil = (wrongAt, until, now) => Math.min(until, Math.max(now, wrongAt + WAKE_READ))
+// TV — 지금 깨울 친구들. down: Map(학생 id → 쉬는 시간이 끝나는 때)
+export const wakeTargets = (down, now) => [...down.entries()].filter(([, until]) => until - now >= WAKE_WORTH).map(([id]) => id)
 // 못 막았을 때 — 돌려주는 것: { life 남은 생명, wipe 생명이 0이 되어 다시 시작했는가, heal 보스가 이번에 되찾는 체력 }
 // move.drain: 못 막으면 보스가 되찾는 체력(흡혈·자가 수리) — 생명이 줄지 않는 기술에도 있다
 export function failMove(life, boss, dealt, move) {

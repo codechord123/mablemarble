@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { MOVES, LIFE_MAX, LIFE_AFTER_WIPE, EASE_FIRST, nextEase, healNeed, GROG_MULT, movePoints, addMovePoints, moveGot, moveSecs, moveNeed, pickMove, moveNo, moveOrder, bossHpNow, failMove, healLife, moveState, addRoleStats, FAMILY_MOVES, moveById, moveGap, moveFamily, MOVE_GAP, RAGE_AT } from '../src/utils/raidMoves.js'
+import { MOVES, LIFE_MAX, LIFE_AFTER_WIPE, EASE_FIRST, nextEase, healNeed, GROG_MULT, movePoints, addMovePoints, moveGot, moveSecs, moveNeed, pickMove, moveNo, moveOrder, bossHpNow, failMove, healLife, moveState, addRoleStats, FAMILY_MOVES, moveById, moveGap, moveFamily, MOVE_GAP, RAGE_AT, bossHurt, COMBO_WINDOW, comboNeed, comboAdd, comboView, DOWN_RUN, WAKE_READ, wakeUntil, wakeTargets } from '../src/utils/raidMoves.js'
 import { BOSS_ROSTER, BOSS_FAMILIES } from '../src/utils/bossRaid.js'
 import { rushAnswer, castSkill, ENERGY_MAX } from '../src/utils/bossRaid.js'
 import { HEROES, ROLES, ROLE_ORDER, roleOf, roleCounts, heroById } from '../src/data/raidHeroes.js'
@@ -255,5 +255,69 @@ describe('보스 갈래마다 다른 기술 · 광폭화', () => {
     expect(s.move.name).toBe('화염 숨결')
     expect(s.casting).toBe(true)
     expect(moveState({ n: 1, kind: 'smash', state: 'cast', t: 20000, w: 1000 }, 1000, 2000).move).toBe(MOVES.smash) // 예전 방
+  })
+})
+
+describe('합동 공격 · 쓰러진 친구 깨우기', () => {
+  it('필요한 사람 수는 지금 싸우는 인원에 맞춘다(25명이면 5명)', () => {
+    expect(comboNeed(25)).toBe(5)
+    expect(comboNeed(26)).toBe(6)
+    expect(comboNeed(40)).toBe(6) // 많아도 6명
+    expect(comboNeed(12)).toBe(3)
+    expect(comboNeed(6)).toBe(2)
+    expect(comboNeed(1)).toBe(2) // 혼자서는 못 한다
+    expect(comboNeed(0)).toBe(2)
+  })
+  it('창 안에 필요한 수만큼 스킬이 모이면 터지고, 추가 피해는 그 스킬들의 절반', () => {
+    let c = null
+    let r = comboAdd(c, { id: 'a', damage: 6 }, 1000, 3)
+    expect(r.fired).toBe(null)
+    expect(comboView(r.combo, 1500, 3)).toEqual({ got: 1, need: 3, left: COMBO_WINDOW - 500 })
+    r = comboAdd(r.combo, { id: 'a', damage: 6 }, 1200, 3) // 같은 친구는 한 번만 센다
+    expect(r.combo.ids).toEqual(['a'])
+    r = comboAdd(r.combo, { id: 'b', damage: 0 }, 3000, 3) // 치유 스킬(피해 없음)도 한 명으로 센다
+    expect(r.fired).toBe(null)
+    r = comboAdd(r.combo, { id: 'c', damage: 9 }, 1000 + COMBO_WINDOW, 3) // 창이 닫히기 직전
+    expect(r.fired).toEqual({ count: 3, ids: ['a', 'b', 'c'], bonus: 8 }) // (6 + 0 + 9) × 0.5 = 7.5 → 8
+    expect(r.combo.done).toBe(true)
+    expect(comboView(r.combo, 1000 + COMBO_WINDOW, 3)).toBe(null)
+    // 터진 뒤의 스킬은 새 창을 연다
+    const n = comboAdd(r.combo, { id: 'd', damage: 4 }, 1000 + COMBO_WINDOW + 10, 3)
+    expect(n.fired).toBe(null)
+    expect(n.combo).toMatchObject({ at: 1000 + COMBO_WINDOW + 10, ids: ['d'], done: false })
+    // 시간이 지나면 창이 닫히고 다시 처음부터
+    const late = comboAdd(comboAdd(null, { id: 'a', damage: 5 }, 0, 2).combo, { id: 'b', damage: 5 }, COMBO_WINDOW + 1, 2)
+    expect(late.fired).toBe(null)
+    expect(late.combo.ids).toEqual(['b'])
+    expect(comboView(late.combo, COMBO_WINDOW + 1 + COMBO_WINDOW + 1, 2)).toBe(null)
+    // 피해 없는 스킬만 모여도 조금은 깎는다(필요한 수 × 2)
+    expect(comboAdd(comboAdd(null, { id: 'a' }, 0, 2).combo, { id: 'b' }, 100, 2).fired.bonus).toBe(4)
+  })
+  it('합동 공격의 추가 피해(xd)는 보스 체력에서 빠지고, 준 피해에 더해진다', () => {
+    const boss = { maxHp: 100, heal: 0, xd: 12 }
+    expect(bossHpNow(boss, 30)).toBe(58)
+    expect(bossHurt(boss, 30)).toBe(42)
+    expect(bossHpNow(boss, 95)).toBe(0)
+    expect(bossHurt(boss, 95)).toBe(100) // 최대 체력을 넘지 않는다
+    expect(bossHurt({ maxHp: 100, heal: 20, xd: 5 }, 130)).toBe(120)
+    expect(bossHpNow({ maxHp: 100 }, 30)).toBe(70) // 예전 방(xd 없음)
+    expect(bossHurt({ maxHp: 100 }, 30)).toBe(30)
+    expect(bossHurt(null, 5)).toBe(0)
+    // 못 막아서 되찾는 체력은 합동 공격으로 깎은 것까지 친다
+    expect(failMove(1, boss, 30, MOVES.smash).heal).toBe(20)
+    expect(failMove(1, { maxHp: 100, xd: 12 }, 3, MOVES.smash).heal).toBe(15)
+  })
+  it('깨우기: 풀이를 읽을 시간은 남기고, 조금밖에 안 남은 친구는 깨우지 않는다', () => {
+    expect(DOWN_RUN).toBe(2)
+    // 8초 쉬는 친구를 틀린 지 1초 만에 깨우면 → 틀린 뒤 4초까지만 쉰다
+    expect(wakeUntil(10000, 18000, 11000)).toBe(10000 + WAKE_READ)
+    // 틀린 지 6초 뒤에 깨우면 → 바로 풀린다
+    expect(wakeUntil(10000, 18000, 16000)).toBe(16000)
+    // 이미 끝났거나 원래 짧으면 늘어나지 않는다
+    expect(wakeUntil(10000, 14000, 11000)).toBe(14000)
+    expect(wakeUntil(10000, 12000, 15000)).toBe(12000)
+    const down = new Map([['a', 9000], ['b', 5200], ['c', 4000], ['d', 20000]])
+    expect(wakeTargets(down, 4000)).toEqual(['a', 'd']) // b는 1.2초, c는 0초 남았다
+    expect(wakeTargets(new Map(), 4000)).toEqual([])
   })
 })

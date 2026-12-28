@@ -15,7 +15,7 @@ export const ROLES = {
   tank: { id: 'tank', name: '방어', ico: 'shield', color: '#38bdf8', job: '보스의 큰 공격을 방패로 막아요' },
   dps: { id: 'dps', name: '공격', ico: 'sword', color: '#fb7185', job: '보스가 비틀거릴 때 스킬 피해가 3배예요' },
   magic: { id: 'magic', name: '마법', ico: 'staff', color: '#c084fc', job: '보스가 외우는 주문을 끊어요' },
-  heal: { id: 'heal', name: '치유', ico: 'heart', color: '#34d399', job: '스킬로 공격대의 생명을 채워요' },
+  heal: { id: 'heal', name: '치유', ico: 'heart', color: '#34d399', job: '스킬로 공격대의 생명을 채우고, 쓰러진 친구를 깨워요' },
 }
 export const ROLE_ORDER = ['tank', 'dps', 'magic', 'heal']
 export const HEROES = [

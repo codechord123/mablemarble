@@ -972,6 +972,16 @@ body {
 /* 우리 반 용사 한 칸 — 얼굴 그림과 이름표 */
 .rk-tile { position: relative; border-radius: 0.8rem; padding: 0.3rem 0.2rem 0.25rem; text-align: center; background: linear-gradient(180deg, rgba(58, 48, 118, 0.92), rgba(24, 19, 56, 0.95)); border: 1px solid rgba(150, 134, 240, 0.5); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), inset 0 -3px 0 var(--c, #6d5fd0), 0 3px 0 #090617; transition: opacity 0.2s ease, filter 0.2s ease; }
 .rk-tile-dim { opacity: 0.5; filter: saturate(0.5); }
+/* 연달아 틀려 오래 쉬는 친구 — 치유 역할의 스킬이 깨운다 */
+.rk-tile-down .rk-face { filter: grayscale(0.9) brightness(0.7); transform: rotate(-14deg) translateY(2px); transition: transform 0.3s, filter 0.3s; }
+.rk-tile-zz { position: absolute; left: 1px; top: -2px; font-size: 0.85rem; line-height: 1; animation: rk-zz 1.6s ease-in-out infinite; }
+@keyframes rk-zz { 0%, 100% { transform: translateY(0); opacity: 0.9; } 50% { transform: translateY(-3px); opacity: 0.5; } }
+/* 합동 공격 — 스킬이 모이는 중 / 터졌다 */
+.rk-combo { position: relative; display: inline-flex; align-items: center; gap: 0.4rem; overflow: hidden; border-radius: 9999px; padding: 0.3rem 1rem 0.45rem; font-weight: 900; color: #e0f2fe; background: rgba(8, 47, 73, 0.88); box-shadow: 0 0 0 2px rgba(125, 211, 252, 0.7), 0 0 18px rgba(56, 189, 248, 0.55); white-space: nowrap; }
+.rk-combo b { color: #fde047; }
+.rk-combo-bar { position: absolute; inset: auto 0 0 0; height: 4px; background: rgba(255, 255, 255, 0.12); }
+.rk-combo-bar i { display: block; height: 100%; background: linear-gradient(90deg, #38bdf8, #fde047); transition: width 0.5s linear; }
+.rk-combo-hit { padding: 0.45rem 1.3rem; background: linear-gradient(90deg, #0369a1, #7c3aed); box-shadow: 0 0 0 2px #fde047, 0 0 28px rgba(125, 211, 252, 0.9); color: #fff; }
 .rk-face { display: inline-grid; place-items: end center; overflow: hidden; border-radius: 9999px; background: radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--c, #6d5fd0) 70%, #fff 0%), color-mix(in srgb, var(--c, #6d5fd0) 35%, #0b0818)); border: 2px solid color-mix(in srgb, var(--c, #6d5fd0) 60%, #fff); box-shadow: 0 2px 0 rgba(0, 0, 0, 0.5), inset 0 -4px 8px rgba(0, 0, 0, 0.35); line-height: 0; vertical-align: middle; }
 .rk-tile-arm { position: absolute; right: 8%; top: 34%; line-height: 0; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.7)); }
 .rk-tile-ready { position: absolute; right: 3px; top: 2px; line-height: 0; animation: raid-float 1s ease-in-out infinite; }

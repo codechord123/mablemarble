@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { cheer, burstAt, shake } from '../../utils/fx.js'
 import { useHideSoundToggle, SoundMini } from '../ui/MuteToggle.jsx'
-import { nextRushBoss, rushLeft, rushDealt, rankRush, rushAccuracy, rushGrade, rushSpeed, bossLine, rushTaunt, mostMissed, ENERGY_MAX, RUSH_TOTAL } from '../../utils/bossRaid.js'
-import { LIFE_MAX, EASE_FIRST, MOVE_FIRST, MOVE_TAIL, moveGap, moveFamily, moveById, moveGot, moveSecs, moveNeed, nextEase, pickMove, moveNo, moveOrder, bossHpNow, failMove, healLife, healNeed } from '../../utils/raidMoves.js'
+import { nextRushBoss, rushLeft, rushDealt, rankRush, rushAccuracy, rushGrade, rushSpeed, bossLine, rushTaunt, mostMissed, stunMs, ENERGY_MAX, RUSH_TOTAL } from '../../utils/bossRaid.js'
+import { LIFE_MAX, EASE_FIRST, MOVE_FIRST, MOVE_TAIL, COMBO_WINDOW, DOWN_RUN, comboNeed, comboAdd, comboView, wakeTargets, bossHurt, moveGap, moveFamily, moveById, moveGot, moveSecs, moveNeed, nextEase, pickMove, moveNo, moveOrder, bossHpNow, failMove, healLife, healNeed } from '../../utils/raidMoves.js'
 import { updateRaid, subscribeRaid, subscribePlayers, kickPlayer, saveRoom, HOST_KEY } from '../../raid/raidStore.js'
 import { heroOf, roleOf, roleCounts, ROLES } from '../../data/raidHeroes.js'
 import { lootSummary } from '../../utils/raidArms.js'
@@ -49,12 +49,18 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack 
   const bossEl = useRef(null)
   const stageEl = useRef(null)
   const tiles = useRef({})
-  const seen = useRef({ boss: -1, seeded: false, map: new Map(), used: new Map(), arms: new Map(), tried: new Map(), touch: new Map(), mvN: 0, mvc: new Map() }) // 학생마다 이미 화면에 보여 준 피해 · 스킬 쓴 횟수 · 들고 있는 무기 · 푼 문제 수와 마지막으로 푼 때 · 이번 기술에 보탠 점수
+  const seen = useRef({ boss: -1, seeded: false, map: new Map(), used: new Map(), arms: new Map(), tried: new Map(), touch: new Map(), mvN: 0, mvc: new Map(), wrong: new Map(), down: new Map() }) // 학생마다 이미 화면에 보여 준 피해 · 스킬 쓴 횟수 · 들고 있는 무기 · 푼 문제 수와 마지막으로 푼 때 · 이번 기술에 보탠 점수
   const moveEl = useRef(null)
   const lifeRef = useRef(LIFE_MAX) // 지금 생명 — 방 소식보다 먼저, 내가 적은 값을 바로 반영한다
   const healGot = useRef(0) // 생명 1칸을 채우려고 모인 치유 스킬 수(TV만 센다 — 방 문서에는 생명이 찰 때만 적는다)
   const [healing, setHealing] = useState(null) // 화면에 보일 치유 진행 { got, need }
   const lastMove = useRef(0)
+  const combo = useRef(null) // 합동 공격 — 지금 열려 있는 창(스킬이 모이는 중)
+  const extra = useRef({ boss: -1, xd: 0, n: 0 }) // 이 보스에게 합동 공격으로 준 추가 피해와 횟수 — 방 소식보다 먼저, 내가 적은 값을 바로 쓴다
+  const cbNo = useRef(0)
+  const wkNo = useRef(0)
+  const lastWake = useRef(0)
+  const [comboHit, setComboHit] = useState(null) // 방금 터진 합동 공격 { key, count, bonus }
   const writing = useRef(false)
   const lastTick = useRef(0)
   const sentHp = useRef(null)
@@ -154,6 +160,7 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack 
     const fresh = !s.seeded
     if (list.length) s.seeded = true
     let n = 0
+    const casts = [] // 이번 소식에 스킬을 쓴 친구들 — 합동 공격을 센다
     for (const p of list) {
       const cur = p.bd?.[String(boss.index)] || 0
       const prev = s.map.has(p.id) ? s.map.get(p.id) : fresh ? cur : 0
@@ -161,6 +168,11 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack 
       const u = p.u || 0
       const cast = s.used.has(p.id) && u > s.used.get(p.id)
       s.used.set(p.id, u)
+      // 연달아 틀려 오래 쉬는 친구(쓰러진 친구) — 치유 역할의 스킬이 깨운다. 소식이 조금 늦게 오므로 끝나는 때를 조금 당겨 잡는다
+      const w = p.w || 0
+      if (s.wrong.has(p.id) && w > s.wrong.get(p.id) && w >= DOWN_RUN) s.down.set(p.id, Date.now() + stunMs(w) - 1000)
+      else if (w === 0) s.down.delete(p.id)
+      s.wrong.set(p.id, w)
       // 방금 문제를 풀었다 — 지금 싸우는 인원을 셀 때 쓴다
       if (s.tried.get(p.id) !== (p.t || 0)) {
         if (s.tried.has(p.id)) s.touch.set(p.id, Date.now())
@@ -171,9 +183,14 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack 
       const had = s.arms.get(p.id)
       s.arms.set(p.id, arm?.tier || 0)
       if (had !== undefined && (arm?.tier || 0) > had && (p.t || 0) > 0) showArm(p, arm)
-      if (cast && fighting) showSkill(p, cur - prev, roleOf(heroOf(p)).id === 'heal' ? healNow() : null)
+      if (cast && fighting) {
+        const healer = roleOf(heroOf(p)).id === 'heal'
+        showSkill(p, cur - prev, healer ? healNow() : null, healer ? wakeNow(p) : null)
+        casts.push({ id: p.id, damage: cur - prev })
+      }
       if (cur > prev && fighting) attack(p, cur - prev, n++, cast)
     }
+    if (casts.length) comboCasts(casts)
     // 보스의 기술을 막는 데 보탠 점수 — 그 친구 자리에서 게이지로 날아간다
     const mvNow = raidRef.current?.mv
     if (mvNow?.n !== s.mvN) {
@@ -225,11 +242,70 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack 
     popText(tile, `+${pts}`, { size: pts >= 3 ? 30 : 22, rise: 40, color: move.color, duration: 800 })
     flyEmoji(tile, moveEl.current, '✦', { size: pts >= 3 ? 30 : 20, duration: 420, delay: i * 50, fly: 'aim' })
   }
-  // 스킬을 쓴 친구 — 이름과 스킬을 띄우고, 그 친구 자리가 빛난다. healed: 치유로 생명이 찼다
-  function showSkill(p, damage, healed = null) {
+  // ─── 합동 공격 ─── 몇 초 안에 스킬이 여럿 모이면 보스가 추가 피해를 입는다(필요한 수는 지금 싸우는 인원에 맞춘다)
+  function comboCasts(casts) {
+    const r = raidRef.current
+    if (r?.phase !== 'fight' || !r.boss) return
+    const need = comboNeed(activeNow(listRef.current).length)
+    for (const c of casts) {
+      const out = comboAdd(combo.current, c, Date.now(), need)
+      combo.current = out.combo
+      if (out.fired) fireCombo(out.fired)
+    }
+  }
+  // 지금 보스에 내가 적어 둔 추가 피해를 얹는다(방 소식이 돌아오기 전에도 체력이 맞게)
+  const withExtra = (b) => (b && extra.current.boss === b.index && extra.current.xd > (b.xd || 0) ? { ...b, xd: extra.current.xd } : b)
+  function fireCombo(f) {
+    const r = raidRef.current
+    const b = withExtra(r.boss)
+    const had = extra.current.boss === b.index ? extra.current.n : 0
+    extra.current = { boss: b.index, xd: (b.xd || 0) + f.bonus, n: Math.max(had, b.cbn || 0) + 1 }
+    cbNo.current = Math.max(cbNo.current, r.cb?.n || 0) + 1
+    const key = cbNo.current
+    const hpNow = bossHpNow(withExtra(r.boss), rushDealt(listRef.current, b.index))
+    // 학생 기기에도 알린다(방 문서를 한 번 고친다) — 체력도 함께 적어 바로 줄어 보이게
+    updateRaid(code, { 'boss.xd': extra.current.xd, 'boss.cbn': extra.current.n, 'boss.hp': hpNow, cb: { n: key, c: f.count, d: f.bonus, b: b.index, ids: f.ids } }).catch(() => {})
+    setComboHit({ key, count: f.count, bonus: f.bonus })
+    setTimeout(() => setComboHit((c) => (c?.key === key ? null : c)), 3200)
+    raidSfx.crit()
+    flashScreen('rgba(125, 211, 252, 0.45)', 500)
+    shake(stageEl.current, { px: 10, duration: 500 })
+    hitBoss3d(true, '#7dd3fc')
+    setHitKey((k) => k + 1)
+    setHitAt(Date.now())
+    popText(bossEl.current, `−${f.bonus}`, { size: 84, color: '#7dd3fc', rise: 150 })
+    for (const id of f.ids) if (tiles.current[id]) spark(tiles.current[id], { size: 130, color: '#7dd3fc' })
+  }
+  // ─── 쓰러진 친구 깨우기 ─── 치유 역할이 스킬을 쓰면, 연달아 틀려 오래 쉬는 친구들이 깨어난다.
+  // 깨울 친구가 있을 때만 방 문서를 고친다(학생 기기에 알리려고). 돌려주는 것: { n, names } 또는 null
+  function wakeNow(p) {
+    const t = Date.now()
+    const s = seen.current
+    if (t - lastWake.current < 2500) return null
+    const ids = wakeTargets(s.down, t).filter((id) => id !== p.id)
+    if (!ids.length) return null
+    lastWake.current = t
+    for (const id of ids) s.down.delete(id)
+    wkNo.current = Math.max(wkNo.current, raidRef.current?.wk?.n || 0) + 1
+    updateRaid(code, { wk: { n: wkNo.current, by: p.id, name: p.name, ids } }).catch(() => {})
+    const names = []
+    for (const id of ids) {
+      const who = listRef.current.find((x) => x.id === id)
+      if (who) names.push(who.name)
+      const tile = tiles.current[id]
+      if (tile) {
+        spark(tile, { size: 120, color: '#34d399' })
+        popText(tile, '깨어났다!', { size: 20, rise: 40, color: '#6ee7b7' })
+      }
+    }
+    raidSfx.heal()
+    return { n: ids.length, names }
+  }
+  // 스킬을 쓴 친구 — 이름과 스킬을 띄우고, 그 친구 자리가 빛난다. healed: 치유로 생명이 찼다 · woke: 쓰러진 친구를 깨웠다
+  function showSkill(p, damage, healed = null, woke = null) {
     const h = heroOf(p)
     const id = `${p.id}:${p.u}`
-    setFeed((f) => [...f.filter((x) => x.id !== id).slice(-2), { id, p, h, damage, healed }])
+    setFeed((f) => [...f.filter((x) => x.id !== id).slice(-2), { id, p, h, damage, healed, woke }])
     setTimeout(() => setFeed((f) => f.filter((x) => x.id !== id)), 3600)
     const tile = tiles.current[p.id]
     if (tile) {
@@ -277,8 +353,9 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack 
     const secs = r.fightSecs || 180
     const players = listRef.current
     const dealtNow = rushDealt(players, r.boss.index)
-    const hpNow = bossHpNow(r.boss, dealtNow)
-    const hurt = Math.min(dealtNow, r.boss.maxHp + (r.boss.heal || 0)) // 이 보스에게 실제로 들어간 피해(보스가 되찾은 체력을 다시 깎은 것까지)
+    const bossNow = withExtra(r.boss)
+    const hpNow = bossHpNow(bossNow, dealtNow)
+    const hurt = bossHurt(bossNow, dealtNow) // 이 보스에게 실제로 들어간 피해(보스가 되찾은 체력을 다시 깎은 것, 합동 공격의 추가 피해까지)
     if (hpNow <= 0 || elapsed >= secs + LATE_GRACE / 1000) {
       const b = r.boss
       const defeated = hpNow <= 0
@@ -286,13 +363,13 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack 
       const log = [...(r.bossLog || [])]
       if (log.length <= b.index) {
         // 걸린 시간·준 피해·인원은 다음 보스의 체력을 정할 때 쓴다
-        log.push({ name: b.name, emoji: b.emoji || '', art: b.art || null, defeated, final: !!b.final, usedSecs: defeated ? Math.min(secs, Math.max(1, Math.round(elapsed))) : secs, dealt: hurt, players: players.length })
+        log.push({ name: b.name, emoji: b.emoji || '', art: b.art || null, defeated, final: !!b.final, usedSecs: defeated ? Math.min(secs, Math.max(1, Math.round(elapsed))) : secs, dealt: hurt, players: players.length, cb: bossNow.cbn || 0 })
       }
       writing.current = true
       updateRaid(code, {
         phase: 'clear', 'boss.hp': hpNow, left: 0, bossLog: log,
         // more: 다음 보스가 또 나오는지 — 학생 기기의 상점 안내에 쓴다
-        stats: { more: !!nextRushBoss({ bosses, log, total, players: players.length, pool: questions }), defeated, escaped: !defeated, dealt: hurt, hpAfter: hpNow, players: players.length, top, usedSecs: Math.min(secs, Math.round(elapsed)) },
+        stats: { more: !!nextRushBoss({ bosses, log, total, players: players.length, pool: questions }), defeated, escaped: !defeated, dealt: hurt, hpAfter: hpNow, players: players.length, top, usedSecs: Math.min(secs, Math.round(elapsed)), combos: bossNow.cbn || 0 },
       })
         .catch(() => {}) // 못 적었으면 다음 번에 다시 한다
         .finally(() => {
@@ -306,7 +383,8 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack 
       lastTick.current = t
       sentHp.current = data['boss.hp'] ?? hpNow
       writing.current = true
-      updateRaid(code, { 'boss.hp': hpNow, left: leftNow, ...data })
+      // 합동 공격의 추가 피해를 못 적은 적이 있으면 이때 함께 적는다
+      updateRaid(code, { 'boss.hp': hpNow, left: leftNow, ...(bossNow !== r.boss ? { 'boss.xd': bossNow.xd, 'boss.cbn': extra.current.n } : {}), ...data })
         .catch(() => {})
         .finally(() => {
           writing.current = false
@@ -319,7 +397,7 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack 
       const got = moveGot(players, mv.n)
       if (got >= mv.need) return put({ mv: { ...mv, state: 'ok', got, t: move.grog * 1000, w: t }, mvE: nextEase(r.mvE, true) }) // 막았다 — 보스가 비틀거린다. 다음 게이지는 조금 크게
       if (t >= mv.w + mv.t + MOVE_GRACE) {
-        const f = failMove(lifeRef.current, r.boss, dealtNow, move)
+        const f = failMove(lifeRef.current, bossNow, dealtNow, move)
         lifeRef.current = f.life
         return put({ mv: { ...mv, state: 'fail', got, t: 0, w: t, wipe: f.wipe }, mvE: nextEase(r.mvE, false), life: f.life, ...(f.heal ? { 'boss.heal': (r.boss.heal || 0) + f.heal, 'boss.hp': hpNow + f.heal } : {}) })
       }
@@ -462,7 +540,7 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack 
 
   async function finishNow() {
     const players = listRef.current
-    const ranking = rankRush(players).slice(0, 100).map((p) => ({ id: p.id, name: p.name, avatar: p.avatar || '', hero: p.hero || null, score: p.score, best: p.best, right: p.right, tried: p.tried, skills: p.skills, rank: p.rank, role: roleOf(heroOf(p)).id, mh: p.mh, mk: p.mk, gd: p.gd }))
+    const ranking = rankRush(players).slice(0, 100).map((p) => ({ id: p.id, name: p.name, avatar: p.avatar || '', hero: p.hero || null, score: p.score, best: p.best, right: p.right, tried: p.tried, skills: p.skills, rank: p.rank, role: roleOf(heroOf(p)).id, mh: p.mh, mk: p.mk, gd: p.gd, wu: p.wu }))
     const log = raidRef.current?.bossLog || []
     const { right, accuracy, tried } = rushAccuracy(players)
     await updateRaid(code, {
@@ -536,6 +614,7 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack 
 
   const clear = phase === 'clear'
   const bossState = clear && st ? (st.defeated ? 'down' : 'away') : fighting && Date.now() - hitAt < 650 ? 'hit' : frac <= 0.3 ? 'rage' : 'idle'
+  const combing = fighting ? comboView(combo.current, now, comboNeed(activeNow(list, now).length)) : null // 합동 공격이 모이는 중
   const cols = list.length > 30 ? 'grid-cols-7' : list.length > 20 ? 'grid-cols-6' : 'grid-cols-5'
   const waiting = fighting && left <= 0
   const downed = (raid.bossLog || []).filter((b) => b.defeated).length
@@ -607,6 +686,19 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack 
                     <MoveBanner view={view} big />
                   </div>
                 )}
+                {/* 합동 공격 — 스킬이 모이는 중이면 몇 명 남았는지, 터지면 크게 */}
+                {fighting && (comboHit || combing) && (
+                  <div className="pointer-events-none absolute inset-x-0 bottom-1 z-10 flex justify-center">
+                    {comboHit ? (
+                      <div key={comboHit.key} className="rk-combo rk-combo-hit raid-stamp text-xl sm:text-3xl" data-testid="raid-combo-hit">⚡ 합동 공격! {comboHit.count}명이 함께 <b>−{comboHit.bonus}</b></div>
+                    ) : (
+                      <div className="rk-combo text-base sm:text-xl" data-testid="raid-combo" data-got={combing.got} data-need={combing.need}>
+                        ⚡ 합동 공격 <b>{combing.got}/{combing.need}</b> · {combing.need - combing.got}명만 더 스킬!
+                        <span className="rk-combo-bar"><i style={{ width: `${Math.round((combing.left / COMBO_WINDOW) * 100)}%` }} /></span>
+                      </div>
+                    )}
+                  </div>
+                )}
                 {/* 상점이 열린 동안에는 산 무기 알림을 쓰러진 보스 자리 위에 띄운다 — 오른쪽은 학생이 많으면 자리가 모자란다 */}
                 {clear && <div className="absolute inset-x-0 bottom-0 z-10 space-y-1 text-left"><Feed feed={feed} /></div>}
                 {/* 공격이 날아와 닿는 자리. 3D일 때는 크기만 있는 빈 칸 */}
@@ -623,7 +715,7 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack 
               {clear && st?.escaped && <div className="raid-stamp rk-display relative z-[2] mb-2 text-3xl text-white/75 sm:text-5xl">도망갔어요…</div>}
               <HpBar hp={hp} maxHp={boss.maxHp} className="h-10 w-full text-xl sm:h-14 sm:text-2xl" />
               <p className="mt-2 text-base font-bold text-white/70 sm:text-xl">
-                {waiting ? '⏱ 시간 끝! 마지막 공격을 세는 중…' : fighting ? `우리 반이 맞힌 문제 ${list.reduce((n, p) => n + (p.s || 0), 0)}개 · 준 피해 ${Math.max(0, Math.min(dealt, boss.maxHp + (boss.heal || 0)) - pending)}` : clear && st ? `준 피해 ${st.dealt} · 걸린 시간 ${mmss(st.usedSecs || 0)}` : '곧 시작해요'}
+                {waiting ? '⏱ 시간 끝! 마지막 공격을 세는 중…' : fighting ? `우리 반이 맞힌 문제 ${list.reduce((n, p) => n + (p.s || 0), 0)}개 · 준 피해 ${Math.max(0, bossHurt(boss, dealt) - pending)}` : clear && st ? `준 피해 ${st.dealt} · 걸린 시간 ${mmss(st.usedSecs || 0)}` : '곧 시작해요'}
               </p>
             </section>
 
@@ -645,6 +737,7 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack 
                       role
                       call={view?.phase === 'cast' && roleOf(heroOf(p)).id === view.move.role}
                       loot={loot ? loot.by[p.id] ?? null : null}
+                      down={fighting && (seen.current.down.get(p.id) || 0) > now}
                       ready={fighting && (p.e || 0) >= ENERGY_MAX}
                       value={d > 0 ? <>{medals[p.id] ? <Medal rank={medals[p.id]} /> : <Ico name="sword" scale={1} />} {d}</> : null}
                       innerRef={(el) => {
@@ -721,10 +814,10 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack 
 
 // 스킬·새 무기 알림
 function Feed({ feed }) {
-  return feed.map(({ id, p, h, damage, arm, healed }) => (
+  return feed.map(({ id, p, h, damage, arm, healed, woke }) => (
     <p key={id} className="raid-pop flex items-center gap-2 truncate rounded-full px-4 py-1 text-base font-black text-white sm:text-xl" style={{ background: `linear-gradient(90deg, ${h.color}cc, ${h.color}22)` }} data-testid="raid-skill-feed">
       <HeroArt p={p} scale={1.5} /> <span className="truncate">{p.name}</span>{' '}
-      {arm ? <b className="text-amber-200"><WeaponArt w={arm} scale={1.4} /> {withEul(arm.name)} 샀어요!</b> : <b className="text-amber-200">{h.special}!</b>} {damage > 0 && <span>−{damage}</span>} {healed && <b className="text-emerald-200" data-testid="raid-healed" data-up={healed.up ? 1 : 0}><Ico name="heart" /> {healed.up ? '생명 +1' : `치유 ${healed.got}/${healed.need}`}</b>}
+      {arm ? <b className="text-amber-200"><WeaponArt w={arm} scale={1.4} /> {withEul(arm.name)} 샀어요!</b> : <b className="text-amber-200">{h.special}!</b>} {damage > 0 && <span>−{damage}</span>} {healed && <b className="text-emerald-200" data-testid="raid-healed" data-up={healed.up ? 1 : 0}><Ico name="heart" /> {healed.up ? '생명 +1' : `치유 ${healed.got}/${healed.need}`}</b>} {woke && <b className="text-emerald-200" data-testid="raid-woke" data-n={woke.n}>· {woke.names.slice(0, 2).join(', ')}{woke.n > 2 ? ` 외 ${woke.n - 2}명` : ''} 깨웠어요!</b>}
     </p>
   ))
 }

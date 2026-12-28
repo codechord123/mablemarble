@@ -6,7 +6,7 @@ import { shakeEl, popEl } from '../../utils/juice.js'
 import { isCorrect } from '../../utils/questionPicker.js'
 import { useHideSoundToggle, SoundMini } from '../ui/MuteToggle.jsx'
 import { rushNext, rushAnswer, castSkill, answerText, stunMs, readLockMs, ENERGY_MAX } from '../../utils/bossRaid.js'
-import { LIFE_MAX, GROG_MULT, GROG_SKILL, moveState, movePoints, addMovePoints, addRoleStats } from '../../utils/raidMoves.js'
+import { LIFE_MAX, GROG_MULT, GROG_SKILL, moveState, movePoints, addMovePoints, addRoleStats, wakeUntil } from '../../utils/raidMoves.js'
 import { subscribeRaid, saveProgress, isGone, timed } from '../../raid/raidStore.js'
 import { heroOf, roleOf } from '../../data/raidHeroes.js'
 import { flyEmoji, popText, spark, flashScreen, buzz } from '../../raid/raidFx.js'
@@ -107,6 +107,9 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
   const [note, setNote] = useState('') // 오답 노트에 저장했는지
   const [saveState, setSaveState] = useState('') // '' | 'slow'
   const [restUntil] = useState(() => Number(saved()?.stunUntil) || 0) // 틀리고 쉬는 중에 새로고침했으면 남은 만큼 마저 쉰다
+  const [comboHit, setComboHit] = useState(null) // 방금 터진 합동 공격 { key, count, bonus, mine }
+  const resultRef = useRef(null)
+  resultRef.current = result
   const sync = useRef({ at: Date.now(), left: 0 })
   const statsRef = useRef(stats)
   statsRef.current = stats
@@ -299,6 +302,60 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
     return r
   }
 
+  // ─── 합동 공격 ─── 여러 명이 같은 때 스킬을 쓰면 TV가 방 문서에 알린다(처음 받은 소식은 지나간 일이라 넘긴다)
+  const cbN = raid?.cb?.n || 0
+  const cbSeen = useRef(null)
+  useEffect(() => {
+    const first = cbSeen.current === null
+    const was = cbSeen.current
+    cbSeen.current = cbN
+    if (first || !cbN || cbN === was || !fighting) return
+    const cb = raid.cb
+    if (cb.b !== boss?.index) return
+    setLocalHp(null) // 보스 체력이 한꺼번에 깎였다 — 방 소식을 따른다
+    setComboHit({ key: cbN, count: cb.c, bonus: cb.d, mine: (cb.ids || []).includes(pid) })
+    raidSfx.crit()
+    flashScreen('rgba(125, 211, 252, 0.4)', 450)
+    hitBoss3d(true, '#7dd3fc')
+    setHitKey((k) => k + 1)
+    popText(bossEl.current, `−${cb.d}`, { size: 56, rise: 80, color: '#7dd3fc' })
+    buzz(90)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cbN])
+  useEffect(() => {
+    if (!comboHit) return
+    const t = setTimeout(() => setComboHit(null), 3000)
+    return () => clearTimeout(t)
+  }, [comboHit])
+  // ─── 쓰러진 친구 깨우기 ─── 치유 역할의 스킬이, 연달아 틀려 오래 쉬는 친구를 깨운다(풀이를 읽을 시간은 남긴다)
+  const wkN = raid?.wk?.n || 0
+  const wkSeen = useRef(null)
+  useEffect(() => {
+    const first = wkSeen.current === null
+    const was = wkSeen.current
+    wkSeen.current = wkN
+    if (first || !wkN || wkN === was) return
+    const wk = raid.wk
+    const ids = wk.ids || []
+    if (wk.by === pid) {
+      // 내가 깨웠다 — 끝난 뒤 치유 역할 시상에 쓴다(wu: 깨운 친구 수)
+      commit({ ...statsRef.current, wu: (statsRef.current.wu || 0) + ids.length }, stunSaved())
+      popText(cardEl.current, `친구 ${ids.length}명을 깨웠어요!`, { size: 26, rise: 50, color: '#6ee7b7', duration: 1600 })
+      return
+    }
+    const r = resultRef.current
+    if (!ids.includes(pid) || !r || r.ok || !r.at) return
+    const until = wakeUntil(r.at, r.until, Date.now())
+    if (until >= r.until) return
+    setResult({ ...r, until, woke: wk.name || '친구' })
+    // 연달아 틀린 수도 처음으로 — 다음에 틀려도 짧게 쉰다
+    commit({ ...statsRef.current, w: 0 }, until)
+    raidSfx.heal()
+    flashScreen('rgba(52, 211, 153, 0.35)', 450)
+    buzz(60)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wkN])
+
   // ─── 문제 차례 ───
   const bossIndex = boss?.index ?? -1
   // 새 보스가 나오면 체력을 새로 재고, 답한 문제가 떠 있었으면 다음 문제로
@@ -308,10 +365,10 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
     if (answered.current) next()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bossIndex])
-  // 보스가 체력을 되찾았다(공격대 생명이 0이 되었다) — 내가 어림한 체력을 버리고 방 소식을 따른다
+  // 보스가 체력을 되찾았다(공격대 생명이 0이 되었다) — 내가 어림한 체력을 버리고 방 소식을 따른다. 합동 공격으로 더 깎였을 때도
   useEffect(() => {
     setLocalHp(null)
-  }, [boss?.heal])
+  }, [boss?.heal, boss?.xd])
   // 싸움이 시작되는 순간부터 읽는 시간을 잰다
   useEffect(() => {
     if (fighting) setCur((c) => ({ ...c, at: Date.now() }))
@@ -366,7 +423,7 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
       if (r.stats.e >= ENERGY_MAX && (was.e || 0) < ENERGY_MAX) setTimeout(() => raidSfx.ready(), 350)
       strike(r.damage, big)
     } else {
-      setResult({ ok, damage: 0, power: 0, kept: r.kept, until: Date.now() + stunMs(r.stats.w) })
+      setResult({ ok, damage: 0, power: 0, kept: r.kept, at: Date.now(), until: Date.now() + stunMs(r.stats.w) })
       raidSfx.wrong()
       shakeEl(cardEl.current)
       buzz(80)
@@ -448,7 +505,7 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
   const lootGot = phase === 'clear' && st?.defeated ? stats.lt?.[String(bossIndex)] : null
   const lootHere = lootGot != null ? LOOT.map((l, tier) => ({ ...l, tier })).find((l) => l.pts === lootGot) || null : null
   // 지금 스킬을 쓰면 좋은 때를 알려 준다
-  const skillHint = view?.phase === 'cast' && role.id === view.move.role ? `지금 쓰면 ${view.move.unit} +${movePoints(role.id, view.move, true)}!` : view?.phase === 'grog' ? `지금 쓰면 피해 ${role.id === 'dps' ? GROG_SKILL : GROG_MULT}배!` : role.id === 'heal' && life < LIFE_MAX ? '지금 쓰면 생명이 차요!' : ''
+  const skillHint = view?.phase === 'cast' && role.id === view.move.role ? `지금 쓰면 ${view.move.unit} +${movePoints(role.id, view.move, true)}!` : view?.phase === 'grog' ? `지금 쓰면 피해 ${role.id === 'dps' ? GROG_SKILL : GROG_MULT}배!` : role.id === 'heal' && life < LIFE_MAX ? '지금 쓰면 생명이 차요!' : ready ? '친구와 같이 쓰면 합동 공격!' : ''
   const banner = view ? <MoveBanner view={view} mine={role.id} my={myHelp} /> : null
   const skillBar = <SkillBar hero={hero} stats={stats} ready={ready} disabled={!open || hpShown <= 0} onUse={castNow} wide={wide} hint={skillHint} />
   const shop = (note = '') => <WeaponShop hero={hero} arms={arms} state={wallet.state} guest={!me} onBuy={buy} onReload={() => loadWallet(me).catch(() => {})} note={note} />
@@ -475,6 +532,14 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
       {err && <p className="mx-4 rounded-xl bg-rose-500/25 px-3 py-2 text-sm font-bold text-rose-100">{err}</p>}
       {saveState === 'slow' && <p className="mx-4 rounded-xl bg-white/10 px-3 py-1.5 text-center text-xs font-bold text-white/70">📡 인터넷이 느려요. 기록은 곧 다시 보내요 — 계속 풀어도 돼요</p>}
       {cutin && !wide && <CutIn key={cutin.key} hero={hero} self={self} mult={cutin.mult} className="fixed inset-x-0 top-14" />}
+      {comboHit && fighting && (
+        <div className={`pointer-events-none fixed inset-x-0 z-40 flex justify-center px-3 ${wide ? 'top-20' : 'top-28'}`}>
+          <div key={comboHit.key} className={`rk-combo rk-combo-hit raid-stamp ${wide ? 'text-2xl' : 'text-lg'}`} data-testid="raid-combo-hit" data-mine={comboHit.mine ? 1 : 0}>
+            ⚡ 합동 공격! {comboHit.count}명이 함께 <b>−{comboHit.bonus}</b>
+            {comboHit.mine && <span className="ml-1.5 text-amber-200">나도 함께했어요!</span>}
+          </div>
+        </div>
+      )}
 
       <main className="flex min-h-0 flex-1 flex-col px-4 pb-6 lg:pb-4">
         {phase === 'lobby' && (
@@ -652,6 +717,7 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
                   {showAnswer && (
                     <div className="mt-3 space-y-2" data-testid="raid-result">
                       <p className="rounded-2xl bg-rose-500/25 px-4 py-2.5 text-center text-xl font-black text-rose-100">❌ 아쉬워요!{result.kept ? ' 심판의 빛이 연속 정답을 지켰어요' : ''}</p>
+                      {result.woke && <p className="raid-pop rounded-2xl bg-emerald-500/30 px-4 py-2 text-center text-lg font-black text-emerald-100" data-testid="raid-woke-me"><Ico name="heart" /> {result.woke}의 치유로 깨어났어요!</p>}
                       <div className="rounded-2xl bg-white px-4 py-3 text-[#1b1440]">
                         <p className="text-center text-lg font-black">
                           정답: <MathText>{answerText(q)}</MathText>
@@ -721,6 +787,7 @@ function HowTo({ hero }) {
       <li><Ico name="gem" /> 맞히면 에너지가 1칸, 3번 연속이면 1칸 더 차요</li>
       <li><Ico name="gem" /> 5칸이 차면 스킬 <b className="text-amber-200">{hero.special}</b>! {hero.skill.text}</li>
       <li><Ico name="skull" /> 보스가 큰 기술을 준비하면 다 같이 맞혀서 막아요. 막으면 피해 {GROG_MULT}배!</li>
+      <li><Ico name="star" /> 친구들과 같은 때에 스킬을 쓰면 <b className="text-sky-200">합동 공격</b>! TV를 보고 맞춰요</li>
       <li><Ico name={roleOf(hero).ico} /> 나는 <b className="text-amber-200">{roleOf(hero).name}</b> 역할 — {roleOf(hero).job}</li>
       <li><Ico name="coin" /> 맞히면 포인트! 보스를 잡고 나면 상점에서 무기를 사요</li>
       <li><Ico name="scroll" /> 틀리면 풀이를 봐요. 그 문제는 조금 뒤에 한 번 더 나와요</li>

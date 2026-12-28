@@ -91,10 +91,15 @@ export const BOSS_ROSTER = [
 export const BOSS_FAMILIES = { slime: '슬라임', bat: '박쥐', dragon: '용', mech: '고대 기계', human: '악당', bone: '해골' }
 export const bossFamily = (art) => BOSS_ROSTER.find((b) => b.art === art)?.family || 'bone'
 // 갈래가 골고루 나오게 pool에서 하나 꺼낸다 — 지금까지 가장 적게 나온 갈래, 같으면 가장 오래전에 나온 갈래에서. seen: 나온 갈래의 차례
-function takeVaried(pool, seen) {
-  const score = (b) => seen.filter((f) => f === b.family).length * 1000 + seen.lastIndexOf(b.family)
-  const best = Math.min(...pool.map(score))
-  const pick = pool.splice(pool.findIndex((b) => score(b) === best), 1)[0]
+// · 해골은 맨 뒤로 — 다른 갈래(슬라임·박쥐·용·고대 기계·악당)가 남아 있는 동안에는 해골을 꺼내지 않는다(아이들이 "보스가 해골밖에 없다"고 했다).
+// · avoid: 바로 옆자리에 놓일 보스의 갈래 — 같은 갈래가 잇달아 나오지 않게 되도록 피한다
+function takeVaried(pool, seen, avoid = []) {
+  const others = pool.filter((b) => b.family !== 'bone')
+  const from = others.length ? others : pool
+  const score = (b) => seen.filter((f) => f === b.family).length * 1000 + (avoid.includes(b.family) ? 1500 : 0) + seen.lastIndexOf(b.family)
+  const best = Math.min(...from.map(score))
+  const pick = from.find((b) => score(b) === best)
+  pool.splice(pool.indexOf(pick), 1)
   seen.push(pick.family)
   return pick
 }
@@ -107,12 +112,16 @@ export function pickBosses(n, seed = 1) {
   const rnd = seededRandom(seed)
   const pools = {}
   for (const t of [1, 2, 3]) pools[t] = shuffled(BOSS_ROSTER.filter((b) => b.tier === t), rnd)
+  const tiers = bossTiers(n)
+  const got = new Array(n).fill(null)
   const seen = []
-  return bossTiers(n).map((t, i) => {
+  // 마지막 보스(군주)부터 고른다 — 고를 수 있는 갈래가 가장 적어서, 나중에 고르면 앞의 보스와 갈래가 겹친다
+  for (const i of [n - 1, ...Array.from({ length: Math.max(0, n - 1) }, (_, k) => k)]) {
+    const t = tiers[i]
     if (!pools[t].length) pools[t] = shuffled(BOSS_ROSTER.filter((b) => b.tier === t), rnd)
-    const b = takeVaried(pools[t], seen)
-    return { art: b.art, name: b.name, emoji: b.emoji, tier: b.tier, final: i === n - 1 }
-  })
+    got[i] = takeVaried(pools[t], seen, [got[i - 1]?.family, got[i + 1]?.family])
+  }
+  return got.map((b, i) => ({ art: b.art, name: b.name, emoji: b.emoji, tier: b.tier, final: i === n - 1 }))
 }
 
 // 문제를 보스에게 나눈다 — 돌려주는 것: [{ name, art, emoji, tier, final, unit, from, to }] (from 이상 to 미만, 빈틈없이 이어진다)
@@ -339,13 +348,21 @@ export function nextRushBoss({ bosses, log = [], total, players, pool }) {
   const who = (final && (fresh.find((b) => b.tier === 3) || bosses.find((b) => b.tier === 3))) || fresh[0] || bosses[index % bosses.length]
   return { index, final, bonus: log.some((b) => b.final), maxHp, name: who.name, art: who.art, emoji: who.emoji, tier: who.tier }
 }
-// 나올 보스의 차례 — 모두 다른 25마리. 문지기 → 강적 → 군주가 되풀이되고, 갈래(해골·용·슬라임…)가 골고루 섞인다.
+// 나올 보스의 차례 — 모두 다른 25마리. 문지기 → 강적 → 군주가 되풀이되고, 갈래(슬라임·박쥐·용·고대 기계·악당)가 골고루 섞인다.
+// 처음 12마리에는 해골이 없다 — 해골은 다른 갈래가 다 나온 뒤에야 나온다(한 판에서 12마리를 넘기는 일은 거의 없다).
 export function planRushBosses(seed = 1) {
   const rnd = seededRandom(seed)
-  const pools = [1, 2, 3].map((t) => shuffled(BOSS_ROSTER.filter((b) => b.tier === t), rnd))
+  const [gate, foe, lord] = [1, 2, 3].map((t) => shuffled(BOSS_ROSTER.filter((b) => b.tier === t), rnd))
   const out = []
   const seen = []
-  while (pools.some((p) => p.length)) for (const p of pools) if (p.length) out.push(takeVaried(p, seen))
+  while (gate.length || foe.length || lord.length) {
+    const before = out[out.length - 1]?.family
+    // 한 바퀴(문지기 → 강적 → 군주)를 고를 때는 군주부터 — 고를 수 있는 갈래가 가장 적다
+    const c = lord.length ? takeVaried(lord, seen) : null
+    const a = gate.length ? takeVaried(gate, seen, [before]) : null
+    const b = foe.length ? takeVaried(foe, seen, [a ? a.family : before, c?.family]) : null
+    for (const x of [a, b, c]) if (x) out.push(x)
+  }
   return out.map(({ name, art, emoji, tier }) => ({ name, art, emoji, tier }))
 }
 // 끝난 뒤 별 — 최종 보스를 잡았거나 나타난 보스를 모두 잡았으면 별 셋
@@ -477,7 +494,7 @@ export const rushDealt = (players, bossIndex) => players.reduce((n, p) => n + (p
 export function rankRush(players, bossIndex = null) {
   const dmg = (p) => (bossIndex == null ? p.d || 0 : p.bd?.[String(bossIndex)] || 0)
   const list = players
-    .map((p) => ({ id: p.id, name: p.name, avatar: p.avatar, hero: p.hero || null, joinedAt: p.joinedAt || 0, score: dmg(p), right: p.s || 0, tried: p.t || 0, best: p.b || 0, skills: p.u || 0, mh: p.mh || 0, mk: p.mk || 0, gd: p.gd || 0 }))
+    .map((p) => ({ id: p.id, name: p.name, avatar: p.avatar, hero: p.hero || null, joinedAt: p.joinedAt || 0, score: dmg(p), right: p.s || 0, tried: p.t || 0, best: p.b || 0, skills: p.u || 0, wu: p.wu || 0, mh: p.mh || 0, mk: p.mk || 0, gd: p.gd || 0 }))
     .sort((a, b) => b.score - a.score || b.right - a.right || a.joinedAt - b.joinedAt)
   return list.map((p) => ({ ...p, rank: 1 + list.filter((o) => o.score > p.score).length }))
 }
@@ -535,9 +552,9 @@ export function roleAwards(ranking) {
   if (tank) out.push(prize('🛡️', '최고의 방패', tank, `방패 ${tank.best}점`))
   const magic = topBy(of('magic'), (p) => p.mk || 0)
   if (magic) out.push(prize('🔮', '주문 차단왕', magic, `주문 끊기 ${magic.best}점`))
-  // 치유 — 치유 스킬(한 번을 6점으로 친다)과 독 안개를 걷어 낸 점수
-  const heal = topBy(of('heal'), (p) => (p.skills || 0) * 6 + (p.mk || 0))
-  if (heal) out.push(prize('💚', '최고의 치유사', heal, heal.first.skills > 0 ? `치유 스킬 ${heal.first.skills}번` : `정화 ${heal.first.mk}점`))
+  // 치유 — 치유 스킬(한 번을 6점으로 친다), 독 안개를 걷어 낸 점수, 깨운 친구(한 명을 3점으로)
+  const heal = topBy(of('heal'), (p) => (p.skills || 0) * 6 + (p.mk || 0) + (p.wu || 0) * 3)
+  if (heal) out.push(prize('💚', '최고의 치유사', heal, heal.first.wu > 0 ? `치유 ${heal.first.skills || 0}번 · 깨우기 ${heal.first.wu}명` : heal.first.skills > 0 ? `치유 스킬 ${heal.first.skills}번` : `정화 ${heal.first.mk}점`))
   const dps = topBy(of('dps'), (p) => p.gd || 0)
   if (dps) out.push(prize('💥', '그로기 공격왕', dps, `그로기 피해 ${dps.best}`))
   // 협동왕 — 역할과 상관없이 보스의 기술을 막는 데 가장 많이 보탠 친구

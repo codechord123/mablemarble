@@ -94,8 +94,9 @@ describe('보스전 · 보스 나누기', () => {
       lasts.add(pickBosses(3, seed)[2].name)
     }
     // 여러 판을 하면 여러 보스를 만난다(예전에는 늘 같은 보스였다)
-    expect(firsts.size).toBeGreaterThanOrEqual(5)
-    expect(lasts.size).toBeGreaterThanOrEqual(6)
+    // 해골은 맨 뒤로 보냈다 — 첫 보스는 슬라임 둘·박쥐·고철 정찰병, 마지막 보스는 용 셋·타이탄 가운데
+    expect(firsts.size).toBe(4)
+    expect(lasts.size).toBe(4)
     expect(pickBosses(3, 77)).toEqual(pickBosses(3, 77)) // 같은 판은 새로고침해도 같은 보스
     // 문제를 나눈 결과에 보스가 그대로 붙는다
     const qs = Array.from({ length: 12 }, (_, i) => ({ id: 'x' + i, unit: 'u', difficulty: 1, category: 'a' }))
@@ -108,13 +109,29 @@ describe('보스전 · 보스 나누기', () => {
     expect(BOSS_ROSTER.filter((b) => b.family === 'bone').length).toBeLessThanOrEqual(8) // 예전에는 21마리 가운데 17마리가 해골이었다
     expect(bossFamily('dragon_red')).toBe('dragon')
     expect(bossFamily('moss_bones')).toBe('bone') // 예전 보스
-    for (let seed = 1; seed <= 80; seed++) {
-      const fam = planRushBosses(seed).map((b) => bossFamily(b.art))
-      expect(new Set(fam.slice(0, 4)).size, `seed ${seed}`).toBe(4) // 처음 네 마리는 모두 다른 갈래
-      expect(new Set(fam.slice(0, 6)).size, `seed ${seed}`).toBeGreaterThanOrEqual(5)
-      for (let i = 1; i < 12; i++) expect(fam[i] === fam[i - 1], `seed ${seed} #${i}`).toBe(false)
+    const first = new Set()
+    for (let seed = 1; seed <= 300; seed++) {
+      const plan = planRushBosses(seed)
+      const fam = plan.map((b) => bossFamily(b.art))
+      first.add(plan[0].name)
+      // 해골은 맨 뒤로 — 처음 12마리에는 해골이 없다(아이들이 "보스가 해골밖에 없다"고 했다)
+      expect(fam.slice(0, 12).includes('bone'), `seed ${seed} ${fam.slice(0, 12)}`).toBe(false)
+      expect(fam.filter((f) => f === 'bone').length).toBe(8) // 맨 뒤에는 그대로 있다
+      expect(new Set(fam.slice(0, 3)).size, `seed ${seed}`).toBe(3) // 처음 세 마리는 모두 다른 갈래
+      expect(new Set(fam.slice(0, 6)).size, `seed ${seed}`).toBeGreaterThanOrEqual(4)
+      expect(new Set(fam.slice(0, 9)).size, `seed ${seed}`).toBe(5) // 아홉 마리 안에 해골 말고 다섯 갈래가 모두
+      for (let i = 1; i < 9; i++) expect(fam[i] === fam[i - 1], `seed ${seed} #${i} ${fam.slice(0, 12)}`).toBe(false) // 아홉 마리까지는 같은 갈래가 잇달아 나오지 않는다
+      // 한 문제씩 모드(보스 1~6마리)에도 해골이 없고, 세 마리면 모두 다른 갈래
+      for (const n of [1, 2, 3, 4, 5, 6]) {
+        const f = pickBosses(n, seed).map((b) => bossFamily(b.art))
+        expect(f.includes('bone'), `pick ${n} seed ${seed} ${f}`).toBe(false)
+        for (let i = 1; i < n; i++) expect(f[i] === f[i - 1], `pick ${n} seed ${seed} ${f}`).toBe(false)
+      }
       expect(new Set(pickBosses(3, seed).map((b) => bossFamily(b.art))).size).toBe(3)
     }
+    expect(first.size).toBe(4) // 첫 보스는 슬라임 둘·박쥐·고철 정찰병 가운데 — 판마다 다르다
+    // 마지막 보스(군주)는 용이나 고대 병기
+    for (let seed = 1; seed <= 60; seed++) expect(['dragon', 'mech']).toContain(bossFamily(planRushBosses(seed).find((b) => b.tier === 3).art))
   })
   it('보스 목록: 이름과 그림이 겹치지 않고, 그림 파일이 모두 있다', () => {
     expect(new Set(BOSS_ROSTER.map((b) => b.name)).size).toBe(BOSS_ROSTER.length)
@@ -563,3 +580,24 @@ describe('각자 속도 모드', () => {
     expect(myAwards(ranking, null)).toEqual([])
   })
 })
+
+describe('치유사 시상 — 깨운 친구', () => {
+  it('깨운 친구(wu)도 치유사 점수에 친다(한 명 3점) · 순위에 wu가 실린다', () => {
+    const players = [
+      { id: 'a', name: '가', hero: 'water', joinedAt: 1, d: 5, s: 5, t: 5, u: 1, wu: 2 },
+      { id: 'b', name: '나', hero: 'paladin', joinedAt: 2, d: 9, s: 9, t: 9, u: 1 },
+      { id: 'c', name: '다', hero: 'paladin', joinedAt: 3, d: 2, s: 2, t: 2, wu: 0, mk: 4 },
+    ]
+    const ranking = rankRush(players).map((p) => ({ ...p, role: 'heal' }))
+    expect(ranking.find((p) => p.id === 'a').wu).toBe(2)
+    expect(ranking.find((p) => p.id === 'b').wu).toBe(0)
+    const heal = roleAwards(ranking).find((a) => a.title === '최고의 치유사')
+    expect(heal.ids).toEqual(['a']) // 6 + 6 = 12 > 6 > 4
+    expect(heal.text).toBe('치유 1번 · 깨우기 2명')
+    // 깨운 적이 없으면 예전 글 그대로
+    const old = roleAwards(ranking.filter((p) => p.id !== 'a')).find((a) => a.title === '최고의 치유사')
+    expect(old.ids).toEqual(['b'])
+    expect(old.text).toBe('치유 스킬 1번')
+  })
+})
+

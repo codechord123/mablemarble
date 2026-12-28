@@ -449,11 +449,12 @@ export function LootChest({ loot, quiet = false, className = '' }) {
     </div>
   )
 }
-export function HeroTile({ p, value, sub, dim = false, ready = false, innerRef, small = false, role = false, call = false, loot = null }) {
+export function HeroTile({ p, value, sub, dim = false, ready = false, innerRef, small = false, role = false, call = false, loot = null, down = false }) {
   const h = heroOf(p)
   const w = weaponById(p.wp)
   return (
-    <div ref={innerRef} className={`rk-tile ${dim && !call ? 'rk-tile-dim' : ''} ${call ? 'rk-tile-call' : ready ? 'raid-ready' : ''}`} style={{ '--c': h.color }} data-role={roleOf(h).id}>
+    <div ref={innerRef} className={`rk-tile ${dim && !call ? 'rk-tile-dim' : ''} ${call ? 'rk-tile-call' : ready ? 'raid-ready' : ''} ${down ? 'rk-tile-down' : ''}`} style={{ '--c': h.color }} data-role={roleOf(h).id} data-down={down ? 1 : undefined}>
+      {down && <span className="rk-tile-zz" aria-label="쉬는 중" data-testid="raid-tile-down">💤</span>}
       {role && <span className="rk-tile-role" title={roleOf(h).name}><Ico name={roleOf(h).ico} scale={1} /></span>}
       {ready && <span className="rk-tile-ready text-base" aria-label="스킬 준비"><Ico name="star" /></span>}
       {loot != null && <span className={`rk-tile-loot ${LOOT_TONE[loot] || LOOT_TONE[0]}`} data-testid="raid-tile-loot" aria-label="보물 상자"><Ico name="chest" scale={1} /></span>}
