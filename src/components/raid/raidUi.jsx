@@ -7,6 +7,7 @@ import { BossArt, HeroArt, WeaponArt, Ico } from '../../raid/raidArt.jsx'
 import { weaponById, bestWeapon, powerText } from '../../data/raidWeapons.js'
 import Boss3D from './Boss3D.jsx'
 import { MissedBoard, WrongList } from './RaidNotes.jsx'
+import { DexButton, RecordNews } from './RaidRecord.jsx'
 import { SoundSwitches, LabeledSwitch } from '../ui/MuteToggle.jsx'
 import { raidSfx, preloadRaidAudio } from '../../raid/raidAudio.js'
 import { audioState } from '../../utils/sounds.js'
@@ -254,6 +255,7 @@ export function RaidLobby({ code, list, bosses, note, busy, onStart, onKick, end
             🎓 하는 법 보여 주기
           </button>
         )}
+        <DexButton />
         <button onClick={onStart} disabled={busy || list.length === 0} className="rk-btn px-10 py-4 text-2xl">
           <Ico name="sword" /> 보스전 시작
         </button>
@@ -319,6 +321,7 @@ export function RaidEnd({ raid, scoreLabel = '맞힌 문제 수', rankTitle = '�
               ))}
             </div>
           )}
+          <RecordNews raid={raid} className="mt-1.5" />
           {streakers.length > 0 && (
             <p className="mt-1 text-base font-bold text-amber-200 sm:text-xl">
               🔥 가장 긴 연속 정답 {best}번 — {streakers.map((p) => p.name).join(' · ')}
