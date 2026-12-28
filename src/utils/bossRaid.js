@@ -296,14 +296,21 @@ export const STREAK_BONUS = 3
 
 // ─── 마구 찍기 막기 ───
 // 찍어서 맞히는 것이 제대로 푸는 것보다 이득이면 아이들은 금방 찍기 시작한다. 그래서:
-// · 고르는 문제는 문제를 읽을 만한 시간이 지나야 보기를 누를 수 있다(읽는 아이는 느끼지 못하는 길이).
+// · 고르는 문제는 문제가 보이고 아주 잠깐(0.7~1.5초) 뒤에야 보기를 누를 수 있다 — 손이 먼저 나가는 것만 막는다.
+//   처음에는 1.8~4.5초였는데, 아이들이 '읽는 시간 때문에 보기가 너무 늦게 눌린다'고 해서 줄였다.
+//   찍는 것은 이 시간이 아니라 아래의 쉬는 시간과 '찍기 멈춤'이 막는다(찍으면 손해라는 것은 시험이 지킨다).
+//   again: 이미 읽은 문제(틀려서 다시 나온 문제·보스가 바뀌거나 쉬고 와서 다시 보이는 문제)는 잘못 누르는 것만 막는다.
 // · 틀리면 정답과 풀이를 보고 나서 넘어간다. 연달아 틀릴수록 그 시간이 길어진다(4초 → 8초 → 12초).
 const STUN_STEPS = [4000, 8000, 12000]
 export const stunMs = (wrongRun) => STUN_STEPS[Math.min(STUN_STEPS.length, Math.max(1, wrongRun | 0)) - 1]
-export function readLockMs(q) {
+export const READ_AGAIN_MS = 500
+export function readLockMs(q, again = false) {
   if (!q || q.type === 'short_answer') return 0
-  return Math.max(1800, Math.min(4500, 1200 + 55 * String(q.question || '').length))
+  if (again) return READ_AGAIN_MS
+  return Math.max(700, Math.min(1500, 500 + 20 * String(q.question || '').length))
 }
+// 고르는 문제를 읽을 만한 시간(ms) — 보기를 잠그는 데는 쓰지 않는다. '빨리 찍은 답'을 가릴 때만 쓴다(guessFastMs)
+const readNeedMs = (q) => Math.max(1800, Math.min(4500, 1200 + 55 * String(q.question || '').length))
 
 // ─── 찍기 멈춤 ───
 // 위의 쉬는 시간(4~12초)만으로는 계속 찍는 아이를 막지 못한다. 찍어서 계속 틀리면 잠깐 멈춘다. 두 가지로 알아챈다:
@@ -317,11 +324,11 @@ export const GUESS_SEEN = 4
 export const GUESS_FAST = 2
 export const GUESS_RUN = 4
 // 문제를 풀 만한 시간(ms) — 문제가 보인 때부터 이보다 빨리 낸 틀린 답은 '찍은 답'으로 본다.
-// 고르는 문제: 읽는 시간(보기가 잠겨 있는 동안)이 끝나고 2초 안. 쓰는 문제: 5~8초(문제가 길수록 길다).
+// 고르는 문제: 읽을 만한 시간 + 2초(3.8~6.5초). 쓰는 문제: 5~8초(문제가 길수록 길다).
 export function guessFastMs(q) {
   if (!q) return 0
   if (q.type === 'short_answer') return Math.max(5000, Math.min(8000, 2500 + 70 * String(q.question || '').length))
-  return readLockMs(q) + 2000
+  return readNeedMs(q) + 2000
 }
 // 방금 낸 답으로 멈춤이 걸리는가. wrongRun: 이 답까지 연달아 틀린 수.
 // 돌려주는 것: { gh, gl, gz, pause 멈추는 시간(ms, 0이면 멈추지 않는다), why 'fast' | 'run' | '' }

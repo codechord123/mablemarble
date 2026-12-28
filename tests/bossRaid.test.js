@@ -5,7 +5,7 @@ import { BOSS_LOOKS, HERO_LOOKS, bossLook, bossLookKey } from '../src/raid/looks
 import { BUNDLED_SETS } from '../src/data/bundledSets.js'
 import {
   pickRaidQuestions, planBosses, pickBosses, bossTiers, BOSS_ROSTER, BOSS_FAMILIES, bossFamily, bossHp, judgeRaid, raidDamage, applyRound, rankRaid, boardAccuracy, raidGrade, publicQuestion, answerText, bossLine, bossTaunt, bossRaging,
-  expectedSecs, avgDamage, rushReach, baseDamage, rushOrder, rushQuestionAt, rushAnswer, castSkill, rushDealt, rankRush, rushAccuracy, guessCheck, guessFastMs, GUESS_STEPS, GUESS_RUN, mostMissed, stunMs, readLockMs, rushTaunt, rushAwards, roleAwards, myAwards,
+  expectedSecs, avgDamage, rushReach, baseDamage, rushOrder, rushQuestionAt, rushAnswer, castSkill, rushDealt, rankRush, rushAccuracy, guessCheck, guessFastMs, GUESS_STEPS, GUESS_RUN, mostMissed, stunMs, readLockMs, READ_AGAIN_MS, rushTaunt, rushAwards, roleAwards, myAwards,
   RUSH_TOTALS, RUSH_TOTAL, RUSH_MIN_LEFT, ENERGY_MAX, RETRY_GAP, rushNext, questionPoints, STREAK_BONUS, rushBossSecs, rushLeft, rushSpeed, nextRushBoss, planRushBosses, rushGrade,
   RAID_LEVELS, CRIT_RATE,
 } from '../src/utils/bossRaid.js'
@@ -537,15 +537,38 @@ describe('각자 속도 모드', () => {
     }
     expect(runs).toEqual([1, 2, 0, 1])
     expect(readLockMs({ type: 'short_answer', question: '긴 문제 '.repeat(20) })).toBe(0)
-    expect(readLockMs({ type: 'true_false', question: '짧다' })).toBe(1800)
-    expect(readLockMs({ type: 'multiple_choice', question: '가'.repeat(40) })).toBe(3400)
-    expect(readLockMs({ type: 'multiple_choice', question: '가'.repeat(200) })).toBe(4500)
-    // 찍기(○× 반반)보다 제대로 풀기(8초에 85%)가 피해를 더 많이 준다
-    const q = { type: 'true_false', question: '가'.repeat(40) }
-    const lock = readLockMs(q) / 1000
-    const guess = 0.5 / (lock + 0.5 * 0.9 + 0.5 * (0.5 * 4 + 0.25 * 8 + 0.25 * 12))
-    const honest = (0.85 * 1.3) / (8 + 0.85 * 0.9 + 0.15 * 4)
-    expect(honest).toBeGreaterThan(guess * 1.3)
+    // 읽는 시간은 짧다(0.7~1.5초) — 아이들이 '보기가 너무 늦게 눌린다'고 해서 줄였다
+    expect(readLockMs({ type: 'true_false', question: '짧다' })).toBe(700)
+    expect(readLockMs({ type: 'multiple_choice', question: '가'.repeat(30) })).toBe(1100)
+    expect(readLockMs({ type: 'multiple_choice', question: '가'.repeat(200) })).toBe(1500)
+    // 이미 읽은 문제(다시 나온 문제·다시 보이는 문제)는 잘못 누르는 것만 막는다
+    expect(readLockMs({ type: 'multiple_choice', question: '가'.repeat(200) }, true)).toBe(READ_AGAIN_MS)
+    expect(readLockMs({ type: 'short_answer', question: '가'.repeat(200) }, true)).toBe(0)
+    expect(READ_AGAIN_MS).toBeLessThanOrEqual(600)
+  })
+  it('읽는 시간이 짧아도 찍으면 손해다 — 찍어서 틀리면 쉬고, 이어지면 멈춘다', () => {
+    // 찍는 아이를 그대로 돌려 본다: 보기가 눌리자마자 고르고(맞힐 확률 p), 틀리면 쉬는 시간이나 멈춤을 다 기다린다
+    const perSec = (q, p, n = 400) => {
+      let seed = 7
+      const rnd = () => (seed = (seed * 48271) % 2147483647) / 2147483647
+      let st = null
+      let ms = 0
+      let dealt = 0
+      for (let i = 0; i < n; i++) {
+        const ok = rnd() < p
+        const r = rushAnswer(st, 0, q, ok, i, { fast: !ok })
+        st = r.stats
+        dealt += r.damage
+        ms += readLockMs(q) + 300 + (ok ? 950 : r.pause || stunMs(st.w))
+      }
+      return dealt / (ms / 1000)
+    }
+    // 제대로 푸는 아이: 한 문제에 8초(○×)·14초(고르기)를 쓰고 85%를 맞힌다. 스킬 몫은 양쪽 다 빼고 견준다
+    const honest = (secs) => 0.85 / (secs + 0.85 * 0.95 + 0.15 * 4)
+    const ox = { type: 'true_false', question: '가'.repeat(40), difficulty: 1 }
+    const four = { type: 'multiple_choice', question: '가'.repeat(40), difficulty: 1 }
+    expect(honest(8)).toBeGreaterThan(perSec(ox, 0.5) * 1.3)
+    expect(honest(14)).toBeGreaterThan(perSec(four, 0.25) * 1.3)
   })
   it('보스의 말과 끝난 뒤 칭찬', () => {
     expect(rushTaunt(0.9, 100, 0)).toBe('오너라, 도전자들이여!')
@@ -634,7 +657,7 @@ describe('찍기 멈춤 — 찍어서 계속 틀리면 잠깐 멈춘다', () => 
     return { out, st }
   }
   it('풀 만한 시간 — 고르는 문제는 읽는 시간이 끝나고 2초, 쓰는 문제는 5~8초', () => {
-    expect(guessFastMs(mc)).toBe(readLockMs(mc) + 2000)
+    expect(guessFastMs(mc)).toBe(Math.max(1800, Math.min(4500, 1200 + 55 * mc.question.length)) + 2000) // 읽는 시간 잠금(readLockMs)이 짧아져도 그대로다
     expect(guessFastMs({ type: 'true_false', question: '짧다' })).toBe(3800)
     expect(guessFastMs({ type: 'short_answer', question: '짧다' })).toBe(5000)
     expect(guessFastMs({ type: 'short_answer', question: '가'.repeat(50) })).toBe(6000)

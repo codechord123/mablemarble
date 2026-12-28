@@ -122,6 +122,8 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
   const statsRef = useRef(stats)
   statsRef.current = stats
   const save = useRef({ timer: null, last: 0, dirty: false, busy: false })
+  const readIdx = useRef(-1) // 읽는 시간이 이미 한 번 지난 문제의 번호
+  const shownAt = useRef(0) // 문제가 (다시) 보이기 시작한 때
   const answered = useRef(false) // 이 문제에 이미 답했다 — 빠르게 두 번 눌러도 한 번만 센다
   const cardEl = useRef(null)
   const answerEl = useRef(null)
@@ -199,7 +201,9 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
   // (그러지 않으면 판의 첫 문제는 '읽는 시간'이 이미 지나 있고, 빨리 찍었는지도 알 수 없다)
   const showing = open && !(restUntil > now && !result)
   useEffect(() => {
-    if (showing && !resultRef.current) setCur((c) => ({ ...c, at: Date.now() }))
+    if (!showing) return
+    shownAt.current = Date.now()
+    if (!resultRef.current) setCur((c) => ({ ...c, at: Date.now(), read: c.read || readIdx.current === c.idx }))
   }, [showing])
   // ─── 보스의 큰 기술 ─── 남은 시간은 소식이 도착한 때부터 이 기기 시계로 잰다
   const clock = useMoveClock(raid)
@@ -400,9 +404,9 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
   useEffect(() => {
     setLocalHp(null)
   }, [boss?.heal, boss?.xd])
-  // 싸움이 시작되는 순간부터 읽는 시간을 잰다
+  // 싸움이 시작되는 순간부터 읽는 시간을 잰다(앞 보스 때 이미 읽은 문제면 또 기다리게 하지 않는다)
   useEffect(() => {
-    if (fighting) setCur((c) => ({ ...c, at: Date.now() }))
+    if (fighting) setCur((c) => ({ ...c, at: Date.now(), read: c.read || readIdx.current === c.idx }))
   }, [fighting])
   function resetInput() {
     setPick(null)
@@ -411,7 +415,23 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
   }
   const q = questions[cur.idx] || null
   const inputMode = useMemo(() => (q?.type === 'short_answer' ? q.inputMode || detectInputMode(q.answer) : null), [q])
-  const lockLeft = q ? Math.max(0, cur.at + readLockMs(q) - now) : 0
+  // 보기를 누를 수 있을 때까지 남은 시간 — 이미 읽은 문제(다시 나온 문제·다시 보이는 문제)는 잘못 누르는 것만 막는다
+  const readAgain = !!(cur.retry || cur.read)
+  const lockLeft = q ? Math.max(0, cur.at + readLockMs(q, readAgain) - now) : 0
+  // 읽는 시간이 끝나는 바로 그때 보기가 풀리게 한다(화면 시계는 0.25초마다 돌아서, 그냥 두면 그만큼 늦게 풀린다)
+  useEffect(() => {
+    const ms = q ? cur.at + readLockMs(q, readAgain) - Date.now() : 0
+    if (!(ms > 0)) return undefined
+    const t = setTimeout(() => setNow(Date.now()), ms + 5)
+    return () => clearTimeout(t)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cur.idx, cur.at, readAgain])
+  // 읽는 시간이 한 번 지난 문제를 적어 둔다 — 보스가 바뀌거나 쉬고 와서 같은 문제가 다시 보일 때 쓴다.
+  // 화면에 보인 뒤에 잰 시간만 친다(cur.at이 보이기 전의 것이면 아직 읽은 것이 아니다 — 판의 첫 문제가 그렇다)
+  useEffect(() => {
+    if (showing && q && lockLeft === 0 && cur.at >= shownAt.current) readIdx.current = cur.idx
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showing, cur.idx, cur.at, lockLeft === 0])
   const stunLeft = result && !result.ok ? Math.max(0, result.until - now) : 0
 
   function next() {
@@ -683,7 +703,7 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
               )}
               {fighting && open && q && !resting && (
                 <>
-                  <div ref={cardEl} className="mt-3 rk-paper p-4 lg:mt-0 lg:p-5" data-testid="raid-question" data-qid={q.id}>
+                  <div ref={cardEl} className="mt-3 rk-paper p-4 lg:mt-0 lg:p-5" data-testid="raid-question" data-qid={q.id} data-again={readAgain ? 1 : 0}>
                     <div className={q.figure ? 'items-center gap-4 sm:grid sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]' : ''}>
                       {q.figure && (
                         <div className="mb-2 grid place-items-center sm:mb-0">
@@ -767,7 +787,7 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
                     </div>
                   )}
 
-                  {!result && q.type !== 'short_answer' && lockLeft > 0 && (
+                  {!result && q.type !== 'short_answer' && lockLeft > 0 && !readAgain && (
                     <p className="mt-3 text-center text-sm font-bold text-white/60" data-testid="raid-readlock">📖 문제를 먼저 읽어요…</p>
                   )}
 
