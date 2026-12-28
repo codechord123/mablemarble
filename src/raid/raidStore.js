@@ -15,6 +15,7 @@
 import { signInAnonymously } from 'firebase/auth'
 import { doc, setDoc, getDoc, updateDoc, deleteDoc, onSnapshot, collection, writeBatch, getDocs, arrayUnion } from 'firebase/firestore'
 import { authOf, dbOf } from '../account/firebase.js'
+import { isSolo, newRoomDoc, soloUpdate, soloSave, soloSubscribe, soloSubscribePlayers, closeSolo } from './raidLocal.js'
 
 const SLOT = 'raid'
 const db = () => dbOf(SLOT)
@@ -110,14 +111,7 @@ export async function createRaid({ hostName = '', title = '반 전체 보스전'
   await timed(setDoc(keyDoc(code), { questionsJson: JSON.stringify(questions), bossesJson: JSON.stringify(bosses) })).catch((e) => {
     throw explain(e)
   })
-  await timed(
-    setDoc(raidDoc(code), {
-      code, hostName, title, phase: 'lobby', secs, level, target, mode, fightSecs, totalSecs, left: null,
-      total: questions.length, bossCount: bosses.length,
-      qi: -1, qJson: null, startedAt: null, answer: null, stats: null,
-      boss: null, bossLog: [], board: {}, kicked: [], ranking: null, result: null, createdAt: Date.now(),
-    }),
-  ).catch((e) => {
+  await timed(setDoc(raidDoc(code), newRoomDoc({ code, hostName, title, questions, bosses, secs, level, target, mode, fightSecs, totalSecs }))).catch((e) => {
     throw explain(e)
   })
   return code
@@ -130,12 +124,13 @@ export async function loadRaidKey(code) {
   return { raid: r.data(), questions: JSON.parse(k.data().questionsJson), bosses: JSON.parse(k.data().bossesJson) }
 }
 
-export const updateRaid = (code, data) => updateDoc(raidDoc(code), data)
+// 혼자 연습('solo'로 시작하는 방 번호)은 서버가 아니라 이 기기 안의 방으로 간다(raidLocal.js) — 아래 다섯 가지가 그렇다
+export const updateRaid = (code, data) => (isSolo(code) ? soloUpdate(code, data) : updateDoc(raidDoc(code), data))
 
 // ─── 방 닫기 ─── 선생님이 보스전을 닫으면 방 문서에 closed를 적는다. 학생 기기는 이것을 보고 저절로 방에서 나온다
 // (예전에는 학생이 '처음으로'를 누를 때까지 끝난 방 화면에 남아 있었다).
 // ended: 이미 끝난 방인가 — 아니면 끝난 방으로 만든다(다시 들어오지 못하게).
-export const closeRaid = (code, ended) => updateDoc(raidDoc(code), { closed: true, ...(ended ? {} : { phase: 'end', ranking: null, result: null }) })
+export const closeRaid = (code, ended) => (isSolo(code) ? Promise.resolve(closeSolo(code)) : updateDoc(raidDoc(code), { closed: true, ...(ended ? {} : { phase: 'end', ranking: null, result: null }) }))
 // 닫지 않고 두고 온 방(탭을 그냥 닫았거나 컴퓨터가 꺼졌을 때) — 같은 기기에서 새 방을 열 때 닫아 준다.
 // 그 방이 정말 이 기기가 만든 방인지 만든 때로 확인한다(3시간이 지난 번호는 다른 반이 다시 쓸 수 있다).
 export async function closeLeftRaid(saved) {
@@ -152,9 +147,11 @@ export async function closeLeftRaid(saved) {
 }
 
 export function subscribeRaid(code, cb, onError) {
+  if (isSolo(code)) return soloSubscribe(code, cb)
   return onSnapshot(raidDoc(code), (s) => cb(s.exists() ? s.data() : null), (e) => onError?.(explain(e)))
 }
 export function subscribePlayers(code, cb, onError) {
+  if (isSolo(code)) return soloSubscribePlayers(code, cb)
   return onSnapshot(
     players(code),
     (snap) => cb(snap.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0))),
@@ -192,7 +189,7 @@ export async function joinRaid(code, id, { name, avatar, hero = null, wp }) {
 }
 
 // 각자 속도 모드 — 내 기록 적기. 문서가 없으면(선생님이 내보냄) 실패한다.
-export const saveProgress = (code, id, stats) => updateDoc(playerDoc(code, id), { ...stats, at: Date.now() })
+export const saveProgress = (code, id, stats) => (isSolo(code) ? soloSave(code, id, stats) : updateDoc(playerDoc(code, id), { ...stats, at: Date.now() }))
 
 // 답 내기 — k: 문제 번호, c: 고른 보기 번호 또는 쓴 답. 문서가 없으면(선생님이 내보냄) 실패한다.
 export const answerRaid = (code, id, k, c) => updateDoc(playerDoc(code, id), { ans: { k, c, at: Date.now() } })

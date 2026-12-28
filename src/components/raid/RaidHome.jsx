@@ -9,8 +9,9 @@ import '@fontsource/black-han-sans/korean-400.css'
 import '@fontsource/black-han-sans/latin-400.css'
 import RaidHost from './RaidHost.jsx'
 import RaidPlayer from './RaidPlayer.jsx'
+import RaidSolo from './RaidSolo.jsx'
 
-// 반 전체 보스전 — 들어가는 곳. 학생은 번호로 들어가고, 선생님은 TV에 보스전을 연다.
+// 반 전체 보스전 — 들어가는 곳. 학생은 번호로 들어가고, 선생님은 TV에 보스전을 연다. 번호 없이 혼자 연습할 수도 있다.
 export default function RaidHome({ onBack }) {
   const me = useAccount((s) => s.me)
   // 들어가 있던 방이 있으면(새로고침) 바로 그 화면으로
@@ -24,6 +25,7 @@ export default function RaidHome({ onBack }) {
   useFreshApp(mode === null) // 오래 열어 둔 화면이면 새 버전으로(첫 화면에 있을 때만)
   if (mode === 'host') return <RaidHost onBack={() => setMode(null)} />
   if (mode === 'play') return <RaidPlayer onQuit={() => setMode(null)} />
+  if (mode === 'solo') return <RaidSolo onQuit={() => setMode(null)} />
   const hosting = readSaved(HOST_KEY)
   const canHost = !me || me.role === 'teacher' // 로그인한 학생 기기에서는 여는 단추를 숨긴다
   return (
@@ -37,6 +39,10 @@ export default function RaidHome({ onBack }) {
         <button onClick={() => setMode('play')} className="rk-btn mt-6 w-full py-4 text-xl">
           <Ico name="sword" /> 번호로 들어가기
           <span className="block text-xs font-bold opacity-80">TV에 나온 번호 4자리</span>
+        </button>
+        <button onClick={() => setMode('solo')} className="rk-btn rk-btn-dark mt-3 w-full py-4 text-lg" data-testid="raid-solo-open">
+          혼자 연습하기
+          <span className="block text-xs font-bold opacity-80">번호 없이 혼자서 보스와 싸워요</span>
         </button>
         {canHost && (
           <button onClick={() => setMode('host')} className="rk-btn rk-btn-dark mt-3 w-full py-4 text-lg">

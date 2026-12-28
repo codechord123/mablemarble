@@ -387,7 +387,8 @@ export function RaidEnd({ raid, scoreLabel = '맞힌 문제 수', rankTitle = '�
 // ─── 학생 기기: 결과 ───
 // wrong: 내가 틀린 문제들(RaidNotes의 WrongList), note: 오답 노트에 저장했는지
 // points: 이번 판에서 모은 포인트 · shop: 무기 상점(로그인한 학생만)
-export function PlayerEnd({ score, scoreTitle = '내가 맞힌 문제', pid, raid, wrong = [], note = '', onLeave, points = 0, shop = null }) {
+// solo: 혼자 연습 — { again() 한 번 더, mins 고른 시간(분), best 이 판 전까지의 최고 기록 { bosses, score } 또는 null, fresh 이번에 그 기록을 넘었는가 }
+export function PlayerEnd({ score, scoreTitle = '내가 맞힌 문제', pid, raid, wrong = [], note = '', onLeave, points = 0, shop = null, solo = null }) {
   const ranking = raid.ranking || []
   const mine = ranking.find((p) => p.id === pid)
   const res = raid.result
@@ -410,7 +411,7 @@ export function PlayerEnd({ score, scoreTitle = '내가 맞힌 문제', pid, rai
         <>
           <Stars n={res.stars} className="text-4xl" />
           <p className="rk-title mt-1 text-4xl">{res.title}</p>
-          <p className="mt-1 text-sm font-bold text-white/70">{res.text} · 반 전체 정답률 {res.accuracy}%</p>
+          <p className="mt-1 text-sm font-bold text-white/70">{res.text} · {solo ? '' : '반 전체 '}정답률 {res.accuracy}%</p>
           {res.vs && <VsResult vs={res.vs} mine={mine?.tm ?? null} className="mt-2 text-base" />}
         </>
       ) : (
@@ -420,13 +421,19 @@ export function PlayerEnd({ score, scoreTitle = '내가 맞힌 문제', pid, rai
         <div className="text-sm font-extrabold text-slate-500">{scoreTitle}</div>
         <div className="rk-display text-4xl"><Ico name="star" /> {mine?.score ?? score ?? 0}점</div>
         {mine?.tried > 0 && <div className="mt-0.5 text-base font-extrabold text-slate-600" data-testid="raid-solved">{mine.tried}문제 풀어서 {mine.right}문제 맞혔어요</div>}
-        {mine && (
+        {mine && !solo && (
           <div className="mt-1 text-xl font-black text-amber-600">
             <Medal rank={mine.rank} /> <span className="text-base font-bold text-slate-500">/ {ranking.length}명</span>
           </div>
         )}
+        {solo && (
+          <div className="mt-1 text-sm font-extrabold text-slate-600" data-testid="raid-solo-best">
+            {solo.fresh && <span className="raid-stamp mb-0.5 inline-block rounded-full bg-amber-300 px-3 py-0.5 text-base font-black text-amber-950">🎉 새 최고 기록!</span>}
+            <span className="block">{solo.best ? `${solo.fresh ? '전 기록' : `내 최고 기록(${solo.mins}분)`}: 보스 ${solo.best.bosses}마리 · 피해 ${solo.best.score}` : `첫 기록이에요(${solo.mins}분). 다음엔 이 기록을 넘어 봐요!`}</span>
+          </div>
+        )}
       </div>
-      {prizes.length > 0 && (
+      {!solo && prizes.length > 0 && (
         <div className="mt-2 flex flex-wrap justify-center gap-1.5" data-testid="raid-my-awards">
           {prizes.map((a) => (
             <span key={a.title} className="raid-stamp rounded-2xl bg-amber-300 px-3 py-1 text-sm font-black text-amber-950">
@@ -437,7 +444,7 @@ export function PlayerEnd({ score, scoreTitle = '내가 맞힌 문제', pid, rai
       )}
       {points > 0 && <p className="mt-2 text-base font-black text-amber-200" data-testid="raid-earned">이번 보스전에서 포인트 <Ico name="coin" /> {points}점을 모았어요</p>}
       {shop && <div className="mt-3 w-full max-w-2xl">{shop}</div>}
-      {!!ranking.length && (
+      {!solo && !!ranking.length && (
         <div className="mt-4 w-full max-w-sm">
         <p className="pb-1 text-center text-sm font-black text-amber-200"><Ico name="crown" /> 순위 ({ranking.length}명)</p>
         <ol ref={listEl} className="relative max-h-[42vh] space-y-1 overflow-y-auto rounded-2xl bg-black/20 p-2 text-left">
@@ -454,7 +461,8 @@ export function PlayerEnd({ score, scoreTitle = '내가 맞힌 문제', pid, rai
         </div>
       )}
       <WrongList items={wrong} note={note} />
-      <button onClick={onLeave} className="rk-btn rk-btn-dark mt-6 px-6 py-3">처음으로</button>
+      {solo && <button onClick={solo.again} className="rk-btn mt-6 px-8 py-3.5 text-xl" data-testid="raid-solo-again">한 번 더 ▶</button>}
+      <button onClick={onLeave} className={`rk-btn rk-btn-dark px-6 py-3 ${solo ? 'mt-3' : 'mt-6'}`}>{solo ? '그만하기' : '처음으로'}</button>
     </div>
   )
 }

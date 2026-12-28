@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { cheer, burstAt, shake } from '../../utils/fx.js'
 import { useHideSoundToggle, SoundMini } from '../ui/MuteToggle.jsx'
 import { nextRushBoss, rushLeft, rushDealt, rankRush, rushAccuracy, rushGrade, rushSpeed, bossLine, rushTaunt, mostMissed, stunMs, ENERGY_MAX, RUSH_TOTAL } from '../../utils/bossRaid.js'
 import { LIFE_MAX, EASE_FIRST, MOVE_FIRST, MOVE_TAIL, COMBO_WINDOW, DOWN_RUN, comboNeed, comboAdd, comboView, wakeTargets, bossHurt, moveGap, moveFamily, moveById, moveGot, moveSecs, moveNeed, nextEase, pickMove, moveNo, moveOrder, bossHpNow, failMove, healLife, healNeed } from '../../utils/raidMoves.js'
@@ -7,14 +6,14 @@ import { updateRaid, subscribeRaid, subscribePlayers, kickPlayer, saveRoom, clos
 import { heroOf, roleOf, roleCounts, ROLES } from '../../data/raidHeroes.js'
 import { lootSummary } from '../../utils/raidArms.js'
 import { weaponById, withEul } from '../../data/raidWeapons.js'
-import { flyEmoji, popText, spark, flashScreen } from '../../raid/raidFx.js'
+import { stageFx } from '../../raid/raidStage.js'
 import { HeroArt, WeaponArt, shotOf, bossArtUrl, Ico } from '../../raid/raidArt.jsx'
-import { raidSfx, playRaidMusic, stopRaidMusic, fightTrack, preloadRaidAudio, RAID_TRACKS } from '../../raid/raidAudio.js'
+import { playRaidMusic, stopRaidMusic, fightTrack, preloadRaidAudio, RAID_TRACKS } from '../../raid/raidAudio.js'
 import RaidTutorial from './RaidTutorial.jsx'
 import { VsBar } from './RaidVs.jsx'
 import { TEAMS, splitTeams, teamScores, vsResult } from '../../utils/raidVs.js'
 import { HpBar, Boss, Bubble, BossIntro, RaidLobby, RaidEnd, HeroTile, Medal, bossNo, Life, MoveBanner, useMoveClock, moveView } from './raidUi.jsx'
-import Boss3D, { useBoss3d, hitBoss3d, strikeBoss3d } from './Boss3D.jsx'
+import Boss3D, { useBoss3d } from './Boss3D.jsx'
 import Toggle3D from './Toggle3D.jsx'
 
 // 반 전체 보스전 · 각자 속도 모드 — 진행 화면(교실 TV).
@@ -32,10 +31,15 @@ const LATE_GRACE = 2500 // 시간이 끝난 뒤에도 이만큼은 기록을 더
 const MOVE_GRACE = 2000 // 기술의 예고 시간이 끝난 뒤에도 이만큼은 점수를 더 받는다
 const MOVE_TICK = 4000 // 예고 중에 학생 기기에 게이지를 알리는 간격
 const ACTIVE_MS = 90000 // 이 안에 한 문제라도 푼 학생만 '지금 싸우는 인원'으로 센다(자리를 비운 학생 몫까지 채우라고 하지 않게)
+const SOLO_END_MS = 8000 // 혼자 연습 — 마지막 보스의 결과를 이만큼 보여 주고 끝 화면으로
 const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
 
-export default function RaidHostRush({ code, questions, bosses, onClose, onBack }) {
+// solo: 혼자 연습 — 이 화면은 그리지 않고 진행 규칙만 돈다(방은 기기 안에 있다 — raid/raidLocal.js). 학생 화면(RaidPlayerRush)이 옆에서 함께 돈다.
+//   학생이 들어와 있으면 바로 시작하고, 소리·화면 효과는 내지 않는다(학생 화면이 낸다). 음악만 튼다.
+// control: 바깥(혼자 연습 화면)에서 '다음 보스'를 바로 부를 수 있게 — control.current = { next }
+export default function RaidHostRush({ code, questions, bosses, onClose, onBack, solo = false, control = null }) {
   useHideSoundToggle() // 왼쪽 아래 큰 소리 단추가 화면을 가리지 않게 — 위 띠에 작은 단추를 둔다
+  const { raidSfx, flyEmoji, popText, spark, flashScreen, shake, cheer, burstAt, hitBoss3d, strikeBoss3d } = stageFx(solo)
   const [raid, setRaid] = useState(null)
   const [list, setList] = useState([])
   const [err, setErr] = useState('')
@@ -96,7 +100,7 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack 
   const st = raid?.stats
   const fightSecs = raid?.fightSecs || 180
   const total = raid?.totalSecs || RUSH_TOTAL // 전투 시간(등장·결과 장면은 빼고 센다)
-  const three = useBoss3d() // 3D를 못 쓰는 기기면 null → 미리 뽑아 둔 그림
+  const three = useBoss3d({ on: !solo }) // 3D를 못 쓰는 기기면 null → 미리 뽑아 둔 그림
   const fighting = phase === 'fight'
   useEffect(() => {
     if (!fighting) return
@@ -608,7 +612,7 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack 
       result: { ...rushGrade(log), defeated: log.filter((b) => b.defeated).length, total: log.length, players: players.length, accuracy, right, tried, damage: players.reduce((n, p) => n + (p.d || 0), 0), ...(tm ? { vs: vsResult(players, tm) } : {}) },
       ...vsData(players),
     })
-    saveRoom(HOST_KEY, null)
+    if (!solo) saveRoom(HOST_KEY, null)
     raidSfx.bossDown(true)
   }
   const finish = () => run(finishNow)
@@ -625,9 +629,28 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack 
     return () => clearInterval(t)
   }, [more, boss?.index])
   useEffect(() => {
-    if (more && nextIn != null && nextIn <= 0 && !busy) startRef.current()
+    if (!solo && more && nextIn != null && nextIn <= 0 && !busy) startRef.current()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [nextIn, more])
+  // 혼자 연습 — 학생이 들어와 있으면 바로 첫 보스. 보스 사이에는 저절로 넘어가지 않고 학생이 '다음 보스'를 누를 때까지 기다린다
+  // (무기를 고를 시간을 스스로 정한다. 쉬는 동안은 전투 시간이 흐르지 않는다)
+  useEffect(() => {
+    if (solo && phase === 'lobby' && list.length > 0 && !busy) startRef.current()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [solo, phase, list.length, busy])
+  // 더 나올 보스가 없으면(시간이 다 됐다) 조금 뒤에 저절로 끝낸다 — startBoss는 나올 보스가 없으면 끝낸다
+  useEffect(() => {
+    if (!solo || phase !== 'clear' || more) return undefined
+    const t = setTimeout(() => startRef.current(), SOLO_END_MS)
+    return () => clearTimeout(t)
+  }, [solo, phase, more])
+  useEffect(() => {
+    if (!control) return undefined
+    control.current = { next: () => startRef.current() }
+    return () => {
+      control.current = null
+    }
+  }, [control])
   // 다음에 나올 보스 그림을 미리 블록으로 만들어 둔다
   useEffect(() => {
     if (!three) return
@@ -663,6 +686,7 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack 
     [phase, st?.defeated, boss?.index, list.length],
   )
 
+  if (solo) return null // 혼자 연습 — 진행 규칙만 돈다(화면은 학생 화면이 그린다)
   if (!raid)
     return (
       <div className="raid-bg grid min-h-[100dvh] place-items-center text-white">

@@ -26,16 +26,16 @@ import Toggle3D from './Toggle3D.jsx'
 // 시간이 끝나기 전까지는 답을 바꿀 수 있다. 탈락은 없다 — 틀려도 다음 문제를 계속 푼다.
 const CIRCLED = ['①', '②', '③', '④', '⑤', '⑥']
 const CHOICE_BG = ['#e5484d', '#3e63dd', '#2f9e5f', '#e8a317', '#8e4ec6', '#0d9488']
-const HERO_KEY = 'boomarble_raid_hero'
+export const HERO_KEY = 'boomarble_raid_hero'
 const LEAVE_ASK = '보스전에서 나갈까요? 기록은 남아 있어서, 같은 번호로 다시 들어올 수 있어요.'
 // '기사로' · '도적으로' — 받침에 맞는 조사를 붙인다
-function withRo(name) {
+export function withRo(name) {
   const c = name.charCodeAt(name.length - 1) - 0xac00
   const jong = c >= 0 && c < 11172 ? c % 28 : 0
   return `${name}${jong === 0 || jong === 8 ? '로' : '으로'}`
 }
 // 지난번에 고른 캐릭터(없으면 아무거나 하나 — 다들 첫 칸만 고르지 않게)
-function recallHero() {
+export function recallHero() {
   try {
     const h = heroById(localStorage.getItem(HERO_KEY))
     if (h) return h.id

@@ -42,6 +42,14 @@ const SAVE_GAP = 1500
 const EMPTY = { s: 0, d: 0, k: 0, b: 0, t: 0, w: 0, bd: {}, e: 0, u: 0, fx: null, x: {}, pt: 0, rq: [], rt: 0, own: [], wp: null, mv: null }
 const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
 const localKey = (code, pid) => `boomarble_raid_rush_${code}_${pid}`
+// 혼자 연습은 판마다 방 번호가 다르다 — 지난 판들이 이 기기에 남긴 기록을 치운다(prefix로 시작하는 방 번호의 것만)
+export function forgetLocalRuns(prefix) {
+  try {
+    Object.keys(localStorage).filter((k) => k.startsWith(`boomarble_raid_rush_${prefix}`)).forEach((k) => localStorage.removeItem(k))
+  } catch {
+    /* 못 치워도 괜찮다 */
+  }
+}
 
 // 이 기기에 남겨 둔 기록 — 서버에 적기 직전에 새로고침해도 푼 문제가 되돌아가지 않게
 // room: 방을 만든 시각 — 예전에 같은 번호를 쓴 다른 방의 기록(포인트·무기 포함)이 섞이지 않게
@@ -80,7 +88,9 @@ function CutIn({ hero, self, className = '', mult = 1 }) {
 const fxText = (fx) => (fx?.n > 0 ? `${fx.double ? '피해 2배' : fx.plus ? `맞히면 +${fx.plus}` : '연속 지키기'} · ${fx.n}문제 남음` : '')
 
 const SILENT_MS = 75000 // TV의 소식이 이만큼 없으면 '소식이 끊겼어요'를 알린다
-export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKicked, onClosed }) {
+// solo: 혼자 연습일 때만 — { next() 다음 보스로(기다리지 않고), again() 한 번 더, mins 고른 시간(분) }.
+//   방은 이 기기 안에 있고(raid/raidLocal.js) TV가 없다 — TV·친구를 말하는 안내를 바꾸고, 보스 사이에 '다음 보스' 단추를 둔다.
+export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKicked, onClosed, solo = null }) {
   useHideSoundToggle()
   const { questions } = keyData
   const hero = heroOf(self)
@@ -118,7 +128,8 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
   const [tutorial, setTutorial] = useState(false) // 대기실의 연습(튜토리얼)을 열었는가
   const resultRef = useRef(null)
   resultRef.current = result
-  const sync = useRef({ at: Date.now(), left: 0 })
+  const sync = useRef({ key: '', at: Date.now(), left: 0 })
+  const heard = useRef(Date.now()) // 방 소식을 마지막으로 들은 때(TV가 살아 있는지 볼 때 쓴다)
   const statsRef = useRef(stats)
   statsRef.current = stats
   const save = useRef({ timer: null, last: 0, dirty: false, busy: false })
@@ -135,7 +146,13 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
       subscribeRaid(
         code,
         (data) => {
-          if (data) sync.current = { at: Date.now(), left: Number(data.left) || 0 }
+          if (data) {
+            heard.current = Date.now()
+            // 남은 시간은 TV가 시간을 적어 보낸 소식에만 맞춘다 — 시간이 안 담긴 소식(치유·합동 공격·깨우기·소리 끄기)에 맞추면
+            // 지난번에 받은 '남은 시간'을 지금 받은 것처럼 다시 세게 되어, 시계가 몇 초씩 되돌아간다
+            const key = `${data.phase}:${data.boss?.index}:${data.startedAt}:${data.left}`
+            if (key !== sync.current.key) sync.current = { key, at: Date.now(), left: Number(data.left) || 0 }
+          }
           setRaid(data)
         },
         (e) => setErr(e.message),
@@ -163,7 +180,7 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
     if (kicked) onKicked()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [kicked])
-  useFreshApp(raid?.phase === 'lobby') // 대기실에서 기다리는 동안 — 오래 열어 둔 기기는 새 버전으로(새로고침해도 이 방으로 바로 돌아온다)
+  useFreshApp(!solo && raid?.phase === 'lobby') // 대기실에서 기다리는 동안 — 오래 열어 둔 기기는 새 버전으로(새로고침해도 이 방으로 바로 돌아온다)
   // 선생님이 방을 닫았으면 저절로 나온다(예전 방에 남지 않게)
   const closed = !!raid?.closed
   useEffect(() => {
@@ -272,7 +289,9 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
     if (phase !== 'clear' || !st?.defeated || !boss) return
     const mine = statsRef.current
     if (lootClaimed(mine, boss.index)) return
-    const loot = bossLoot({ room: self.room || '', pid, bossIndex: boss.index, damage: mine.bd?.[String(boss.index)] || 0, rank: (st.top || []).find((x) => x.id === pid)?.rank || 0, final: !!(boss.final || boss.bonus) })
+    const rolled = bossLoot({ room: self.room || '', pid, bossIndex: boss.index, damage: mine.bd?.[String(boss.index)] || 0, rank: (st.top || []).find((x) => x.id === pid)?.rank || 0, final: !!(boss.final || boss.bonus) })
+    // 혼자 연습의 상자는 언제나 나무 상자다 — 혼자서는 늘 1등이고 몇 판이든 할 수 있어서, 반 전체 보스전보다 포인트가 쉽게 쌓이지 않게
+    const loot = solo && rolled ? { ...LOOT[0], tier: 0 } : rolled
     if (!loot) return
     commit(claimLoot(mine, boss.index, loot), stunSaved())
     noteBonus(me, loot.pts)
@@ -560,7 +579,7 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
   const lootGot = phase === 'clear' && st?.defeated ? stats.lt?.[String(bossIndex)] : null
   const lootHere = lootGot != null ? LOOT.map((l, tier) => ({ ...l, tier })).find((l) => l.pts === lootGot) || null : null
   // 지금 스킬을 쓰면 좋은 때를 알려 준다
-  const skillHint = view?.phase === 'cast' && role.id === view.move.role ? `지금 쓰면 ${view.move.unit} +${movePoints(role.id, view.move, true)}!` : view?.phase === 'grog' ? `지금 쓰면 피해 ${role.id === 'dps' ? GROG_SKILL : GROG_MULT}배!` : role.id === 'heal' && life < LIFE_MAX ? '지금 쓰면 생명이 차요!' : ready ? '친구와 같이 쓰면 합동 공격!' : ''
+  const skillHint = view?.phase === 'cast' && role.id === view.move.role ? `지금 쓰면 ${view.move.unit} +${movePoints(role.id, view.move, true)}!` : view?.phase === 'grog' ? `지금 쓰면 피해 ${role.id === 'dps' ? GROG_SKILL : GROG_MULT}배!` : role.id === 'heal' && life < LIFE_MAX ? '지금 쓰면 생명이 차요!' : ready && !solo ? '친구와 같이 쓰면 합동 공격!' : ''
   const banner = view ? <MoveBanner view={view} mine={role.id} my={myHelp} /> : null
   const skillBar = <SkillBar hero={hero} stats={stats} ready={ready} disabled={!open || hpShown <= 0} onUse={castNow} wide={wide} hint={skillHint} />
   const shop = (note = '') => <WeaponShop hero={hero} arms={arms} state={wallet.state} guest={!me} onBuy={buy} onReload={() => loadWallet(me).catch(() => {})} note={note} />
@@ -572,9 +591,9 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
   )
 
   // 나가기 — 싸우는 중에는 한 번 묻는다(기록은 방에 남아 있어서 같은 번호로 다시 들어올 수 있다)
-  const askLeave = () => window.confirm('보스전에서 나갈까요? 기록은 남아 있어서, 같은 번호로 다시 들어올 수 있어요.') && onLeave()
+  const askLeave = () => window.confirm(solo ? '연습을 그만할까요? 지금까지 모은 포인트는 남아요.' : '보스전에서 나갈까요? 기록은 남아 있어서, 같은 번호로 다시 들어올 수 있어요.') && onLeave()
   // 싸우는 중인데 TV에서 소식이 오래 없다 — TV 화면이 닫혔을 수 있다(TV는 싸우는 동안 20초마다 한 번은 소식을 보낸다)
-  const silent = fighting && now - sync.current.at > SILENT_MS
+  const silent = !solo && fighting && now - heard.current > SILENT_MS
   // 두 공격대 대결 — 내 팀(TV가 첫 보스 때 나눈다. 늦게 들어오면 조금 뒤에 정해진다)
   const team = teamOf(raid.vs, pid)
   const teamLine = team != null && (
@@ -585,19 +604,20 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
 
   return (
     <div className={`raid-bg flex min-h-[100dvh] flex-col text-white ${fightView ? 'lg:h-[100dvh] lg:overflow-hidden' : ''}`}>
-      <header className="flex shrink-0 items-center gap-2 px-4 py-3 lg:py-2">
-        <span className="rk-display shrink-0 whitespace-nowrap text-xl text-amber-200"><Ico name="sword" /> {code}</span>
+      {/* 전화기(좁은 화면)에서는 윗줄이 화면 밖으로 밀리지 않게 줄인다 — 싸우는 동안 방 번호를 접고, 연속 정답이 뜨면 역할 표시를 접는다 */}
+      <header className="flex shrink-0 items-center gap-2 px-4 py-3 lg:py-2" data-testid="raid-top">
+        <span className={`rk-display shrink-0 whitespace-nowrap text-xl text-amber-200 ${fighting || phase === 'clear' ? 'hidden sm:inline' : ''}`}><Ico name="sword" /> {solo ? '연습' : code}</span>
         <span className="min-w-0 truncate text-sm font-bold text-white/70"><HeroArt p={self} scale={1.5} /> {self.name}</span>
-        <RoleTag role={role} className="shrink-0 text-xs" />
+        <span className={`shrink-0 ${stats.k >= 2 ? 'hidden sm:inline-flex' : 'inline-flex'}`}><RoleTag role={role} className="text-xs" /></span>
         <TeamTag team={team} className="shrink-0 text-xs" />
         {(fighting || phase === 'clear') && <Life n={life} className="shrink-0 text-base lg:text-xl" />}
         <span ref={scoreEl} className="ml-auto shrink-0 rounded-full bg-amber-400/20 px-2.5 py-1 text-sm font-black text-amber-200" data-testid="raid-score"><Ico name="sword" /> {stats.d}</span>
         {wide && <span className="shrink-0 rounded-full bg-amber-400/20 px-2.5 py-1 text-sm font-black">{coin}</span>}
-        {stats.k >= 2 && <span className="shrink-0 rounded-full bg-rose-500/30 px-2.5 py-1 text-sm font-black text-rose-100">🔥 {stats.k}연속</span>}
+        {stats.k >= 2 && <span className="shrink-0 whitespace-nowrap rounded-full bg-rose-500/30 px-2.5 py-1 text-sm font-black text-rose-100" data-testid="raid-streak">🔥 {stats.k}<span className="hidden sm:inline">연속</span></span>}
         {wide && <Toggle3D lite />}
         <SoundMini />
         {phase !== 'end' && phase !== 'lobby' && (
-          <button onClick={askLeave} className="hidden shrink-0 rounded-full bg-white/10 px-2.5 py-1 text-xs font-bold text-white/70 lg:inline-block" data-testid="raid-leave">나가기</button>
+          <button onClick={askLeave} className="hidden shrink-0 rounded-full bg-white/10 px-2.5 py-1 text-xs font-bold text-white/70 lg:inline-block" data-testid="raid-leave">{solo ? '그만하기' : '나가기'}</button>
         )}
       </header>
       {silent && (
@@ -626,13 +646,15 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
             <div className="raid-boss-idle text-7xl"><HeroArt p={self} full scale={1.9} /></div>
             <p className="rk-display mt-3 text-3xl">{hero.name} 입장 완료!</p>
             <p className="mt-2 font-bold text-white/85" data-testid="raid-my-role">내 역할 <RoleTag role={role} className="mx-1 text-base" /> {role.job}</p>
-            <p className="mt-1 font-bold text-white/70">TV를 보세요. 곧 보스가 나타나요.</p>
-            <SoundCheck quiet={!!raid.quiet} className="mt-3" />
+            <p className="mt-1 font-bold text-white/70">{solo ? '곧 보스가 나타나요.' : 'TV를 보세요. 곧 보스가 나타나요.'}</p>
+            {!solo && <SoundCheck quiet={!!raid.quiet} className="mt-3" />}
+            {!solo && (
             <button onClick={() => setTutorial(true)} className={`rk-btn mt-4 px-6 py-3 text-xl ${tutSeen() ? '' : 'raid-skill-on'}`} data-testid="raid-tut-open">
               🎓 연습해 보기{!tutSeen() && <span className="ml-2 rounded-full bg-rose-500 px-2 py-0.5 align-middle text-xs font-black text-white">처음이면 꼭!</span>}
             </button>
-            <HowTo hero={hero} />
-            {me && <div className="mt-4 w-full max-w-2xl">{shop()}</div>}
+            )}
+            <HowTo hero={hero} solo={!!solo} />
+            {me && !solo && <div className="mt-4 w-full max-w-2xl">{shop()}</div>}
             <button onClick={onLeave} className="mt-8 text-sm font-bold text-white/50">나가기</button>
           </div>
         )}
@@ -695,7 +717,7 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
                 <div className="my-auto text-center">
                   <p className="text-3xl font-black text-amber-200">준비… 곧 문제가 나와요!</p>
                   {teamLine}
-                  <HowTo hero={hero} />
+                  <HowTo hero={hero} solo={!!solo} />
                 </div>
               )}
               {fighting && open && resting && (
@@ -831,7 +853,7 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
               {fighting && !open && (
                 <div className="mt-6 rounded-2xl bg-white/10 px-4 py-6 text-center">
                   <p className="text-2xl font-black text-amber-200">⏱ 시간 끝!</p>
-                  <p className="mt-1 font-bold text-white/70">TV를 보세요. 결과를 세고 있어요.</p>
+                  <p className="mt-1 font-bold text-white/70">{solo ? '결과를 세고 있어요.' : 'TV를 보세요. 결과를 세고 있어요.'}</p>
                 </div>
               )}
 
@@ -844,8 +866,13 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
                   <p className="rounded-2xl bg-white px-4 py-3 text-lg font-black text-[#1b1440]">
                     이번 보스에게 내가 준 피해 <span className="text-rose-600"><Ico name="sword" /> {mineHere}</span>
                   </p>
+                  {solo && (
+                    <button onClick={() => solo.next()} className="rk-btn w-full py-3.5 text-xl" data-testid="raid-solo-next">
+                      {st.more === false ? '결과 보기 ▶' : '다음 보스 ▶'}
+                    </button>
+                  )}
                   {(me || st.more !== false) && shop(st.more === false ? '' : '다음 보스가 나오면 상점이 닫혀요.')}
-                  {(st.top || []).length > 0 && (
+                  {!solo && (st.top || []).length > 0 && (
                     <ol className="space-y-1 text-left">
                       <li className="text-center text-sm font-black text-amber-200"><Ico name="crown" /> 이번 보스 공격왕</li>
                       {st.top.map((p) => (
@@ -858,7 +885,7 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
                       ))}
                     </ol>
                   )}
-                  <p className="pt-1 text-sm font-bold text-white/60">TV를 보세요. 곧 다음으로 넘어가요.</p>
+                  <p className="pt-1 text-sm font-bold text-white/60">{solo ? (st.more === false ? '곧 결과가 나와요.' : "준비되면 '다음 보스'를 눌러요.") : 'TV를 보세요. 곧 다음으로 넘어가요.'}</p>
                   {prev && <PrevWhy prev={prev} />}
                 </div>
               )}
@@ -867,24 +894,24 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
         )}
 
         {phase !== 'end' && phase !== 'lobby' && (
-          <button onClick={askLeave} className="mx-auto mt-6 block shrink-0 pb-2 text-xs font-bold text-white/40 underline lg:hidden" data-testid="raid-leave-small">보스전에서 나가기</button>
+          <button onClick={askLeave} className="mx-auto mt-6 block shrink-0 pb-2 text-xs font-bold text-white/40 underline lg:hidden" data-testid="raid-leave-small">{solo ? '연습 그만하기' : '보스전에서 나가기'}</button>
         )}
-        {phase === 'end' && <PlayerEnd score={stats.d} scoreTitle="내가 준 피해" pid={pid} raid={raid} wrong={wrongItems} note={note} onLeave={onLeave} points={stats.pt} shop={me ? shop() : null} />}
+        {phase === 'end' && <PlayerEnd score={stats.d} scoreTitle="내가 준 피해" pid={pid} raid={raid} wrong={wrongItems} note={note} onLeave={onLeave} points={stats.pt} shop={me ? shop() : null} solo={solo} />}
       </main>
     </div>
   )
 }
 
 // 시작하기 전 — 하는 방법
-function HowTo({ hero }) {
+function HowTo({ hero, solo = false }) {
   return (
     <ul className="mx-auto mt-5 w-fit space-y-1.5 rounded-2xl bg-white/10 px-5 py-4 text-left text-sm font-bold text-white/85 lg:text-lg">
       <li><Ico name="sword" /> 문제를 맞히면 바로 보스를 공격해요</li>
       <li><Ico name="shield" /> 내 속도로 풀어요. 많이 풀수록 많이 공격해요</li>
       <li><Ico name="gem" /> 맞히면 에너지가 1칸, 3번 연속이면 1칸 더 차요</li>
       <li><Ico name="gem" /> 5칸이 차면 스킬 <b className="text-amber-200">{hero.special}</b>! {hero.skill.text}</li>
-      <li><Ico name="skull" /> 보스가 큰 기술을 준비하면 다 같이 맞혀서 막아요. 막으면 피해 {GROG_MULT}배!</li>
-      <li><Ico name="star" /> 친구들과 같은 때에 스킬을 쓰면 <b className="text-sky-200">합동 공격</b>! TV를 보고 맞춰요</li>
+      <li><Ico name="skull" /> 보스가 큰 기술을 준비하면 {solo ? '시간 안에' : '다 같이'} 맞혀서 막아요. 막으면 피해 {GROG_MULT}배!</li>
+      {!solo && <li><Ico name="star" /> 친구들과 같은 때에 스킬을 쓰면 <b className="text-sky-200">합동 공격</b>! TV를 보고 맞춰요</li>}
       <li><Ico name={roleOf(hero).ico} /> 나는 <b className="text-amber-200">{roleOf(hero).name}</b> 역할 — {roleOf(hero).job}</li>
       <li><Ico name="coin" /> 맞히면 포인트! 보스를 잡고 나면 상점에서 무기를 사요</li>
       <li><Ico name="scroll" /> 틀리면 풀이를 봐요. 그 문제는 조금 뒤에 한 번 더 나와요</li>
