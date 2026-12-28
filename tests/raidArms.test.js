@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { existsSync } from 'node:fs'
-import { safeArms, earnPoints, buyArm, guestArms } from '../src/utils/raidArms.js'
+import { safeArms, earnPoints, buyArm, guestArms, LOOT, bossLoot, claimLoot, lootClaimed, lootSummary } from '../src/utils/raidArms.js'
 import { WEAPONS, WEAPON_TIERS, weaponsOf, weaponById, bestWeapon, powerText, withEul } from '../src/data/raidWeapons.js'
 import { HEROES } from '../src/data/raidHeroes.js'
 import { rushAnswer, rushNext, rushQuestionAt, castSkill, questionPoints, RETRY_GAP } from '../src/utils/bossRaid.js'
@@ -144,5 +144,58 @@ describe('계정 기록에 더하기', () => {
     expect(again.arms.pts).toBe(2)
     const later = applyBatch(again, [{ q: q('a'), ok: true, at: 3, pt: 1 }])
     expect(Object.keys(later.wrong)).toHaveLength(0)
+  })
+
+  it('보스 전리품: 때린 친구는 모두 상자를 받고, 같은 보스에서 두 번 받지 않는다', () => {
+    expect(bossLoot({ room: 1, pid: 'a', bossIndex: 0, damage: 0 })).toBe(null) // 때리지 않았으면 없다
+    const one = bossLoot({ room: 1, pid: 'a', bossIndex: 0, damage: 3 })
+    expect(LOOT.map((l) => l.id)).toContain(one.id)
+    expect(bossLoot({ room: 1, pid: 'a', bossIndex: 0, damage: 9 })).toEqual(one) // 새로고침해도 같은 상자
+    // 운 — 여러 학생·여러 판에 걸쳐 세 가지가 모두 나오고, 나무 상자가 가장 흔하다
+    const count = [0, 0, 0]
+    for (let r = 0; r < 40; r++) for (let i = 0; i < 25; i++) count[bossLoot({ room: r, pid: 's' + i, bossIndex: r % 5, damage: 1 }).tier]++
+    expect(count[0]).toBeGreaterThan(count[1])
+    expect(count[1]).toBeGreaterThan(count[2])
+    expect(count[2]).toBeGreaterThan(40) // 1000번에 황금 상자가 100번쯤
+    expect(count[2]).toBeLessThan(170)
+    // 한 판에 황금 상자가 몰리지 않는다 — 25명 가운데 대개 1~4명
+    const golds = Array.from({ length: 300 }, (_, r) => Array.from({ length: 25 }, (_, i) => bossLoot({ room: 1766800000000 + r * 977, pid: 'bot' + i, bossIndex: r % 6, damage: 1 }).tier).filter((x) => x === 2).length)
+    expect(Math.max(...golds)).toBeLessThanOrEqual(9)
+    expect(golds.filter((n) => n >= 7).length).toBeLessThanOrEqual(4)
+    const mean = golds.reduce((a, b) => a + b, 0) / golds.length
+    expect(mean).toBeGreaterThan(1.8)
+    expect(mean).toBeLessThan(3.2)
+    // 3등 안이면 적어도 은 상자, 최종 보스는 한 단계 좋은 상자
+    for (let i = 0; i < 60; i++) {
+      const base = bossLoot({ room: 7, pid: 'p' + i, bossIndex: 1, damage: 1 })
+      expect(bossLoot({ room: 7, pid: 'p' + i, bossIndex: 1, damage: 1, rank: 2 }).tier).toBe(Math.max(1, base.tier))
+      expect(bossLoot({ room: 7, pid: 'p' + i, bossIndex: 1, damage: 1, final: true }).tier).toBe(Math.min(2, base.tier + 1))
+      expect(bossLoot({ room: 7, pid: 'p' + i, bossIndex: 1, damage: 1, rank: 4 }).tier).toBe(base.tier)
+    }
+    // 내 기록에 넣기 — 포인트가 늘고, 받은 보스가 남는다. 다른 기록은 그대로
+    const before = Object.freeze({ s: 4, d: 9, pt: 5, bd: { 0: 9 }, own: ['knight1'] })
+    const after = claimLoot(before, 0, one)
+    expect(after).toEqual({ ...before, pt: 5 + one.pts, lt: { 0: one.pts } })
+    expect(lootClaimed(after, 0)).toBe(true)
+    expect(lootClaimed(after, 1)).toBe(false)
+    expect(claimLoot(after, 0, one)).toBe(after) // 또 받지 않는다
+    expect(claimLoot(after, 1, null)).toBe(after)
+    const two = claimLoot(after, 1, LOOT.map((l, tier) => ({ ...l, tier }))[2])
+    expect(two.pt).toBe(5 + one.pts + 8)
+    expect(two.lt).toEqual({ 0: one.pts, 1: 8 })
+    // TV의 요약 — 학생 기기와 같은 셈
+    const players = Array.from({ length: 25 }, (_, i) => ({ id: 's' + i, bd: i < 22 ? { 2: 3 + i } : {} }))
+    const sum = lootSummary(players, { room: 5, bossIndex: 2, top: [{ id: 's21', rank: 1 }] })
+    expect(sum.n).toBe(22)
+    expect(Object.keys(sum.by).length).toBe(22)
+    for (const p of players.slice(0, 22)) expect(sum.by[p.id]).toBe(bossLoot({ room: 5, pid: p.id, bossIndex: 2, damage: 1, rank: p.id === 's21' ? 1 : 0 }).tier)
+    expect(sum.gold).toBe(Object.values(sum.by).filter((t) => t === 2).length)
+  })
+  it('전리품 포인트는 계정의 포인트만 늘린다(풀이 기록·노트는 그대로)', () => {
+    const base = applyBatch({ ...emptyBook() }, [{ q: q('a'), ok: true, at: 1, pt: 1 }])
+    const after = applyBatch(Object.freeze(base), [{ ok: true, at: 2, pt: 4, bonus: true }])
+    expect(after.arms.pts).toBe(base.arms.pts + 4)
+    expect(after.arms.got).toBe(base.arms.got + 4)
+    expect({ ...after, arms: null }).toEqual({ ...base, arms: null })
   })
 })

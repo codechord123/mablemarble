@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { MOVES, LIFE_MAX, LIFE_AFTER_WIPE, EASE_FIRST, nextEase, healNeed, GROG_MULT, movePoints, addMovePoints, moveGot, moveSecs, moveNeed, pickMove, moveNo, moveOrder, bossHpNow, failMove, healLife, moveState } from '../src/utils/raidMoves.js'
+import { MOVES, LIFE_MAX, LIFE_AFTER_WIPE, EASE_FIRST, nextEase, healNeed, GROG_MULT, movePoints, addMovePoints, moveGot, moveSecs, moveNeed, pickMove, moveNo, moveOrder, bossHpNow, failMove, healLife, moveState, addRoleStats, FAMILY_MOVES, moveById, moveGap, moveFamily, MOVE_GAP, RAGE_AT } from '../src/utils/raidMoves.js'
+import { BOSS_ROSTER, BOSS_FAMILIES } from '../src/utils/bossRaid.js'
 import { rushAnswer, castSkill, ENERGY_MAX } from '../src/utils/bossRaid.js'
 import { HEROES, ROLES, ROLE_ORDER, roleOf, roleCounts, heroById } from '../src/data/raidHeroes.js'
 
@@ -33,6 +34,13 @@ describe('보스의 큰 기술', () => {
     expect(movePoints('tank', null)).toBe(0)
   })
   it('내 점수는 같은 기술 안에서만 쌓이고, 반의 게이지는 그 기술의 점수만 더한다', () => {
+    // 시상에 쓰는 누적 기록 — 기술이 바뀌어도 지워지지 않는다
+    let tally = addRoleStats({ s: 1 }, { help: 3, key: true })
+    tally = addRoleStats(tally, { help: 1, key: false, grog: 4 })
+    tally = addRoleStats(tally, { grog: 6 })
+    expect(tally).toEqual({ s: 1, mh: 4, mk: 3, gd: 10 })
+    expect(addRoleStats(tally, {})).toBe(tally) // 한 일이 없으면 그대로(기록을 다시 쓰지 않는다)
+    expect(addRoleStats(tally, { help: 0, grog: 0 })).toBe(tally)
     let st = addMovePoints({ s: 3 }, 1, 3)
     st = addMovePoints(st, 1, 1)
     expect(st).toEqual({ s: 3, mv: { n: 1, c: 4 } })
@@ -166,5 +174,86 @@ describe('학생 기기에서 보는 기술 상태', () => {
     // TV가 5000에 적었고 이 기기 시계로 12000에 받았다 → 이미 7초가 지났다
     expect(moveState({ ...cast, state: 'ok', t: 10000 }, 12000, 12000, false).left).toBe(3000)
     expect(moveState({ ...cast, state: 'ok', t: 10000 }, 30000, 30000, false)).toBe(null)
+  })
+})
+
+describe('보스 갈래마다 다른 기술 · 광폭화', () => {
+  const all = { tank: 6, dps: 7, magic: 6, heal: 6 }
+  it('여섯 갈래 모두 네 기술의 이름이 있고, 규칙(역할·게이지 이름)은 그대로다', () => {
+    expect(Object.keys(FAMILY_MOVES).sort()).toEqual(Object.keys(BOSS_FAMILIES).sort())
+    const names = new Set()
+    for (const [fam, set] of Object.entries(FAMILY_MOVES)) {
+      expect(Object.keys(MOVES)).toContain(set.sign)
+      for (const id of Object.keys(MOVES)) {
+        const m = moveById(id, fam)
+        expect(m.id).toBe(id)
+        expect(m.role).toBe(MOVES[id].role)
+        expect(m.unit).toBe(MOVES[id].unit)
+        expect(m.color).toBe(MOVES[id].color)
+        for (const k of ['name', 'warn', 'call', 'ok', 'fail']) expect(typeof m[k] === 'string' && m[k].length > 1, `${fam}.${id}.${k}`).toBe(true)
+        expect(m.grog).toBeGreaterThanOrEqual(10)
+        expect(m.grog).toBeLessThanOrEqual(16)
+        expect(!!m.sign).toBe(set.sign === id)
+        expect(moveById(id, fam)).toBe(m) // 같은 것을 다시 만들지 않는다
+        names.add(`${fam}:${m.name}`)
+      }
+      // 생명이 걸린 기술이 갈래마다 둘은 넘는다
+      expect(Object.keys(MOVES).filter((id) => moveById(id, fam).hurts).length).toBeGreaterThanOrEqual(2)
+    }
+    expect(names.size).toBe(24)
+    // 갈래를 모르면 기본 기술
+    expect(moveById('smash')).toBe(MOVES.smash)
+    expect(moveById('smash', 'nope')).toBe(MOVES.smash)
+    expect(moveById('nope', 'dragon')).toBe(null)
+    // 고유 기술의 주인공 역할이 갈래마다 고르게 — 한 역할만 늘 주인공이 되지 않는다
+    const signRoles = new Set(Object.entries(FAMILY_MOVES).map(([fam, set]) => moveById(set.sign, fam).role))
+    expect(signRoles.size).toBe(4)
+    // 보스 명단의 모든 보스가 갈래를 가진다
+    for (const b of BOSS_ROSTER) expect(Object.keys(FAMILY_MOVES)).toContain(moveFamily(b))
+    expect(moveFamily({ art: 'dragon_red' })).toBe('dragon')
+    expect(moveFamily(null)).toBe('bone')
+  })
+  it('고유 기술이 그 보스의 첫 기술로 나오고, 한 바퀴마다 다시 나온다', () => {
+    for (const [fam, set] of Object.entries(FAMILY_MOVES)) {
+      for (let seed = 0; seed < 6; seed++) {
+        const seq = Array.from({ length: 8 }, (_, k) => pickMove(all, k, seed, fam))
+        expect(seq[0].id).toBe(set.sign)
+        expect(seq[0].sign).toBe(true)
+        expect(seq[4].id).toBe(set.sign)
+        expect(new Set(seq.slice(0, 4).map((m) => m.id)).size).toBe(4) // 네 번 안에 네 역할이 모두 주인공이 된다
+        for (let k = 1; k < 8; k++) expect(seq[k].id).not.toBe(seq[k - 1].id)
+      }
+    }
+    // 주인공 역할이 공격대에 없으면 고유 기술은 나오지 않는다
+    const noTank = { dps: 3, magic: 2, heal: 2 }
+    for (let k = 0; k < 9; k++) expect(pickMove(noTank, k, 2, 'dragon').id).not.toBe('smash')
+    // 생명이 걸린 기술이 하나도 없는 조합이면 내려찍기를 넣는다(박쥐의 흡혈은 생명이 줄지 않는다)
+    const onlyMagic = { magic: 4 }
+    expect(new Set(Array.from({ length: 6 }, (_, k) => pickMove(onlyMagic, k, 0, 'bat').id))).toEqual(new Set(['curse', 'smash']))
+    expect(pickMove({}, 0, 0, 'mech').id).toBe('smash')
+  })
+  it('흡혈·자가 수리: 못 막으면 보스가 체력을 되찾는다(생명은 그대로)', () => {
+    const boss = { maxHp: 100, heal: 0 }
+    const drain = moveById('curse', 'bat')
+    expect(drain.hurts).toBe(false)
+    expect(failMove(3, boss, 40, drain)).toEqual({ life: 3, wipe: false, heal: 12 })
+    expect(failMove(3, boss, 5, drain)).toEqual({ life: 3, wipe: false, heal: 5 }) // 깎은 만큼만
+    expect(failMove(1, boss, 40, drain).life).toBe(1)
+    expect(failMove(2, boss, 50, moveById('weak', 'mech'))).toEqual({ life: 2, wipe: false, heal: 10 })
+    // 다른 기술은 그대로
+    expect(failMove(3, boss, 30, moveById('smash', 'dragon'))).toEqual({ life: 2, wipe: false, heal: 0 })
+    expect(failMove(1, boss, 60, moveById('poison', 'slime'))).toEqual({ life: LIFE_AFTER_WIPE, wipe: true, heal: 20 })
+  })
+  it('광폭화: 체력이 30% 아래면 기술 사이가 짧아진다', () => {
+    expect(moveGap(1)).toBe(MOVE_GAP)
+    expect(moveGap(RAGE_AT + 0.01)).toBe(MOVE_GAP)
+    expect(moveGap(RAGE_AT)).toBeLessThan(MOVE_GAP * 0.7)
+    expect(moveGap(0.1)).toBeGreaterThanOrEqual(10)
+  })
+  it('학생 기기: 방 소식의 갈래(fam)로 그 보스의 기술을 읽는다', () => {
+    const s = moveState({ n: 1, kind: 'smash', fam: 'dragon', state: 'cast', t: 20000, w: 1000 }, 1000, 2000)
+    expect(s.move.name).toBe('화염 숨결')
+    expect(s.casting).toBe(true)
+    expect(moveState({ n: 1, kind: 'smash', state: 'cast', t: 20000, w: 1000 }, 1000, 2000).move).toBe(MOVES.smash) // 예전 방
   })
 })

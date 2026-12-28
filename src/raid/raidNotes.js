@@ -31,6 +31,11 @@ export function noteAnswer(me, q, ok, { pt = 0, re = false } = {}) {
   if (!me?.username || !q) return
   write(me, [...read(me), { q: ok ? slim(q) : q, ok, at: Date.now(), ...(pt > 0 ? { pt } : {}), ...(re ? { re: true } : {}) }])
 }
+// 문제와 상관없는 보너스 포인트(보스 전리품) — 풀이 기록에는 들어가지 않고 포인트만 쌓인다
+export function noteBonus(me, pt) {
+  if (!me?.username || !(pt > 0)) return
+  write(me, [...read(me), { ok: true, at: Date.now(), pt, bonus: true }])
+}
 export const pendingNotes = (me) => (me?.username ? read(me).length : 0)
 // 아직 계정에 보내지 않은 포인트
 export const pendingPoints = (me) => (me?.username ? read(me).reduce((n, x) => n + (x.pt || 0), 0) : 0)

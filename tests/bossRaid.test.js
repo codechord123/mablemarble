@@ -5,7 +5,7 @@ import { BOSS_LOOKS, HERO_LOOKS, bossLook, bossLookKey } from '../src/raid/looks
 import { BUNDLED_SETS } from '../src/data/bundledSets.js'
 import {
   pickRaidQuestions, planBosses, pickBosses, bossTiers, BOSS_ROSTER, BOSS_FAMILIES, bossFamily, bossHp, judgeRaid, raidDamage, applyRound, rankRaid, boardAccuracy, raidGrade, publicQuestion, answerText, bossLine, bossTaunt, bossRaging,
-  expectedSecs, avgDamage, rushReach, baseDamage, rushOrder, rushQuestionAt, rushAnswer, castSkill, rushDealt, rankRush, rushAccuracy, mostMissed, stunMs, readLockMs, rushTaunt, rushAwards,
+  expectedSecs, avgDamage, rushReach, baseDamage, rushOrder, rushQuestionAt, rushAnswer, castSkill, rushDealt, rankRush, rushAccuracy, mostMissed, stunMs, readLockMs, rushTaunt, rushAwards, roleAwards, myAwards,
   RUSH_TOTALS, RUSH_TOTAL, RUSH_MIN_LEFT, ENERGY_MAX, RETRY_GAP, rushNext, questionPoints, STREAK_BONUS, rushBossSecs, rushLeft, rushSpeed, nextRushBoss, planRushBosses, rushGrade,
   RAID_LEVELS, CRIT_RATE,
 } from '../src/utils/bossRaid.js'
@@ -525,12 +525,41 @@ describe('각자 속도 모드', () => {
       { id: 'c', name: '다', rank: 3, score: 4, right: 3, tried: 3, best: 3 }, // 3문제뿐이라 정확왕은 아니다
     ]
     expect(rushAwards(ranking)).toEqual([
-      { icon: '⚔️', title: '공격왕', names: ['가'], text: '피해 20' },
-      { icon: '📚', title: '문제왕', names: ['가'], text: '12문제 맞힘' },
-      { icon: '🎯', title: '정확왕', names: ['나'], text: '정답률 100%' },
-      { icon: '🔥', title: '연속왕', names: ['나'], text: '7번 연속' },
+      { icon: '⚔️', title: '공격왕', names: ['가'], more: 0, ids: ['a'], text: '피해 20' },
+      { icon: '📚', title: '문제왕', names: ['가'], more: 0, ids: ['a'], text: '12문제 맞힘' },
+      { icon: '🎯', title: '정확왕', names: ['나'], more: 0, ids: ['b'], text: '정답률 100%' },
+      { icon: '🔥', title: '연속왕', names: ['나'], more: 0, ids: ['b'], text: '7번 연속' },
     ])
-    expect(rushAwards(ranking.map((p) => ({ ...p, skills: p.id === 'c' ? 4 : 1 }))).at(-1)).toEqual({ icon: '✨', title: '스킬왕', names: ['다'], text: '4번 사용' })
+    expect(rushAwards(ranking.map((p) => ({ ...p, skills: p.id === 'c' ? 4 : 1 }))).at(-1)).toEqual({ icon: '✨', title: '스킬왕', names: ['다'], more: 0, ids: ['c'], text: '4번 사용' })
     expect(rushAwards([{ id: 'z', name: '하', rank: 1, score: 0, right: 0, tried: 2, best: 0 }])).toEqual([])
+  })
+  it('역할 시상: 역할마다 제 몫을 가장 잘한 친구가 받고, 같은 점수면 함께 받는다', () => {
+    const p = (id, role, more = {}) => ({ id, name: id.toUpperCase(), role, rank: 9, score: 1, right: 1, tried: 1, best: 1, skills: 0, mh: 0, mk: 0, gd: 0, ...more })
+    const ranking = [
+      p('t1', 'tank', { mk: 9, mh: 12 }), p('t2', 'tank', { mk: 6, mh: 14 }),
+      p('m1', 'magic', { mk: 3, mh: 5 }), p('m2', 'magic', { mk: 3, mh: 4 }),
+      p('h1', 'heal', { skills: 2, mk: 0, mh: 2 }), p('h2', 'heal', { skills: 1, mk: 3, mh: 3 }),
+      p('d1', 'dps', { gd: 18, mh: 1 }), p('d2', 'dps', { gd: 4, mh: 6, mk: 6 }),
+    ]
+    const got = roleAwards(ranking)
+    expect(got.map((a) => a.title)).toEqual(['최고의 방패', '주문 차단왕', '최고의 치유사', '그로기 공격왕', '협동왕'])
+    expect(got[0]).toEqual({ icon: '🛡️', title: '최고의 방패', names: ['T1'], more: 0, ids: ['t1'], text: '방패 9점' })
+    expect(got[1].ids).toEqual(['m1', 'm2']) // 같은 점수 — 함께 받는다
+    expect(got[2].ids).toEqual(['h1']) // 치유 스킬 2번(12점) > 스킬 1번 + 정화 3(9점)
+    expect(got[2].text).toBe('치유 스킬 2번')
+    expect(got[3]).toMatchObject({ ids: ['d1'], text: '그로기 피해 18' })
+    expect(got[4]).toMatchObject({ ids: ['t2'], text: '함께 막기 14점' }) // 협동왕은 역할과 상관없다
+    // 그 역할이 없거나 아무도 한 일이 없으면 그 상은 없다
+    expect(roleAwards(ranking.filter((x) => x.role !== 'heal')).map((a) => a.title)).not.toContain('최고의 치유사')
+    expect(roleAwards([p('a', 'tank'), p('b', 'dps')])).toEqual([])
+    expect(roleAwards([{ id: 'old', name: '옛', rank: 1, score: 3 }])).toEqual([]) // 예전 방의 순위(역할 기록이 없다)
+    // 25명 — 같은 점수가 많으면 이름은 셋까지, 나머지는 몇 명인지만
+    const many = Array.from({ length: 25 }, (_, i) => p('s' + i, 'tank', { mk: 3, mh: 3 }))
+    expect(roleAwards(many)[0]).toMatchObject({ names: ['S0', 'S1', 'S2'], more: 22 })
+    expect(roleAwards(many)[0].ids.length).toBe(25)
+    // 내가 받은 상
+    expect(myAwards(ranking, 'd1').map((a) => a.title)).toEqual(['그로기 공격왕'])
+    expect(myAwards(ranking, 'm2').map((a) => a.title)).toEqual(['주문 차단왕'])
+    expect(myAwards(ranking, null)).toEqual([])
   })
 })

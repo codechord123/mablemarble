@@ -8,7 +8,7 @@
 //   · 게이지 크기는 결과를 따라 움직인다(nextEase): 막으면 다음은 조금 크게, 못 막으면 작게.
 //     — 반의 속도를 잘못 어림해도 '대개 막지만 가끔 못 막는' 자리로 스스로 찾아간다. 첫 기술은 넉넉하다.
 // 진행은 TV가 한다(방 문서의 mv·life). 학생 기기는 자기가 보탠 점수만 자기 기록(mv: { n, c })에 적는다.
-import { rushReach } from './bossRaid.js'
+import { rushReach, bossFamily } from './bossRaid.js'
 
 // role: 주인공 역할 · unit: 게이지 이름 · hurts: 못 막으면 생명이 줄어드는가 · grog: 막았을 때 그로기 시간(초)
 export const MOVES = {
@@ -17,7 +17,70 @@ export const MOVES = {
   poison: { id: 'poison', role: 'heal', name: '독 안개', warn: '독 안개가 퍼진다!', call: '치유 역할, 안개를 걷어라!', unit: '정화', ok: '안개를 걷어 냈다!', fail: '독 안개에 당했다!', hurts: true, grog: 10, color: '#34d399' },
   weak: { id: 'weak', role: 'dps', name: '빈틈', warn: '보스가 빈틈을 보였다!', call: '공격 역할, 급소를 노려라!', unit: '명중', ok: '급소 명중!', fail: '빈틈이 사라졌다…', hurts: false, grog: 14, color: '#fb7185' },
 }
-export const moveById = (id) => MOVES[id] || null
+// ─── 보스 갈래마다 다른 기술 ───
+// 규칙(주인공 역할·게이지·점수)은 같고, 이름과 장면이 갈래마다 다르다. 갈래마다 '고유 기술'(sign)이 하나 있어
+// 그 보스의 첫 기술로 나오고 한 바퀴마다 다시 나온다 — 용은 방어, 박쥐는 마법, 슬라임은 치유, 고대 기계는 공격 역할이 주인공이 된다.
+// 고유 기술에만 있는 것: haste 예고 시간 배수(짧을수록 급하다) · grog 막았을 때 그로기 시간 · drain 못 막으면 보스가 되찾는 체력(최대 체력의 몇 배)
+export const FAMILY_MOVES = {
+  slime: {
+    sign: 'poison',
+    smash: { name: '덮치기', warn: '슬라임이 높이 뛰어올랐다!', fail: '슬라임에 깔렸다!' },
+    curse: { name: '끈적 주문', warn: '끈적한 기운이 모인다!', fail: '온몸이 끈적해졌다!' },
+    poison: { name: '산성 웅덩이', warn: '바닥에 산성 웅덩이가 퍼진다!', call: '치유 역할, 웅덩이를 씻어 내라!', ok: '웅덩이를 씻어 냈다!', fail: '산성에 닿았다!', grog: 13 },
+    weak: { name: '드러난 핵', warn: '슬라임의 핵이 드러났다!', call: '공격 역할, 핵을 노려라!', ok: '핵 명중!', fail: '핵이 다시 숨었다…' },
+  },
+  bat: {
+    sign: 'curse',
+    smash: { name: '급강하', warn: '박쥐가 천장까지 날아올랐다!', fail: '급강하에 맞았다!' },
+    curse: { name: '흡혈', warn: '박쥐가 송곳니를 드러냈다!', call: '마법 역할, 흡혈을 끊어라!', ok: '흡혈을 끊었다!', fail: '보스가 기운을 빨아들였다!', hurts: false, drain: 0.12, grog: 13 },
+    poison: { name: '초음파', warn: '귀를 찌르는 소리가 퍼진다!', call: '치유 역할, 정신을 차리게 하라!', ok: '초음파를 이겨 냈다!', fail: '머리가 어지럽다!' },
+    weak: { name: '지친 날개', warn: '박쥐의 날갯짓이 느려졌다!', call: '공격 역할, 날개를 노려라!', ok: '날개 명중!', fail: '박쥐가 다시 날아올랐다…' },
+  },
+  dragon: {
+    sign: 'smash',
+    smash: { name: '화염 숨결', warn: '용이 숨을 크게 들이마신다!', call: '방어 역할, 방패로 불길을 막아라!', ok: '불길을 막아 냈다!', fail: '불길에 휩싸였다!', haste: 0.85, grog: 14 },
+    curse: { name: '용의 포효', warn: '용이 고개를 치켜들었다!', call: '마법 역할, 포효를 잠재워라!', ok: '포효를 잠재웠다!', fail: '포효에 몸이 굳었다!' },
+    poison: { name: '불타는 땅', warn: '바닥이 달아오른다!', call: '치유 역할, 불길을 꺼라!', ok: '불길을 껐다!', fail: '불길에 데었다!' },
+    weak: { name: '역린', warn: '턱 밑의 거꾸로 난 비늘이 드러났다!', call: '공격 역할, 역린을 노려라!', ok: '역린 명중!', fail: '역린이 가려졌다…' },
+  },
+  mech: {
+    sign: 'weak',
+    smash: { name: '강철 주먹', warn: '기계가 주먹을 치켜들었다!', fail: '강철 주먹에 맞았다!' },
+    curse: { name: '레이저 충전', warn: '눈에 빛이 모인다!', call: '마법 역할, 충전을 끊어라!', ok: '충전을 끊었다!', fail: '레이저에 맞았다!' },
+    poison: { name: '검은 매연', warn: '검은 연기가 퍼진다!', call: '치유 역할, 연기를 걷어라!', ok: '연기를 걷어 냈다!', fail: '연기를 마셨다!' },
+    weak: { name: '자가 수리', warn: '기계가 멈춰 서서 몸을 고친다!', call: '공격 역할, 고치기 전에 부숴라!', ok: '수리를 막았다!', fail: '기계가 몸을 고쳤다!', drain: 0.1, grog: 16 },
+  },
+  human: {
+    sign: 'curse',
+    smash: { name: '회전 베기', warn: '악당이 칼을 크게 휘두른다!', fail: '회전 베기에 맞았다!' },
+    curse: { name: '금지된 주문', warn: '악당이 금지된 주문을 외운다!', ok: '주문을 끊었다!', fail: '금지된 주문에 걸렸다!', haste: 0.9, grog: 13 },
+    poison: { name: '연막탄', warn: '악당이 연막탄을 던졌다!', call: '치유 역할, 연기를 걷어라!', ok: '연기를 걷어 냈다!', fail: '연기 속에서 당했다!' },
+    weak: { name: '방심', warn: '악당이 한눈을 판다!', call: '공격 역할, 지금 노려라!', ok: '허를 찔렀다!', fail: '악당이 다시 자세를 잡았다…' },
+  },
+  bone: {
+    sign: 'smash',
+    smash: { name: '뼈 내려찍기', warn: '해골이 무기를 높이 들었다!', fail: '내려찍기에 맞았다!', grog: 12 },
+    curse: { name: '망자의 저주', warn: '해골의 눈이 푸르게 빛난다!', fail: '저주에 걸렸다!' },
+    poison: { name: '무덤 안개', warn: '차가운 안개가 깔린다!', fail: '안개에 갇혔다!' },
+    weak: { name: '금 간 뼈', warn: '해골의 뼈에 금이 갔다!', call: '공격 역할, 금 간 곳을 노려라!', ok: '뼈가 부서졌다!', fail: '금이 다시 붙었다…' },
+  },
+}
+// fam: 보스의 갈래(없으면 기본 기술). 고유 기술에는 sign: true가 붙는다
+const famMoves = {}
+export function moveById(id, fam = null) {
+  const base = MOVES[id]
+  if (!base) return null
+  const set = fam ? FAMILY_MOVES[fam] : null
+  if (!set?.[id]) return base
+  const key = `${fam}:${id}`
+  if (!famMoves[key]) famMoves[key] = { ...base, ...set[id], ...(set.sign === id ? { sign: true } : {}) }
+  return famMoves[key]
+}
+export const moveFamily = (boss) => bossFamily(boss?.art)
+
+// ─── 광폭화 ─── 보스의 체력이 이만큼 아래로 내려가면 기술이 더 자주 나온다
+export const RAGE_AT = 0.3
+export const RAGE_GAP = 0.55 // 기술 사이 쉬는 시간의 배수
 
 export const LIFE_MAX = 3 // 공격대 생명
 export const LIFE_AFTER_WIPE = 3 // 생명이 0이 된 뒤 다시 시작하는 칸 수
@@ -45,6 +108,18 @@ export function movePoints(role, move, skill = false) {
 }
 // 내 기록에 보탠 점수를 더한다 — n: 기술 번호(다른 기술의 점수는 버린다)
 export const addMovePoints = (stats, n, pts) => ({ ...stats, mv: { n, c: (stats?.mv?.n === n ? stats.mv.c || 0 : 0) + pts } })
+// 시상에 쓰는 누적 기록(판이 끝날 때까지 쌓인다) — mh: 기술을 막는 데 보탠 점수, mk: 그 가운데 주인공 역할로 보탠 점수, gd: 보스가 비틀거릴 때 준 피해
+// help: 이번에 보탠 점수 · key: 내가 그 기술의 주인공 역할인가 · grog: 비틀거리는 보스에게 이번에 준 피해
+export function addRoleStats(stats, { help = 0, key = false, grog = 0 } = {}) {
+  if (!(help > 0) && !(grog > 0)) return stats
+  const next = { ...stats }
+  if (help > 0) {
+    next.mh = (stats?.mh || 0) + help
+    if (key) next.mk = (stats?.mk || 0) + help
+  }
+  if (grog > 0) next.gd = (stats?.gd || 0) + grog
+  return next
+}
 // 반이 지금까지 채운 게이지
 export const moveGot = (players, n) => players.reduce((sum, p) => sum + (p.mv?.n === n ? p.mv.c || 0 : 0), 0)
 
@@ -70,12 +145,23 @@ export function moveNeed({ pool, secs, move, counts, speed = null, ease = EASE_F
 // 다음 기술 고르기 — 주인공 역할이 공격대에 있는 기술만 쓴다(막을 사람이 없는 기술은 억울하다).
 // 생명이 걸린 기술이 하나도 없으면 내려찍기를 넣는다(모두 1점씩으로 막는다).
 // k: 이 보스에서 몇 번째 기술인지(0부터) · seed: 보스마다 차례가 달라지게
-export function pickMove(counts, k = 0, seed = 0) {
+// fam: 보스의 갈래 — 고유 기술이 맨 먼저 나오고, 한 바퀴마다 다시 나온다(주인공 역할이 공격대에 있을 때)
+export function pickMove(counts, k = 0, seed = 0, fam = null) {
   const order = ['smash', 'weak', 'curse', 'poison']
   let can = order.filter((id) => (counts?.[MOVES[id].role] || 0) > 0)
-  if (!can.some((id) => MOVES[id].hurts)) can = ['smash', ...can]
-  return MOVES[can[(((k + seed) % can.length) + can.length) % can.length]]
+  if (!can.some((id) => moveById(id, fam).hurts)) can = ['smash', ...can.filter((id) => id !== 'smash')]
+  const at = (list, i) => list[((i % list.length) + list.length) % list.length]
+  const sign = fam ? FAMILY_MOVES[fam]?.sign : null
+  if (sign && can.includes(sign)) {
+    const rest = can.filter((id) => id !== sign)
+    const lap = rest.length + 1
+    const pos = ((k % lap) + lap) % lap
+    return moveById(pos === 0 || !rest.length ? sign : at(rest, pos - 1 + seed), fam)
+  }
+  return moveById(at(can, k + seed), fam)
 }
+// 기술 사이 쉬는 시간(초) — hpFrac: 보스의 남은 체력(0~1)
+export const moveGap = (hpFrac) => (hpFrac <= RAGE_AT ? MOVE_GAP * RAGE_GAP : MOVE_GAP)
 // 기술 번호 — 보스가 바뀌어도 겹치지 않게(학생 기록에 남은 옛 점수가 새 기술에 섞이지 않는다)
 export const moveNo = (bossIndex, k) => bossIndex * 100 + k + 1
 export const moveOrder = (n) => (n > 0 ? (n - 1) % 100 : -1) // 그 보스에서 몇 번째였는지
@@ -83,12 +169,15 @@ export const moveOrder = (n) => (n > 0 ? (n - 1) % 100 : -1) // 그 보스에서
 // 보스의 지금 체력 — heal: 보스가 되찾은 체력(모두 더한 값)
 export const bossHpNow = (boss, dealt) => (boss ? Math.max(0, Math.min(boss.maxHp, boss.maxHp + (boss.heal || 0) - dealt)) : 0)
 // 못 막았을 때 — 돌려주는 것: { life 남은 생명, wipe 생명이 0이 되어 다시 시작했는가, heal 보스가 이번에 되찾는 체력 }
+// move.drain: 못 막으면 보스가 되찾는 체력(흡혈·자가 수리) — 생명이 줄지 않는 기술에도 있다
 export function failMove(life, boss, dealt, move) {
-  if (!move?.hurts) return { life, wipe: false, heal: 0 }
-  const left = Math.max(0, (life ?? LIFE_MAX) - 1)
-  if (left > 0) return { life: left, wipe: false, heal: 0 }
   const lost = boss.maxHp - bossHpNow(boss, dealt) // 지금까지 깎은 만큼만 되찾는다(최대 체력을 넘지 않게)
-  return { life: LIFE_AFTER_WIPE, wipe: true, heal: Math.max(0, Math.min(lost, Math.round(boss.maxHp * WIPE_HEAL))) }
+  const back = (frac) => Math.max(0, Math.min(lost, Math.round(boss.maxHp * frac)))
+  const drain = move?.drain > 0 ? back(move.drain) : 0
+  if (!move?.hurts) return { life, wipe: false, heal: drain }
+  const left = Math.max(0, (life ?? LIFE_MAX) - 1)
+  if (left > 0) return { life: left, wipe: false, heal: drain }
+  return { life: LIFE_AFTER_WIPE, wipe: true, heal: back(WIPE_HEAL + (move.drain || 0)) }
 }
 // 치유 — 생명 1칸(가득이면 그대로)
 export const healLife = (life) => Math.min(LIFE_MAX, (life ?? LIFE_MAX) + 1)
@@ -101,7 +190,7 @@ export const healNeed = (healers) => Math.max(1, Math.ceil((healers || 0) / 2))
 //   (새로 들어와서 처음 받은 소식은 오래전에 적힌 것일 수 있어 TV 시계와 견줘 지난 만큼 뺀다)
 // 돌려주는 것: { move, n, casting, grog, left 남은 ms } — 아무 일도 없으면 null
 export function moveState(mv, arrivedAt, now, fresh = true) {
-  const move = moveById(mv?.kind)
+  const move = moveById(mv?.kind, mv?.fam)
   if (!move || !mv.n) return null
   const stale = fresh ? 0 : Math.max(0, arrivedAt - (mv.w || arrivedAt))
   const left = (mv.t || 0) - stale - (now - arrivedAt)

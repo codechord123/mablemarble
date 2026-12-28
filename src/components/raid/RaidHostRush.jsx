@@ -2,9 +2,10 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { cheer, burstAt, shake } from '../../utils/fx.js'
 import { useHideSoundToggle, SoundMini } from '../ui/MuteToggle.jsx'
 import { nextRushBoss, rushLeft, rushDealt, rankRush, rushAccuracy, rushGrade, rushSpeed, bossLine, rushTaunt, mostMissed, ENERGY_MAX, RUSH_TOTAL } from '../../utils/bossRaid.js'
-import { LIFE_MAX, EASE_FIRST, MOVE_FIRST, MOVE_GAP, MOVE_TAIL, moveById, moveGot, moveSecs, moveNeed, nextEase, pickMove, moveNo, moveOrder, bossHpNow, failMove, healLife, healNeed } from '../../utils/raidMoves.js'
+import { LIFE_MAX, EASE_FIRST, MOVE_FIRST, MOVE_TAIL, moveGap, moveFamily, moveById, moveGot, moveSecs, moveNeed, nextEase, pickMove, moveNo, moveOrder, bossHpNow, failMove, healLife, healNeed } from '../../utils/raidMoves.js'
 import { updateRaid, subscribeRaid, subscribePlayers, kickPlayer, saveRoom, HOST_KEY } from '../../raid/raidStore.js'
 import { heroOf, roleOf, roleCounts, ROLES } from '../../data/raidHeroes.js'
+import { lootSummary } from '../../utils/raidArms.js'
 import { weaponById, withEul } from '../../data/raidWeapons.js'
 import { flyEmoji, popText, spark, flashScreen } from '../../raid/raidFx.js'
 import { HeroArt, WeaponArt, shotOf, bossArtUrl, Ico } from '../../raid/raidArt.jsx'
@@ -179,7 +180,7 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack 
       s.mvN = mvNow?.n || 0
       s.mvc = new Map()
     }
-    const move = moveById(mvNow?.kind)
+    const move = moveById(mvNow?.kind, mvNow?.fam)
     let m = 0
     for (const p of list) {
       const c = p.mv?.n === s.mvN ? p.mv.c || 0 : 0
@@ -314,7 +315,7 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack 
     // ─── 보스의 큰 기술 ───
     const mv = r.mv && r.mv.boss === r.boss.index ? r.mv : null
     if (mv?.state === 'cast') {
-      const move = moveById(mv.kind)
+      const move = moveById(mv.kind, mv.fam)
       const got = moveGot(players, mv.n)
       if (got >= mv.need) return put({ mv: { ...mv, state: 'ok', got, t: move.grog * 1000, w: t }, mvE: nextEase(r.mvE, true) }) // 막았다 — 보스가 비틀거린다. 다음 게이지는 조금 크게
       if (t >= mv.w + mv.t + MOVE_GRACE) {
@@ -328,16 +329,20 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack 
       }
     } else {
       // 지난 기술이 끝난 뒤(막았으면 비틀거림이 끝난 뒤) 얼마 지나면 다음 기술. 시간이 얼마 안 남았거나 보스가 거의 쓰러졌으면 하지 않는다
-      const freeAt = mv ? mv.w + (mv.state === 'ok' ? mv.t : 0) + MOVE_GAP * 1000 : r.startedAt + MOVE_FIRST * 1000
-      const castSecs = moveSecs(questions)
+      // 광폭화 — 체력이 얼마 안 남은 보스는 기술을 더 자주 쓴다
+      const freeAt = mv ? mv.w + (mv.state === 'ok' ? mv.t : 0) + moveGap(hpNow / r.boss.maxHp) * 1000 : r.startedAt + MOVE_FIRST * 1000
+      const baseSecs = moveSecs(questions)
       const active = activeNow(players, t)
-      if (t >= freeAt && secs - elapsed >= castSecs + MOVE_TAIL && hpNow > r.boss.maxHp * 0.08 && active.length > 0) {
+      if (t >= freeAt && secs - elapsed >= baseSecs + MOVE_TAIL && hpNow > r.boss.maxHp * 0.08 && active.length > 0) {
         const k = mv ? moveOrder(mv.n) + 1 : 0
         const counts = roleCounts(active)
-        const move = pickMove(counts, k, r.boss.index)
+        // 보스 갈래마다 기술이 다르다 — 고유 기술이 맨 먼저 나온다
+        const fam = moveFamily(r.boss)
+        const move = pickMove(counts, k, r.boss.index, fam)
+        const castSecs = Math.max(12, Math.round(baseSecs * (move.haste || 1)))
         const need = moveNeed({ pool: questions, secs: castSecs, move, counts, speed: rushSpeed(questions, r.bossLog), ease: r.mvE })
         lastMove.current = t
-        return put({ mv: { n: moveNo(r.boss.index, k), boss: r.boss.index, kind: move.id, need, got: 0, secs: castSecs, state: 'cast', t: castSecs * 1000, w: t } })
+        return put({ mv: { n: moveNo(r.boss.index, k), boss: r.boss.index, kind: move.id, fam, need, got: 0, secs: castSecs, state: 'cast', t: castSecs * 1000, w: t } })
       }
     }
     const since = t - lastTick.current
@@ -419,7 +424,7 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack 
     moveSeen.current = moveKey
     if (first || !moveKey || moveKey === was) return
     const mv = raidRef.current?.mv
-    const move = moveById(mv?.kind)
+    const move = moveById(mv?.kind, mv?.fam)
     if (!move) return
     if (mv.state === 'cast') {
       raidSfx.warn()
@@ -457,7 +462,7 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack 
 
   async function finishNow() {
     const players = listRef.current
-    const ranking = rankRush(players).slice(0, 100).map((p) => ({ id: p.id, name: p.name, avatar: p.avatar || '', hero: p.hero || null, score: p.score, best: p.best, right: p.right, tried: p.tried, skills: p.skills, rank: p.rank }))
+    const ranking = rankRush(players).slice(0, 100).map((p) => ({ id: p.id, name: p.name, avatar: p.avatar || '', hero: p.hero || null, score: p.score, best: p.best, right: p.right, tried: p.tried, skills: p.skills, rank: p.rank, role: roleOf(heroOf(p)).id, mh: p.mh, mk: p.mk, gd: p.gd }))
     const log = raidRef.current?.bossLog || []
     const { right, accuracy, tried } = rushAccuracy(players)
     await updateRaid(code, {
@@ -510,6 +515,13 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack 
     for (const p of rankRush(list, boss.index)) if (p.score > 0 && p.rank <= 3) out[p.id] = p.rank
     return out
   }, [list, boss])
+
+  // 보스 전리품 — 쓰러뜨렸으면 그 보스를 때린 친구 모두 보물 상자(학생 기기가 저마다 같은 셈으로 받는다. TV는 누가 받았는지 보여 주기만 한다)
+  const loot = useMemo(
+    () => (phase === 'clear' && st?.defeated && boss ? lootSummary(list, { room: raid?.createdAt || '', bossIndex: boss.index, top: st.top || [], final: !!(boss.final || boss.bonus) }) : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [phase, st?.defeated, boss?.index, list.length],
+  )
 
   if (!raid)
     return (
@@ -576,6 +588,7 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack 
                 <div className="min-w-0 flex-1 text-left">
                   <div className="text-sm font-extrabold text-amber-200 sm:text-lg">{boss.bonus ? '숨은 보스' : boss.final ? '최종 보스' : bossNo(boss)}</div>
                   <div className="rk-bossname truncate text-4xl sm:text-6xl">{boss.name}</div>
+                  {rage && <div className="rk-rage-tag mt-1 text-sm sm:text-lg" data-testid="raid-rage">광폭화! 기술이 더 자주 나와요</div>}
                 </div>
                 {fighting && (
                   <div className={`rk-timer shrink-0 px-4 py-1 text-4xl sm:text-6xl ${left <= 10 ? 'rk-timer-low' : ''}`} data-testid="raid-timer">
@@ -583,7 +596,7 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack 
                   </div>
                 )}
               </div>
-              <div className="relative my-2 grid min-h-[12rem] w-full flex-1 place-items-center">
+              <div className={`relative my-2 grid w-full flex-1 place-items-center ${loot ? 'min-h-[9.5rem]' : 'min-h-[12rem]'}`}>
                 {/* 등장 장면이 화면을 덮는 동안에는 3D를 그쪽에서 그린다 */}
                 {three && phase !== 'intro' && <Boss3D api={three} boss={boss} state={bossState === 'hit' ? 'idle' : bossState} frac={frac} say={say} mood={mood} moodColor={view?.move.color || null} />}
                 {!three && <div className={`raid-aura ${frac <= 0.3 ? 'raid-aura-rage' : ''}`} />}
@@ -602,6 +615,11 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack 
                 </div>
               </div>
               {clear && st?.defeated && <div className="raid-stamp rk-title relative z-[2] mb-2 text-4xl sm:text-6xl">물리쳤다!</div>}
+              {loot && loot.n > 0 && (
+                <div className="raid-stamp relative z-[2] mb-2 rounded-2xl bg-amber-300 px-4 py-0.5 text-base font-black text-amber-950 sm:text-lg" style={{ animationDelay: '0.9s' }} data-testid="raid-loot-tv">
+                  <Ico name="chest-open" /> 전리품! {loot.n}명이 보물 상자를 받았어요{loot.gold > 0 ? ` · 황금 상자 ${loot.gold}명` : ''}
+                </div>
+              )}
               {clear && st?.escaped && <div className="raid-stamp rk-display relative z-[2] mb-2 text-3xl text-white/75 sm:text-5xl">도망갔어요…</div>}
               <HpBar hp={hp} maxHp={boss.maxHp} className="h-10 w-full text-xl sm:h-14 sm:text-2xl" />
               <p className="mt-2 text-base font-bold text-white/70 sm:text-xl">
@@ -626,6 +644,7 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack 
                       dim={d === 0}
                       role
                       call={view?.phase === 'cast' && roleOf(heroOf(p)).id === view.move.role}
+                      loot={loot ? loot.by[p.id] ?? null : null}
                       ready={fighting && (p.e || 0) >= ENERGY_MAX}
                       value={d > 0 ? <>{medals[p.id] ? <Medal rank={medals[p.id]} /> : <Ico name="sword" scale={1} />} {d}</> : null}
                       innerRef={(el) => {

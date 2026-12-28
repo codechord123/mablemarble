@@ -6,18 +6,18 @@ import { shakeEl, popEl } from '../../utils/juice.js'
 import { isCorrect } from '../../utils/questionPicker.js'
 import { useHideSoundToggle, SoundMini } from '../ui/MuteToggle.jsx'
 import { rushNext, rushAnswer, castSkill, answerText, stunMs, readLockMs, ENERGY_MAX } from '../../utils/bossRaid.js'
-import { LIFE_MAX, GROG_MULT, GROG_SKILL, moveState, movePoints, addMovePoints } from '../../utils/raidMoves.js'
+import { LIFE_MAX, GROG_MULT, GROG_SKILL, moveState, movePoints, addMovePoints, addRoleStats } from '../../utils/raidMoves.js'
 import { subscribeRaid, saveProgress, isGone, timed } from '../../raid/raidStore.js'
 import { heroOf, roleOf } from '../../data/raidHeroes.js'
 import { flyEmoji, popText, spark, flashScreen, buzz } from '../../raid/raidFx.js'
 import { BossArt, HeroArt, shotOf, Ico } from '../../raid/raidArt.jsx'
 import { raidSfx, setRaidQuiet } from '../../raid/raidAudio.js'
-import { noteAnswer, pendingPoints } from '../../raid/raidNotes.js'
+import { noteAnswer, noteBonus, pendingPoints } from '../../raid/raidNotes.js'
 import { useWallet, armsOf, loadWallet, sendNotes, buyWeapon } from '../../raid/raidWallet.js'
-import { buyArm, guestArms } from '../../utils/raidArms.js'
+import { buyArm, guestArms, LOOT, bossLoot, claimLoot, lootClaimed } from '../../utils/raidArms.js'
 import { bestWeapon, weaponById } from '../../data/raidWeapons.js'
 import { useAccount } from '../../account/store.js'
-import { HpBar, Boss, PlayerEnd, Medal, introTitle, Life, MoveBanner, RoleTag, useMoveClock, moveView, SoundCheck } from './raidUi.jsx'
+import { HpBar, Boss, PlayerEnd, Medal, introTitle, Life, MoveBanner, RoleTag, useMoveClock, moveView, SoundCheck, LootChest } from './raidUi.jsx'
 import { useBoss3d, hitBoss3d, strikeBoss3d } from './Boss3D.jsx'
 import BossStage, { useWide } from './BossStage.jsx'
 import Toggle3D from './Toggle3D.jsx'
@@ -228,6 +228,18 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
   }
   const flushRef = useRef(flush)
   flushRef.current = flush
+  // ─── 보스 전리품 ─── 보스를 쓰러뜨렸으면 보물 상자(보너스 포인트)를 한 번만 받는다 — 받은 것은 내 기록(lt)에 남아 새로고침해도 또 받지 않는다.
+  // 바로 아래의 '바로 적기'·'오답 노트 보내기'보다 먼저 해서, 서버 쓰기가 따로 늘지 않고 포인트도 같은 묶음으로 계정에 간다.
+  useEffect(() => {
+    if (phase !== 'clear' || !st?.defeated || !boss) return
+    const mine = statsRef.current
+    if (lootClaimed(mine, boss.index)) return
+    const loot = bossLoot({ room: self.room || '', pid, bossIndex: boss.index, damage: mine.bd?.[String(boss.index)] || 0, rank: (st.top || []).find((x) => x.id === pid)?.rank || 0, final: !!(boss.final || boss.bonus) })
+    if (!loot) return
+    commit(claimLoot(mine, boss.index, loot), stunSaved())
+    noteBonus(me, loot.pts)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase, boss?.index, !!st?.defeated])
   // 시간이 끝났거나 보스가 끝났으면 바로 적는다 · 화면을 떠날 때도
   useEffect(() => {
     if ((fighting && !open) || phase === 'clear' || phase === 'end') flushRef.current()
@@ -340,7 +352,9 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
     if (!ok) wrongPick[cur.idx] = value
     // 보스가 기술을 준비하는 중에 맞혔다 — 막는 점수를 보탠다(바로 서버에 적어 TV 게이지가 움직이게)
     const help = ok && live?.casting ? movePoints(role.id, live.move) : 0
-    commit(help ? addMovePoints(r.stats, live.n, help) : r.stats, ok ? 0 : Date.now() + stunMs(r.stats.w), help > 0)
+    // 끝난 뒤 역할 시상에 쓰는 기록도 함께 쌓는다(막기 점수·비틀거릴 때 준 피해)
+    const tally = addRoleStats(r.stats, { help, key: role.id === live?.move.role, grog: ok && live?.grog ? r.damage : 0 })
+    commit(help ? addMovePoints(tally, live.n, help) : tally, ok ? 0 : Date.now() + stunMs(r.stats.w), help > 0)
     noteAnswer(me, q, ok, { pt: r.points, re: cur.retry })
     setPick(value)
     setPrev({ q, ok, mine: value })
@@ -395,7 +409,8 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
     const r = castSkill(statsRef.current, bossIndex, hero.skill, hpShown / (boss.maxHp || 1), mult)
     if (!r) return
     const help = live?.casting ? movePoints(role.id, live.move, true) : 0
-    commit(help ? addMovePoints(r.stats, live.n, help) : r.stats, stunSaved(), true)
+    const tally = addRoleStats(r.stats, { help, key: role.id === live?.move.role, grog: live?.grog ? r.damage : 0 })
+    commit(help ? addMovePoints(tally, live.n, help) : tally, stunSaved(), true)
     raidSfx.special()
     flashScreen('rgba(255, 247, 204, 0.3)')
     buzz(120)
@@ -425,9 +440,13 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
   const resting = !result && restUntil > now
 
   const bossState = phase === 'clear' && st ? (st.defeated ? 'down' : 'away') : hpShown / (boss?.maxHp || 1) <= 0.3 ? 'rage' : 'idle'
+  const raging = fighting && bossState === 'rage' // 광폭화 — 보스의 기술이 더 자주 나온다
   const fightView = (phase === 'intro' ? wide : fighting || phase === 'clear') && boss
   const wrongItems = phase === 'end' ? Object.entries(stats.x || {}).filter(([i]) => questions[i]).map(([i, n]) => ({ q: questions[i], mine: wrongPick[i] ?? null, n })) : []
   const myHelp = view && stats.mv?.n === view.n ? stats.mv.c || 0 : 0
+  // 이번 보스에서 받은 보물 상자(받은 포인트로 어떤 상자였는지 안다)
+  const lootGot = phase === 'clear' && st?.defeated ? stats.lt?.[String(bossIndex)] : null
+  const lootHere = lootGot != null ? LOOT.map((l, tier) => ({ ...l, tier })).find((l) => l.pts === lootGot) || null : null
   // 지금 스킬을 쓰면 좋은 때를 알려 준다
   const skillHint = view?.phase === 'cast' && role.id === view.move.role ? `지금 쓰면 ${view.move.unit} +${movePoints(role.id, view.move, true)}!` : view?.phase === 'grog' ? `지금 쓰면 피해 ${role.id === 'dps' ? GROG_SKILL : GROG_MULT}배!` : role.id === 'heal' && life < LIFE_MAX ? '지금 쓰면 생명이 차요!' : ''
   const banner = view ? <MoveBanner view={view} mine={role.id} my={myHelp} /> : null
@@ -489,7 +508,7 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
               <BossStage
                 three={three}
                 boss={boss}
-                order={`${boss.index + 1}번째`}
+                order={<>{boss.index + 1}번째{raging && <span className="rk-rage-tag ml-2 align-middle text-xs" data-testid="raid-rage">광폭화</span>}</>}
                 right={timer}
                 hp={phase === 'clear' ? boss.hp : hpShown}
                 state={phase !== 'clear' && hitKey > 0 && !three ? 'hit' : bossState}
@@ -511,7 +530,7 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
                     <Boss key={phase === 'clear' ? 'end' : mood || hitKey} boss={boss} state={mood ? mood : phase !== 'clear' && hitKey > 0 ? 'hit' : bossState} color={view?.move.color || null} className="text-6xl sm:text-8xl" />
                   </div>
                   <div className="min-w-0 flex-1">
-                    <div className="truncate text-sm font-black sm:text-lg">{boss.name} <span className="font-bold text-white/50">{boss.index + 1}번째</span></div>
+                    <div className="truncate text-sm font-black sm:text-lg">{boss.name} <span className="font-bold text-white/50">{boss.index + 1}번째</span>{raging && <span className="rk-rage-tag ml-1.5 align-middle text-[10px]" data-testid="raid-rage">광폭화</span>}</div>
                     <HpBar hp={phase === 'clear' ? boss.hp : hpShown} maxHp={boss.maxHp} className="mt-1 h-5 text-sm sm:h-7 sm:text-base" />
                     <div className="mt-1 flex flex-wrap items-center gap-x-2 text-xs font-black text-amber-200"><span><Ico name="sword" /> {mineHere}</span> {coin} <WeaponCharge weapon={weapon} right={stats.s} /></div>
                   </div>
@@ -661,6 +680,7 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
                   <p className={`raid-stamp rounded-2xl px-4 py-4 text-2xl font-black ${st.defeated ? 'bg-emerald-500/30 text-emerald-100' : 'bg-white/10 text-white/80'}`}>
                     {st.defeated ? `${boss.name} 물리쳤다!` : `${boss.name} 도망갔어요…`}
                   </p>
+                  {lootHere && <LootChest key={bossIndex} loot={lootHere} quiet={quiet} />}
                   <p className="rounded-2xl bg-white px-4 py-3 text-lg font-black text-[#1b1440]">
                     이번 보스에게 내가 준 피해 <span className="text-rose-600"><Ico name="sword" /> {mineHere}</span>
                   </p>

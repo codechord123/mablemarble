@@ -477,7 +477,7 @@ export const rushDealt = (players, bossIndex) => players.reduce((n, p) => n + (p
 export function rankRush(players, bossIndex = null) {
   const dmg = (p) => (bossIndex == null ? p.d || 0 : p.bd?.[String(bossIndex)] || 0)
   const list = players
-    .map((p) => ({ id: p.id, name: p.name, avatar: p.avatar, hero: p.hero || null, joinedAt: p.joinedAt || 0, score: dmg(p), right: p.s || 0, tried: p.t || 0, best: p.b || 0, skills: p.u || 0 }))
+    .map((p) => ({ id: p.id, name: p.name, avatar: p.avatar, hero: p.hero || null, joinedAt: p.joinedAt || 0, score: dmg(p), right: p.s || 0, tried: p.t || 0, best: p.b || 0, skills: p.u || 0, mh: p.mh || 0, mk: p.mk || 0, gd: p.gd || 0 }))
     .sort((a, b) => b.score - a.score || b.right - a.right || a.joinedAt - b.joinedAt)
   return list.map((p) => ({ ...p, rank: 1 + list.filter((o) => o.score > p.score).length }))
 }
@@ -500,23 +500,53 @@ export function rushTaunt(frac, leftSecs, n = 0) {
 export function rushAwards(ranking) {
   const out = []
   const top = ranking.filter((p) => p.rank === 1 && p.score > 0)
-  if (top.length) out.push({ icon: '⚔️', title: '공격왕', names: top.slice(0, 3).map((p) => p.name), text: `피해 ${top[0].score}` })
+  const add = (icon, title, who, text) => out.push({ icon, title, names: who.slice(0, 3).map((p) => p.name), more: Math.max(0, who.length - 3), ids: who.map((p) => p.id), text })
+  if (top.length) add('⚔️', '공격왕', top, `피해 ${top[0].score}`)
   // 문제왕 — 가장 많이 맞힌 친구(찍은 문제는 세지 않는다)
   const most = ranking.reduce((m, p) => Math.max(m, p.right || 0), 0)
-  if (most >= 5) out.push({ icon: '📚', title: '문제왕', names: ranking.filter((p) => p.right === most).slice(0, 3).map((p) => p.name), text: `${most}문제 맞힘` })
+  if (most >= 5) add('📚', '문제왕', ranking.filter((p) => p.right === most), `${most}문제 맞힘`)
   // 정확왕 — 5문제 이상 푼 친구 가운데 정답률이 가장 높은 친구
   const acc = ranking.filter((p) => (p.tried || 0) >= 5).map((p) => ({ ...p, rate: p.right / p.tried }))
   const bestRate = acc.reduce((m, p) => Math.max(m, p.rate), 0)
   if (bestRate > 0) {
     const who = acc.filter((p) => p.rate === bestRate).sort((a, b) => b.tried - a.tried)
-    out.push({ icon: '🎯', title: '정확왕', names: who.slice(0, 3).map((p) => p.name), text: `정답률 ${Math.round(bestRate * 100)}%` })
+    add('🎯', '정확왕', who, `정답률 ${Math.round(bestRate * 100)}%`)
   }
   const bestRun = ranking.reduce((m, p) => Math.max(m, p.best || 0), 0)
-  if (bestRun >= 3) out.push({ icon: '🔥', title: '연속왕', names: ranking.filter((p) => p.best === bestRun).slice(0, 3).map((p) => p.name), text: `${bestRun}번 연속` })
+  if (bestRun >= 3) add('🔥', '연속왕', ranking.filter((p) => p.best === bestRun), `${bestRun}번 연속`)
   const skills = ranking.reduce((m, p) => Math.max(m, p.skills || 0), 0)
-  if (skills >= 2) out.push({ icon: '✨', title: '스킬왕', names: ranking.filter((p) => p.skills === skills).slice(0, 3).map((p) => p.name), text: `${skills}번 사용` })
+  if (skills >= 2) add('✨', '스킬왕', ranking.filter((p) => p.skills === skills), `${skills}번 사용`)
   return out
 }
+// 역할 시상 — 역할마다 제 몫을 가장 잘한 친구. 피해 순위와 달리 빨리 풀지 못해도, 보스의 기술이 나올 때 제 역할을 한 친구가 받는다.
+// ranking의 role: 역할(tank·dps·magic·heal) · mk: 주인공 역할로 기술을 막은 점수 · mh: 기술을 막는 데 보탠 모든 점수 · gd: 비틀거리는 보스에게 준 피해 · skills: 스킬 횟수
+// 돌려주는 것: [{ icon, title, names(셋까지), more(그 밖에 몇 명), ids(받은 사람 모두), text }] — 25명이 함께 하면 같은 점수가 흔해서 함께 받는다
+function topBy(list, value) {
+  const best = list.reduce((m, p) => Math.max(m, value(p)), 0)
+  if (!(best > 0)) return null
+  const who = list.filter((p) => value(p) === best)
+  return { best, first: who[0], names: who.slice(0, 3).map((p) => p.name), more: Math.max(0, who.length - 3), ids: who.map((p) => p.id) }
+}
+const prize = (icon, title, top, text) => ({ icon, title, names: top.names, more: top.more, ids: top.ids, text })
+export function roleAwards(ranking) {
+  const out = []
+  const of = (role) => ranking.filter((p) => p.role === role)
+  const tank = topBy(of('tank'), (p) => p.mk || 0)
+  if (tank) out.push(prize('🛡️', '최고의 방패', tank, `방패 ${tank.best}점`))
+  const magic = topBy(of('magic'), (p) => p.mk || 0)
+  if (magic) out.push(prize('🔮', '주문 차단왕', magic, `주문 끊기 ${magic.best}점`))
+  // 치유 — 치유 스킬(한 번을 6점으로 친다)과 독 안개를 걷어 낸 점수
+  const heal = topBy(of('heal'), (p) => (p.skills || 0) * 6 + (p.mk || 0))
+  if (heal) out.push(prize('💚', '최고의 치유사', heal, heal.first.skills > 0 ? `치유 스킬 ${heal.first.skills}번` : `정화 ${heal.first.mk}점`))
+  const dps = topBy(of('dps'), (p) => p.gd || 0)
+  if (dps) out.push(prize('💥', '그로기 공격왕', dps, `그로기 피해 ${dps.best}`))
+  // 협동왕 — 역할과 상관없이 보스의 기술을 막는 데 가장 많이 보탠 친구
+  const team = topBy(ranking, (p) => p.mh || 0)
+  if (team) out.push(prize('🤝', '협동왕', team, `함께 막기 ${team.best}점`))
+  return out
+}
+// 내가 받은 상 — 학생 화면에 보여 준다
+export const myAwards = (ranking, id) => (id ? [...rushAwards(ranking), ...roleAwards(ranking)].filter((a) => a.ids.includes(id)) : [])
 // 우리 반이 많이 틀린 문제 — 틀린 친구가 많은 순(같으면 틀린 횟수가 많은 순). 두 명 이상 틀린 문제만, 이름은 싣지 않는다.
 // 돌려주는 것: [{ i: 문제 번호, who: 틀린 사람 수, n: 틀린 횟수 }]
 export function mostMissed(players, limit = 5) {

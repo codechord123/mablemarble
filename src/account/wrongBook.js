@@ -136,6 +136,7 @@ export function reviewList(book) {
 // pt: 얻은 포인트, re: 조금 전에 틀린 문제를 그 판에서 다시 푼 것. 다른 칸(마을·수련장 기록 등)은 그대로 둔다.
 export function applyBatch(cur, items) {
   const next = items.reduce((c, { q, ok, at, re }) => {
+    if (!q) return c // 문제 없이 포인트만 든 항목(보스 전리품) — 풀이 기록·노트는 그대로 둔다
     const now = at || Date.now()
     // 풀이를 보고 곧바로 맞힌 것으로는 노트에서 정리하지 않는다 — 며칠 뒤에 다시 풀어 보게 남겨 둔다
     const book = re && ok ? {} : applyResult(c, q, ok, now)
