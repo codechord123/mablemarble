@@ -11,6 +11,8 @@ import { flyEmoji, popText, spark, flashScreen } from '../../raid/raidFx.js'
 import { HeroArt, WeaponArt, shotOf, bossArtUrl, Ico } from '../../raid/raidArt.jsx'
 import { raidSfx, playRaidMusic, stopRaidMusic, fightTrack, preloadRaidAudio, RAID_TRACKS } from '../../raid/raidAudio.js'
 import RaidTutorial from './RaidTutorial.jsx'
+import { VsBar } from './RaidVs.jsx'
+import { TEAMS, splitTeams, teamScores, vsResult } from '../../utils/raidVs.js'
 import { HpBar, Boss, Bubble, BossIntro, RaidLobby, RaidEnd, HeroTile, Medal, bossNo, Life, MoveBanner, useMoveClock, moveView } from './raidUi.jsx'
 import Boss3D, { useBoss3d, hitBoss3d, strikeBoss3d } from './Boss3D.jsx'
 import Toggle3D from './Toggle3D.jsx'
@@ -23,6 +25,7 @@ import Toggle3D from './Toggle3D.jsx'
 // 싸우는 동안 보스가 가끔 큰 기술을 예고한다(utils/raidMoves.js). 반이 시간 안에 게이지를 채우면 막고, 못 채우면 공격대 생명이 줄어든다 — 진행은 이 화면이 한다.
 const INTRO_MS = 3800 // 보스 등장 장면
 const NEXT_MS = 20000 // 보스를 쓰러뜨린 뒤 다음 보스가 저절로 나오기까지 — 그동안 학생 기기에 무기 상점이 열린다(전투 시간에는 넣지 않는다)
+const VS_KEY = 'boomarble_raid_vs'
 const TICK_MS = 10000 // 학생 기기에 보스 체력·남은 시간을 알리는 간격(방 문서를 한 번 고치면 학생 수만큼 읽기가 든다)
 const SYNC_MS = 20000 // 체력이 그대로여도 이만큼마다 한 번은 남은 시간을 맞춰 준다
 const LATE_GRACE = 2500 // 시간이 끝난 뒤에도 이만큼은 기록을 더 받는다 — 마지막 순간에 맞힌 답이 빠지지 않게
@@ -63,6 +66,23 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack 
   const lastWake = useRef(0)
   const [comboHit, setComboHit] = useState(null) // 방금 터진 합동 공격 { key, count, bonus }
   const [tutorial, setTutorial] = useState(false) // 대기실에서 '하는 법 보여 주기'를 열었는가
+  // 두 공격대 대결 — 대기실에서 켠다(이 기기가 기억한다). 시작하면 방 문서의 vs에 팀이 적힌다
+  const [vsOn, setVsOn] = useState(() => {
+    try {
+      return localStorage.getItem(VS_KEY) === '1'
+    } catch {
+      return false
+    }
+  })
+  const toggleVs = () =>
+    setVsOn((v) => {
+      try {
+        localStorage.setItem(VS_KEY, v ? '0' : '1')
+      } catch {
+        /* 기억하지 못해도 이번 판에는 쓴다 */
+      }
+      return !v
+    })
   const writing = useRef(false)
   const lastTick = useRef(0)
   const sentHp = useRef(null)
@@ -115,6 +135,36 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack 
     }
   }
 
+  // 두 공격대 대결 — 팀은 방 문서(vs.t)에 있다. 아직 팀이 없는 친구(늦게 온 친구)는 여기서 넣고 방에 적는다
+  const vs = raid?.vs?.on ? raid.vs : null
+  const asTeamList = (players) => players.map((p) => ({ id: p.id, role: roleOf(heroOf(p)).id, joinedAt: p.joinedAt || 0 }))
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const teams = useMemo(() => (vs ? splitTeams(asTeamList(list), vs.t || {}, (raid?.createdAt || 0) % 2) : null), [vs, list, raid?.createdAt])
+  const teamsRef = useRef(teams)
+  teamsRef.current = teams
+  const vsNow = teams ? teamScores(list, teams) : null
+  const sentTeams = useRef('')
+  useEffect(() => {
+    if (!vs || !teams || phase === 'lobby' || phase === 'end') return
+    if (list.every((p) => vs.t?.[p.id] === teams[p.id])) return
+    const key = JSON.stringify(teams)
+    if (sentTeams.current === key) return // 이미 보냈다(방 문서가 돌아오기를 기다리는 중)
+    sentTeams.current = key
+    updateRaid(code, { 'vs.t': teams }).catch(() => {
+      sentTeams.current = ''
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [teams, phase])
+  // 방 문서에 함께 적는 팀 점수 — 따로 쓰지 않고, 어차피 쓰는 때(10초마다 · 보스가 끝날 때)에 얹는다
+  const vsData = (players) => {
+    if (!raidRef.current?.vs?.on || !teamsRef.current) return {}
+    const sc = teamScores(players, teamsRef.current)
+    return { 'vs.s': sc.s, 'vs.n': sc.n }
+  }
+  const startVs = (players, createdAt) => {
+    const t = splitTeams(asTeamList(players), {}, (createdAt || 0) % 2)
+    return { on: true, t, s: [0, 0], n: teamScores(players, t).n }
+  }
   // 다음 보스 — 체력은 지금 들어와 있는 학생 수와 우리 반의 속도에 맞춘다. 남은 시간이 거의 없으면 null
   const upcoming = (r) => nextRushBoss({ bosses, log: r?.bossLog || [], total, players: listRef.current.length, pool: questions })
   const startBoss = () =>
@@ -131,6 +181,8 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack 
       await updateRaid(code, {
         phase: 'intro', stats: null, startedAt: null, left: secs, fightSecs: secs, mv: null, life: nextLife,
         ...(r.phase === 'lobby' ? { mvE: EASE_FIRST } : {}), // 게이지 배수는 한 판 동안 이어진다(보스가 바뀌어도)
+        // 두 공격대 대결 — 첫 보스 때 팀을 나눈다(사람 수와 역할이 고르게). 켜지 않았으면 예전 방의 흔적도 지운다
+        ...(r.phase === 'lobby' ? { vs: vsOn && listRef.current.length >= 2 ? startVs(listRef.current, r.createdAt) : null } : {}),
         // from·to: 모든 보스가 문제 전체를 함께 쓴다
         boss: { index: b.index, count: null, final: b.final, bonus: b.bonus, name: b.name, emoji: b.emoji || '', art: b.art || null, unit: '', from: 0, to: questions.length, hp: b.maxHp, maxHp: b.maxHp, heal: 0 },
       })
@@ -369,7 +421,7 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack 
       }
       writing.current = true
       updateRaid(code, {
-        phase: 'clear', 'boss.hp': hpNow, left: 0, bossLog: log,
+        phase: 'clear', 'boss.hp': hpNow, left: 0, bossLog: log, ...vsData(players),
         // more: 다음 보스가 또 나오는지 — 학생 기기의 상점 안내에 쓴다
         stats: { more: !!nextRushBoss({ bosses, log, total, players: players.length, pool: questions }), defeated, escaped: !defeated, dealt: hurt, hpAfter: hpNow, players: players.length, top, usedSecs: Math.min(secs, Math.round(elapsed)), combos: bossNow.cbn || 0 },
       })
@@ -430,7 +482,7 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack 
       lastTick.current = t
       sentHp.current = hpNow
       writing.current = true
-      updateRaid(code, { 'boss.hp': hpNow, left: Math.max(0, Math.round(secs - elapsed)) })
+      updateRaid(code, { 'boss.hp': hpNow, left: Math.max(0, Math.round(secs - elapsed)), ...vsData(players) })
         .catch(() => {})
         .finally(() => {
           writing.current = false
@@ -542,13 +594,15 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack 
 
   async function finishNow() {
     const players = listRef.current
-    const ranking = rankRush(players).slice(0, 100).map((p) => ({ id: p.id, name: p.name, avatar: p.avatar || '', hero: p.hero || null, score: p.score, best: p.best, right: p.right, tried: p.tried, skills: p.skills, rank: p.rank, role: roleOf(heroOf(p)).id, mh: p.mh, mk: p.mk, gd: p.gd, wu: p.wu }))
+    const tm = raidRef.current?.vs?.on ? teamsRef.current : null
+    const ranking = rankRush(players).slice(0, 100).map((p) => ({ id: p.id, name: p.name, avatar: p.avatar || '', hero: p.hero || null, score: p.score, best: p.best, right: p.right, tried: p.tried, skills: p.skills, rank: p.rank, role: roleOf(heroOf(p)).id, mh: p.mh, mk: p.mk, gd: p.gd, wu: p.wu, ...(tm ? { tm: tm[p.id] ?? null } : {}) }))
     const log = raidRef.current?.bossLog || []
     const { right, accuracy, tried } = rushAccuracy(players)
     await updateRaid(code, {
       phase: 'end',
       ranking,
-      result: { ...rushGrade(log), defeated: log.filter((b) => b.defeated).length, total: log.length, players: players.length, accuracy, right, tried, damage: players.reduce((n, p) => n + (p.d || 0), 0) },
+      result: { ...rushGrade(log), defeated: log.filter((b) => b.defeated).length, total: log.length, players: players.length, accuracy, right, tried, damage: players.reduce((n, p) => n + (p.d || 0), 0), ...(tm ? { vs: vsResult(players, tm) } : {}) },
+      ...vsData(players),
     })
     saveRoom(HOST_KEY, null)
     raidSfx.bossDown(true)
@@ -619,6 +673,29 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack 
   const combing = fighting ? comboView(combo.current, now, comboNeed(activeNow(list, now).length)) : null // 합동 공격이 모이는 중
   const cols = list.length > 30 ? 'grid-cols-7' : list.length > 20 ? 'grid-cols-6' : 'grid-cols-5'
   const waiting = fighting && left <= 0
+  const halfCols = list.length > 30 ? 'grid-cols-4' : 'grid-cols-3' // 두 공격대 대결 — 팀마다 반씩
+  // 공격대의 한 칸
+  const tile = (p) => {
+    const d = p.bd?.[String(boss.index)] || 0
+    return (
+      <HeroTile
+        key={p.id}
+        p={p}
+        small={list.length > 30}
+        dim={d === 0}
+        role
+        call={view?.phase === 'cast' && roleOf(heroOf(p)).id === view.move.role}
+        loot={loot ? loot.by[p.id] ?? null : null}
+        down={fighting && (seen.current.down.get(p.id) || 0) > now}
+        ready={fighting && (p.e || 0) >= ENERGY_MAX}
+        value={d > 0 ? <>{medals[p.id] ? <Medal rank={medals[p.id]} /> : <Ico name="sword" scale={1} />} {d}</> : null}
+        innerRef={(el) => {
+          if (el) tiles.current[p.id] = el
+          else delete tiles.current[p.id]
+        }}
+      />
+    )
+  }
   const downed = (raid.bossLog || []).filter((b) => b.defeated).length
 
   return (
@@ -646,6 +723,8 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack 
         {phase === 'lobby' && (
           <RaidLobby
             tutorial={() => setTutorial(true)}
+            vs={vsOn}
+            onVs={toggleVs}
             code={code}
             list={list}
             bosses={bosses}
@@ -730,29 +809,20 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack 
                 <span className="rk-display text-xl text-amber-200 sm:text-3xl"><Ico name="sword" /> 우리 반 공격대</span>
                 <span className="text-sm font-bold text-white/50 sm:text-base">{view?.phase === 'cast' ? <b style={{ color: view.move.color }}>{ROLES[view.move.role].name} 역할이 빛나요 — 다 같이 도와요!</b> : view?.phase === 'grog' ? <b className="text-amber-200">지금이다! 스킬을 쏟아부어요!</b> : '맞힐 때마다 공격! · 에너지를 모아 스킬!'}</span>
               </div>
-              <div className={`mt-2 grid gap-1.5 ${cols}`} style={view?.phase === 'cast' ? { '--mc': view.move.color } : undefined}>
-                {list.map((p) => {
-                  const d = p.bd?.[String(boss.index)] || 0
-                  return (
-                    <HeroTile
-                      key={p.id}
-                      p={p}
-                      small={list.length > 30}
-                      dim={d === 0}
-                      role
-                      call={view?.phase === 'cast' && roleOf(heroOf(p)).id === view.move.role}
-                      loot={loot ? loot.by[p.id] ?? null : null}
-                      down={fighting && (seen.current.down.get(p.id) || 0) > now}
-                      ready={fighting && (p.e || 0) >= ENERGY_MAX}
-                      value={d > 0 ? <>{medals[p.id] ? <Medal rank={medals[p.id]} /> : <Ico name="sword" scale={1} />} {d}</> : null}
-                      innerRef={(el) => {
-                        if (el) tiles.current[p.id] = el
-                        else delete tiles.current[p.id]
-                      }}
-                    />
-                  )
-                })}
-              </div>
+              {vs && vsNow && <VsBar big s={vsNow.s} n={vsNow.n} className="mt-1.5" />}
+              {vs && teams ? (
+                <div className="mt-1.5 grid grid-cols-2 gap-2" style={view?.phase === 'cast' ? { '--mc': view.move.color } : undefined}>
+                  {TEAMS.map((tm) => (
+                    <div key={tm.id} className="rounded-2xl border-2 p-1.5" style={{ borderColor: `${tm.color}aa`, background: `${tm.deep}40` }} data-testid="raid-team-box" data-team={tm.id}>
+                      <div className={`grid gap-1.5 ${halfCols}`}>{list.filter((p) => teams[p.id] === tm.id).map(tile)}</div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className={`mt-2 grid gap-1.5 ${cols}`} style={view?.phase === 'cast' ? { '--mc': view.move.color } : undefined}>
+                  {list.map(tile)}
+                </div>
+              )}
               <div className={`mt-2 space-y-1 ${clear ? '' : 'min-h-[2.2rem]'}`} aria-live="polite">
                 {!clear && <Feed feed={feed} />}
               </div>

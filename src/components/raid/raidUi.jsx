@@ -8,6 +8,8 @@ import { weaponById, bestWeapon, powerText } from '../../data/raidWeapons.js'
 import Boss3D from './Boss3D.jsx'
 import { MissedBoard, WrongList } from './RaidNotes.jsx'
 import { DexButton, RecordNews } from './RaidRecord.jsx'
+import { VsResult, TeamTag } from './RaidVs.jsx'
+import { TEAMS } from '../../utils/raidVs.js'
 import { SoundSwitches, LabeledSwitch } from '../ui/MuteToggle.jsx'
 import { raidSfx, preloadRaidAudio } from '../../raid/raidAudio.js'
 import { audioState } from '../../utils/sounds.js'
@@ -217,20 +219,20 @@ export function SoundCheck({ tv = false, quiet = false, onQuiet, className = '' 
   )
 }
 
-export function RaidLobby({ code, list, bosses, note, busy, onStart, onKick, endless = false, roles = false, quiet = false, onQuiet, tutorial = null }) {
+export function RaidLobby({ code, list, bosses, note, busy, onStart, onKick, endless = false, roles = false, quiet = false, onQuiet, tutorial = null, vs = false, onVs = null }) {
   const shown = endless ? bosses.slice(0, 4) : bosses
   return (
     <div className="flex flex-1 flex-col items-center justify-center text-center">
       <p className="text-xl font-bold text-white/80 sm:text-3xl">
         각자 기기에서 <b className="text-amber-300">부르마블 → <Ico name="sword" /> 보스전 → 번호 입력</b>
       </p>
-      <div className="mt-3 rk-code px-10 py-4 text-[clamp(4rem,13vw,8.5rem)] leading-none tracking-[0.15em]" data-testid="raid-code">
+      <div className="mt-2 rk-code px-10 py-3 text-[clamp(4rem,12vw,7rem)] leading-none tracking-[0.15em]" data-testid="raid-code">
         {code}
       </div>
       <div className="mt-3 flex items-end justify-center gap-5" aria-label={endless ? '오늘의 보스' : `오늘의 보스 ${bosses.length}마리`}>
         {shown.map((b, i) => (
           <div key={i} className="text-center">
-            <div className="raid-boss-idle text-6xl leading-none sm:text-7xl" style={{ filter: 'brightness(0) drop-shadow(0 0 9px rgba(192, 132, 252, 0.95))', animationDelay: `${i * 0.4}s` }} aria-hidden="true">
+            <div className="raid-boss-idle text-6xl leading-none" style={{ filter: 'brightness(0) drop-shadow(0 0 9px rgba(192, 132, 252, 0.95))', animationDelay: `${i * 0.4}s` }} aria-hidden="true">
               <BossArt boss={b} />
             </div>
             <div className="mt-1 text-xs font-black text-white/50">보스 {i + 1} · ???</div>
@@ -241,7 +243,19 @@ export function RaidLobby({ code, list, bosses, note, busy, onStart, onKick, end
       <p className="mt-3 text-lg font-bold text-white/70 sm:text-2xl">
         지금 {list.length}명 들어왔어요{note ? ` · ${note}` : ''}
       </p>
-      {roles && <RoleRow list={list} className="mt-2" />}
+      {roles && (
+        <RoleRow
+          list={list}
+          className="mt-2"
+          note={
+            vs ? (
+              <span data-testid="raid-lobby-note">
+                시작하면 <b style={{ color: TEAMS[0].color }}>청팀</b>·<b style={{ color: TEAMS[1].color }}>홍팀</b>으로 반씩 나뉘어요(역할도 고르게). 보스는 다 같이 잡고, 한 사람 평균 피해로 겨뤄요
+              </span>
+            ) : null
+          }
+        />
+      )}
       <div className="mt-2 flex max-h-[20vh] max-w-5xl flex-wrap justify-center gap-1.5 overflow-y-auto">
         {list.map((p) => (
           <button key={p.id} onClick={() => onKick(p)} title="눌러서 내보내기" className="raid-pop rk-chip px-3 py-1 text-sm font-extrabold text-white sm:text-base">
@@ -249,19 +263,23 @@ export function RaidLobby({ code, list, bosses, note, busy, onStart, onKick, end
           </button>
         ))}
       </div>
-      <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
+      <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
         {tutorial && (
           <button onClick={tutorial} className="rounded-2xl border-2 border-amber-300/70 bg-white/10 px-6 py-3.5 text-xl font-black text-amber-100" data-testid="raid-tut-open">
             🎓 하는 법 보여 주기
           </button>
         )}
         <DexButton />
+        {onVs && (
+          <button onClick={onVs} role="switch" aria-checked={vs} className={`rounded-2xl border-2 px-5 py-3.5 text-xl font-black transition ${vs ? 'border-white text-white' : 'border-white/30 bg-white/10 text-white/70'}`} style={vs ? { background: `linear-gradient(90deg, ${TEAMS[0].deep}, ${TEAMS[0].color} 45%, ${TEAMS[1].color} 55%, ${TEAMS[1].deep})` } : undefined} data-testid="raid-vs-toggle" data-on={vs ? 1 : 0}>
+            {vs ? '청팀 vs 홍팀 대결 켜짐' : '팀 대결 꺼짐'}
+          </button>
+        )}
         <button onClick={onStart} disabled={busy || list.length === 0} className="rk-btn px-10 py-4 text-2xl">
           <Ico name="sword" /> 보스전 시작
         </button>
       </div>
-      {tutorial && <p className="mt-2 text-sm font-bold text-white/55">학생 기기의 대기 화면에도 <b className="text-amber-200">🎓 연습해 보기</b>가 있어요</p>}
-      <SoundCheck tv quiet={quiet} onQuiet={onQuiet} className="mt-4" />
+      <SoundCheck tv quiet={quiet} onQuiet={onQuiet} className="mt-3" />
     </div>
   )
 }
@@ -298,6 +316,7 @@ export function RaidEnd({ raid, scoreLabel = '맞힌 문제 수', rankTitle = '�
               </span>
             ))}
           </div>
+          {res.vs && <VsResult vs={res.vs} className="mt-2 text-lg sm:text-2xl" />}
           <p className="mt-2 text-base font-bold text-white/70 sm:text-lg">
             참가 {res.players}명 · 반 전체 정답률 {res.accuracy}% · 맞힌 답 {res.right}개
             {res.damage != null ? ` · 준 피해 ${res.damage}` : ''}
@@ -347,6 +366,7 @@ export function RaidEnd({ raid, scoreLabel = '맞힌 문제 수', rankTitle = '�
                   <li key={p.id} className={`flex items-center gap-1.5 rounded-xl px-2.5 py-1 ${p.rank <= 3 ? 'bg-amber-300 text-amber-950' : 'bg-white/90 text-[#1b1440]'}`}>
                     <span className="w-11 shrink-0 whitespace-nowrap text-center text-base font-black"><Medal rank={p.rank} /></span>
                     <span className="text-base"><HeroArt p={p} scale={1.5} /></span>
+                    {(p.tm === 0 || p.tm === 1) && <span className="h-3 w-3 shrink-0 rounded-full ring-1 ring-black/30" style={{ background: TEAMS[p.tm].color }} title={TEAMS[p.tm].name} data-testid="raid-rank-team" data-team={p.tm} />}
                     <span className="min-w-0 flex-1 truncate text-base font-black">{p.name}</span>
                     <span className="shrink-0 text-base font-black">{p.score}점</span>
                   </li>
@@ -390,6 +410,7 @@ export function PlayerEnd({ score, scoreTitle = '내가 맞힌 문제', pid, rai
           <Stars n={res.stars} className="text-4xl" />
           <p className="rk-title mt-1 text-4xl">{res.title}</p>
           <p className="mt-1 text-sm font-bold text-white/70">{res.text} · 반 전체 정답률 {res.accuracy}%</p>
+          {res.vs && <VsResult vs={res.vs} mine={mine?.tm ?? null} className="mt-2 text-base" />}
         </>
       ) : (
         <p className="mt-6 text-2xl font-black">보스전이 끝났어요</p>
@@ -423,6 +444,7 @@ export function PlayerEnd({ score, scoreTitle = '내가 맞힌 문제', pid, rai
             <li key={p.id} ref={p.id === pid ? myRow : undefined} className={`flex items-center gap-2 rounded-xl px-3 py-1.5 text-sm font-bold ${p.id === pid ? 'bg-amber-300 text-amber-950 ring-2 ring-white' : 'bg-white/10 text-white/90'}`}>
               <span className="w-9 shrink-0 text-center font-black"><Medal rank={p.rank} /></span>
               <span><HeroArt p={p} scale={1.6} /></span>
+              {(p.tm === 0 || p.tm === 1) && <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: TEAMS[p.tm].color }} title={TEAMS[p.tm].name} />}
               <span className="min-w-0 flex-1 truncate font-black">{p.name}</span>
               <span className="shrink-0 font-black">{p.score}점</span>
             </li>
@@ -486,7 +508,7 @@ export const RoleTag = ({ role, className = '' }) => (
   </span>
 )
 // 대기실 — 우리 공격대의 역할 구성
-export function RoleRow({ list, className = '' }) {
+export function RoleRow({ list, className = '', note = null }) {
   const counts = roleCounts(list)
   const none = list.length >= 4 ? ROLE_ORDER.filter((r) => !counts[r]) : []
   return (
@@ -500,7 +522,7 @@ export function RoleRow({ list, className = '' }) {
       </div>
       <p className="mt-1 text-sm font-bold text-white/60 sm:text-base">
         {none.length ? <span className="text-amber-200">{none.map((r) => ROLES[r].name).join('·')} 역할이 아직 없어요. </span> : null}
-        보스의 큰 기술은 역할이 힘을 모아 막아요 — 골고루 있으면 유리해요
+        {note || '보스의 큰 기술은 역할이 힘을 모아 막아요 — 골고루 있으면 유리해요'}
       </p>
     </div>
   )

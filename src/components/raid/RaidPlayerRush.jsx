@@ -6,6 +6,8 @@ import { shakeEl, popEl } from '../../utils/juice.js'
 import { isCorrect } from '../../utils/questionPicker.js'
 import { useHideSoundToggle, SoundMini } from '../ui/MuteToggle.jsx'
 import { rushNext, rushAnswer, castSkill, answerText, stunMs, readLockMs, ENERGY_MAX } from '../../utils/bossRaid.js'
+import { TeamTag, VsBar } from './RaidVs.jsx'
+import { TEAMS, teamOf } from '../../utils/raidVs.js'
 import RaidTutorial from './RaidTutorial.jsx'
 import { tutSeen } from '../../utils/raidTutorial.js'
 import { LIFE_MAX, GROG_MULT, GROG_SKILL, moveState, movePoints, addMovePoints, addRoleStats, wakeUntil } from '../../utils/raidMoves.js'
@@ -519,12 +521,21 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
     </span>
   )
 
+  // 두 공격대 대결 — 내 팀(TV가 첫 보스 때 나눈다. 늦게 들어오면 조금 뒤에 정해진다)
+  const team = teamOf(raid.vs, pid)
+  const teamLine = team != null && (
+    <p className="mt-3 text-xl font-black" data-testid="raid-my-team">
+      나는 <TeamTag team={team} className="mx-1 text-xl" /> <span style={{ color: TEAMS[team].color }}>— 한 사람 평균 피해로 겨뤄요!</span>
+    </p>
+  )
+
   return (
     <div className={`raid-bg flex min-h-[100dvh] flex-col text-white ${fightView ? 'lg:h-[100dvh] lg:overflow-hidden' : ''}`}>
       <header className="flex shrink-0 items-center gap-2 px-4 py-3 lg:py-2">
         <span className="rk-display shrink-0 whitespace-nowrap text-xl text-amber-200"><Ico name="sword" /> {code}</span>
         <span className="min-w-0 truncate text-sm font-bold text-white/70"><HeroArt p={self} scale={1.5} /> {self.name}</span>
         <RoleTag role={role} className="shrink-0 text-xs" />
+        <TeamTag team={team} className="shrink-0 text-xs" />
         {(fighting || phase === 'clear') && <Life n={life} className="shrink-0 text-base lg:text-xl" />}
         <span ref={scoreEl} className="ml-auto shrink-0 rounded-full bg-amber-400/20 px-2.5 py-1 text-sm font-black text-amber-200" data-testid="raid-score"><Ico name="sword" /> {stats.d}</span>
         {wide && <span className="shrink-0 rounded-full bg-amber-400/20 px-2.5 py-1 text-sm font-black">{coin}</span>}
@@ -532,6 +543,7 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
         {wide && <Toggle3D lite />}
         <SoundMini />
       </header>
+      {team != null && (fighting || phase === 'clear') && <VsBar s={raid.vs.s} mine={team} className="mx-4 mb-1 shrink-0 rounded-full bg-black/30 px-3 py-1" />}
       {err && <p className="mx-4 rounded-xl bg-rose-500/25 px-3 py-2 text-sm font-bold text-rose-100">{err}</p>}
       {saveState === 'slow' && <p className="mx-4 rounded-xl bg-white/10 px-3 py-1.5 text-center text-xs font-bold text-white/70">📡 인터넷이 느려요. 기록은 곧 다시 보내요 — 계속 풀어도 돼요</p>}
       {cutin && !wide && <CutIn key={cutin.key} hero={hero} self={self} mult={cutin.mult} className="fixed inset-x-0 top-14" />}
@@ -569,6 +581,7 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
               <div className="raid-intro-boss text-[9rem] leading-none"><BossArt boss={boss} /></div>
             </div>
             <p className="raid-intro-name mt-3 text-4xl font-black">{boss.name}</p>
+            {teamLine}
             <p className="mt-3 font-bold text-white/70">준비… 곧 문제가 나와요!</p>
           </div>
         )}
@@ -618,6 +631,7 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
               {phase === 'intro' && (
                 <div className="my-auto text-center">
                   <p className="text-3xl font-black text-amber-200">준비… 곧 문제가 나와요!</p>
+                  {teamLine}
                   <HowTo hero={hero} />
                 </div>
               )}
