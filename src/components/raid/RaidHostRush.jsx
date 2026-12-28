@@ -10,6 +10,7 @@ import { weaponById, withEul } from '../../data/raidWeapons.js'
 import { flyEmoji, popText, spark, flashScreen } from '../../raid/raidFx.js'
 import { HeroArt, WeaponArt, shotOf, bossArtUrl, Ico } from '../../raid/raidArt.jsx'
 import { raidSfx, playRaidMusic, stopRaidMusic, fightTrack, preloadRaidAudio, RAID_TRACKS } from '../../raid/raidAudio.js'
+import RaidTutorial from './RaidTutorial.jsx'
 import { HpBar, Boss, Bubble, BossIntro, RaidLobby, RaidEnd, HeroTile, Medal, bossNo, Life, MoveBanner, useMoveClock, moveView } from './raidUi.jsx'
 import Boss3D, { useBoss3d, hitBoss3d, strikeBoss3d } from './Boss3D.jsx'
 import Toggle3D from './Toggle3D.jsx'
@@ -61,6 +62,7 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack 
   const wkNo = useRef(0)
   const lastWake = useRef(0)
   const [comboHit, setComboHit] = useState(null) // 방금 터진 합동 공격 { key, count, bonus }
+  const [tutorial, setTutorial] = useState(false) // 대기실에서 '하는 법 보여 주기'를 열었는가
   const writing = useRef(false)
   const lastTick = useRef(0)
   const sentHp = useRef(null)
@@ -643,6 +645,7 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack 
       <main className="flex min-h-0 flex-1 flex-col px-4 pb-4 sm:px-8">
         {phase === 'lobby' && (
           <RaidLobby
+            tutorial={() => setTutorial(true)}
             code={code}
             list={list}
             bosses={bosses}
@@ -656,6 +659,8 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack 
             onKick={(p) => window.confirm(`${p.name} 학생을 내보낼까요?`) && kickPlayer(code, p.id).catch(() => {})}
           />
         )}
+
+        {tutorial && phase === 'lobby' && <RaidTutorial tv onClose={() => setTutorial(false)} />}
 
         {phase === 'intro' && boss && <BossIntro boss={boss} hp={boss.maxHp} three={three} />}
 

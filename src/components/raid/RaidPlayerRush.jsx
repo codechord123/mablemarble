@@ -6,6 +6,8 @@ import { shakeEl, popEl } from '../../utils/juice.js'
 import { isCorrect } from '../../utils/questionPicker.js'
 import { useHideSoundToggle, SoundMini } from '../ui/MuteToggle.jsx'
 import { rushNext, rushAnswer, castSkill, answerText, stunMs, readLockMs, ENERGY_MAX } from '../../utils/bossRaid.js'
+import RaidTutorial from './RaidTutorial.jsx'
+import { tutSeen } from '../../utils/raidTutorial.js'
 import { LIFE_MAX, GROG_MULT, GROG_SKILL, moveState, movePoints, addMovePoints, addRoleStats, wakeUntil } from '../../utils/raidMoves.js'
 import { subscribeRaid, saveProgress, isGone, timed } from '../../raid/raidStore.js'
 import { heroOf, roleOf } from '../../data/raidHeroes.js'
@@ -108,6 +110,7 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
   const [saveState, setSaveState] = useState('') // '' | 'slow'
   const [restUntil] = useState(() => Number(saved()?.stunUntil) || 0) // 틀리고 쉬는 중에 새로고침했으면 남은 만큼 마저 쉰다
   const [comboHit, setComboHit] = useState(null) // 방금 터진 합동 공격 { key, count, bonus, mine }
+  const [tutorial, setTutorial] = useState(false) // 대기실의 연습(튜토리얼)을 열었는가
   const resultRef = useRef(null)
   resultRef.current = result
   const sync = useRef({ at: Date.now(), left: 0 })
@@ -532,6 +535,7 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
       {err && <p className="mx-4 rounded-xl bg-rose-500/25 px-3 py-2 text-sm font-bold text-rose-100">{err}</p>}
       {saveState === 'slow' && <p className="mx-4 rounded-xl bg-white/10 px-3 py-1.5 text-center text-xs font-bold text-white/70">📡 인터넷이 느려요. 기록은 곧 다시 보내요 — 계속 풀어도 돼요</p>}
       {cutin && !wide && <CutIn key={cutin.key} hero={hero} self={self} mult={cutin.mult} className="fixed inset-x-0 top-14" />}
+      {tutorial && phase === 'lobby' && <RaidTutorial hero={hero} self={self} onClose={() => setTutorial(false)} />}
       {comboHit && fighting && (
         <div className={`pointer-events-none fixed inset-x-0 z-40 flex justify-center px-3 ${wide ? 'top-20' : 'top-28'}`}>
           <div key={comboHit.key} className={`rk-combo rk-combo-hit raid-stamp ${wide ? 'text-2xl' : 'text-lg'}`} data-testid="raid-combo-hit" data-mine={comboHit.mine ? 1 : 0}>
@@ -549,6 +553,9 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
             <p className="mt-2 font-bold text-white/85" data-testid="raid-my-role">내 역할 <RoleTag role={role} className="mx-1 text-base" /> {role.job}</p>
             <p className="mt-1 font-bold text-white/70">TV를 보세요. 곧 보스가 나타나요.</p>
             <SoundCheck quiet={!!raid.quiet} className="mt-3" />
+            <button onClick={() => setTutorial(true)} className={`rk-btn mt-4 px-6 py-3 text-xl ${tutSeen() ? '' : 'raid-skill-on'}`} data-testid="raid-tut-open">
+              🎓 연습해 보기{!tutSeen() && <span className="ml-2 rounded-full bg-rose-500 px-2 py-0.5 align-middle text-xs font-black text-white">처음이면 꼭!</span>}
+            </button>
             <HowTo hero={hero} />
             {me && <div className="mt-4 w-full max-w-2xl">{shop()}</div>}
             <button onClick={onLeave} className="mt-8 text-sm font-bold text-white/50">나가기</button>

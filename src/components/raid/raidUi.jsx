@@ -216,7 +216,7 @@ export function SoundCheck({ tv = false, quiet = false, onQuiet, className = '' 
   )
 }
 
-export function RaidLobby({ code, list, bosses, note, busy, onStart, onKick, endless = false, roles = false, quiet = false, onQuiet }) {
+export function RaidLobby({ code, list, bosses, note, busy, onStart, onKick, endless = false, roles = false, quiet = false, onQuiet, tutorial = null }) {
   const shown = endless ? bosses.slice(0, 4) : bosses
   return (
     <div className="flex flex-1 flex-col items-center justify-center text-center">
@@ -248,9 +248,17 @@ export function RaidLobby({ code, list, bosses, note, busy, onStart, onKick, end
           </button>
         ))}
       </div>
-      <button onClick={onStart} disabled={busy || list.length === 0} className="rk-btn mt-5 px-10 py-4 text-2xl">
-        <Ico name="sword" /> 보스전 시작
-      </button>
+      <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
+        {tutorial && (
+          <button onClick={tutorial} className="rounded-2xl border-2 border-amber-300/70 bg-white/10 px-6 py-3.5 text-xl font-black text-amber-100" data-testid="raid-tut-open">
+            🎓 하는 법 보여 주기
+          </button>
+        )}
+        <button onClick={onStart} disabled={busy || list.length === 0} className="rk-btn px-10 py-4 text-2xl">
+          <Ico name="sword" /> 보스전 시작
+        </button>
+      </div>
+      {tutorial && <p className="mt-2 text-sm font-bold text-white/55">학생 기기의 대기 화면에도 <b className="text-amber-200">🎓 연습해 보기</b>가 있어요</p>}
       <SoundCheck tv quiet={quiet} onQuiet={onQuiet} className="mt-4" />
     </div>
   )
