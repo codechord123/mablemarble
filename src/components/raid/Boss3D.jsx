@@ -1,9 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
+import { BossArt } from '../../raid/raidArt.jsx'
 
 // 3D 보스 — 교실 TV와, 화면이 넓은 학생 기기(lite)에서 쓴다. three.js 장면(raid/boss3d.js)은 필요할 때 따로 불러온다.
 // 못 쓰는 기기(WebGL 없음·움직임 줄이기·너무 느림)이거나 선생님이 끄면 useBoss3d()가 null — 그때는 미리 뽑아 둔 2D 그림을 보여 준다.
+// 3D 모델은 처음 한 번 내려받는다. 와이파이가 느리면 그동안 보스 칸이 비어 보이므로, 모델이 설 때까지 그림을 대신 보여 주고
+// 한참(WAIT_MS) 기다려도 못 받으면 이번에는 그림 화면으로 돌아간다(새로고침하면 다시 3D를 해 본다 — 그때는 받아 둔 모델이 있다).
 const KEY = 'boomarble_raid3d' // 'on'(직접 켬) | 'off'(직접 끔) | 없음(알아서)
 const SLOW = 'boomarble_raid3d_slow'
+const WAIT_MS = 10000
 
 const read = (store, key) => {
   try {
@@ -24,6 +28,7 @@ const write = (store, key, v) => {
 let api = null
 let loading = null
 let broken = false // 이 기기에서는 3D를 만들 수 없다
+let late = false // 모델을 한참 못 받았다(느린 와이파이) — 이 화면을 닫을 때까지는 그림으로
 const subs = new Set()
 const tell = () => subs.forEach((fn) => fn())
 
@@ -35,6 +40,7 @@ function wanted() {
   const pick = read('localStorage', KEY)
   if (broken || pick === 'off') return false
   if (pick === 'on') return true
+  if (late) return false
   if (liteMode && weak()) return false
   if (read('sessionStorage', SLOW)) return false
   return !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
@@ -84,6 +90,12 @@ export function useBoss3d({ on = true, lite = false } = {}) {
   return on && wanted() ? api : null
 }
 export const boss3dBroken = () => broken
+// 보스 모델을 한참 기다려도 못 받았다 — 직접 3D를 켠 기기가 아니면 그림 화면으로 돌아간다(직접 켰으면 그림을 대신 보여 주며 기다린다)
+function tooLate() {
+  if (late || read('localStorage', KEY) === 'on') return
+  late = true
+  tell()
+}
 
 // 공격이 보스에 닿은 순간 — 3D가 아니면 아무 일도 없다
 export const hitBoss3d = (special, color = null) => {
@@ -107,6 +119,22 @@ export default function Boss3D({ api: three, boss, bossKey, state = 'idle', frac
     three.attach(host, intro ? { priority: 2, wide: 1.25 } : { priority: 1, wide: 1 })
     return () => three.detach(host)
   }, [three, intro])
+  // 이 보스의 모델이 무대에 섰는가 — 아직이면 그림을 대신 보여 준다
+  const [ready, setReady] = useState(() => !!three.hasBoss?.(key))
+  const [box, setBox] = useState(0) // 그림 크기를 정하려고 잰 칸의 짧은 변(px)
+  useEffect(() => {
+    if (!three.hasBoss) return setReady(true)
+    const check = () => setReady(three.hasBoss(key))
+    check()
+    const off = three.onBoss(check)
+    const host = hostRef.current
+    if (host) setBox(Math.min(host.clientWidth, host.clientHeight))
+    const t = setTimeout(() => !three.hasBoss(key) && tooLate(), WAIT_MS)
+    return () => {
+      off()
+      clearTimeout(t)
+    }
+  }, [three, key])
   const now = useRef({ frac, state })
   now.current = { frac, state }
   useEffect(() => {
@@ -131,7 +159,17 @@ export default function Boss3D({ api: three, boss, bossKey, state = 'idle', frac
     three.setMood(calm ? null : mood, moodColor)
   }, [three, mood, moodColor, calm, key])
   useEffect(() => () => three.setMood(null), [three])
-  return <div ref={hostRef} className={`pointer-events-none absolute inset-0 overflow-hidden ${intro ? 'rk-scene-full' : 'rk-scene'}`} aria-hidden="true" data-raid3d={scene} />
+  const gone = state === 'down' || state === 'away'
+  return (
+    <>
+      <div ref={hostRef} className={`pointer-events-none absolute inset-0 overflow-hidden ${intro ? 'rk-scene-full' : 'rk-scene'}`} aria-hidden="true" data-raid3d={scene} />
+      {!ready && !gone && box > 0 && (
+        <div className="pointer-events-none absolute inset-0 z-[1] grid place-items-center" aria-hidden="true" data-testid="raid-3d-wait">
+          <div className="raid-boss raid-boss-idle leading-none" style={{ fontSize: Math.round(box * (intro ? 0.5 : 0.62)) }}><BossArt boss={boss} /></div>
+        </div>
+      )}
+    </>
+  )
 }
 
 function apply(three, { frac, state }) {

@@ -11,10 +11,11 @@ import { TEAMS, teamOf } from '../../utils/raidVs.js'
 import RaidTutorial from './RaidTutorial.jsx'
 import { tutSeen } from '../../utils/raidTutorial.js'
 import { LIFE_MAX, GROG_MULT, GROG_SKILL, moveState, movePoints, addMovePoints, addRoleStats, wakeUntil } from '../../utils/raidMoves.js'
+import { useFreshApp } from '../../utils/appVersion.js'
 import { subscribeRaid, saveProgress, isGone, timed } from '../../raid/raidStore.js'
 import { heroOf, roleOf } from '../../data/raidHeroes.js'
 import { flyEmoji, popText, spark, flashScreen, buzz } from '../../raid/raidFx.js'
-import { BossArt, HeroArt, shotOf, Ico } from '../../raid/raidArt.jsx'
+import { BossArt, HeroArt, shotOf, Ico , warmBossArt } from '../../raid/raidArt.jsx'
 import { raidSfx, setRaidQuiet } from '../../raid/raidAudio.js'
 import { noteAnswer, noteBonus, pendingPoints } from '../../raid/raidNotes.js'
 import { useWallet, armsOf, loadWallet, sendNotes, buyWeapon } from '../../raid/raidWallet.js'
@@ -138,6 +139,16 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
       ),
     [code],
   )
+  // 곧 나올 보스의 그림(넓은 화면은 3D 모델도)을 미리 받아 둔다 — 보스가 나타났는데 그림이 늦게 떠서 빈칸으로 보이지 않게
+  const planned = keyData.bosses
+  const doneBosses = raid?.bossLog?.length || 0
+  useEffect(() => {
+    if (!planned?.length || !raid || raid.phase === 'end') return
+    const next = [planned[doneBosses % planned.length], planned[(doneBosses + 1) % planned.length]]
+    next.forEach(warmBossArt)
+    if (three) three.preload(next[0])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [three, planned, doneBosses, !raid])
   // 선생님이 '학생 기기 소리'를 껐으면 이 기기의 효과음을 멈춘다(나가면 원래대로)
   const quiet = !!raid?.quiet
   useEffect(() => {
@@ -149,6 +160,7 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
     if (kicked) onKicked()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [kicked])
+  useFreshApp(raid?.phase === 'lobby') // 대기실에서 기다리는 동안 — 오래 열어 둔 기기는 새 버전으로(새로고침해도 이 방으로 바로 돌아온다)
   // 선생님이 방을 닫았으면 저절로 나온다(예전 방에 남지 않게)
   const closed = !!raid?.closed
   useEffect(() => {

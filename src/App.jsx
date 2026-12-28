@@ -1,4 +1,5 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { Suspense, useEffect, useRef, useState } from 'react'
+import { lazyScreen } from './utils/lazyScreen.js'
 import { useGameStore } from './stores/gameStore.js'
 import { getTile } from './utils/gameEngine.js'
 import useViewport from './hooks/useViewport.js'
@@ -27,14 +28,14 @@ import ConfirmDialog from './components/ui/ConfirmDialog.jsx'
 import { loadLastSetup } from './utils/persistence.js'
 import { initAccount, useAccount, clearNoteToast } from './account/store.js'
 
-const QuestionManager = lazy(() => import('./components/questions/QuestionManager.jsx'))
-const FractionDrill = lazy(() => import('./components/drill/FractionDrill.jsx'))
-const DecimalShop = lazy(() => import('./components/drill/DecimalShop.jsx'))
-const WrongReview = lazy(() => import('./components/account/WrongReview.jsx'))
-const TeacherStats = lazy(() => import('./components/account/TeacherStats.jsx'))
-const QuestionBrowser = lazy(() => import('./components/account/QuestionBrowser.jsx'))
-const WorksheetMaker = lazy(() => import('./components/account/WorksheetMaker.jsx'))
-const RaidHome = lazy(() => import('./components/raid/RaidHome.jsx'))
+const QuestionManager = lazyScreen(() => import('./components/questions/QuestionManager.jsx'))
+const FractionDrill = lazyScreen(() => import('./components/drill/FractionDrill.jsx'))
+const DecimalShop = lazyScreen(() => import('./components/drill/DecimalShop.jsx'))
+const WrongReview = lazyScreen(() => import('./components/account/WrongReview.jsx'))
+const TeacherStats = lazyScreen(() => import('./components/account/TeacherStats.jsx'))
+const QuestionBrowser = lazyScreen(() => import('./components/account/QuestionBrowser.jsx'))
+const WorksheetMaker = lazyScreen(() => import('./components/account/WorksheetMaker.jsx'))
+const RaidHome = lazyScreen(() => import('./components/raid/RaidHome.jsx'))
 
 // 굴리기를 누른 순간부터 주사위가 멈추고 합이 뜨기까지(ms). 말은 그다음에 출발한다.
 const DICE_LAND_MS = DICE_SETTLE_MS + 100

@@ -57,6 +57,15 @@ export function onTrouble(fn) {
   return () => listeners.delete(fn)
 }
 const trouble = (why) => listeners.forEach((fn) => fn(why))
+// 그 보스가 지금 무대에 올라와 있는가(모델을 다 받아 세웠는가).
+// 모델은 처음 한 번 내려받는다 — 와이파이가 느리면 한참 걸리므로, 그동안 화면(Boss3D.jsx)은 미리 뽑아 둔 그림을 대신 보여 준다.
+const bossSubs = new Set()
+export function onBoss(fn) {
+  bossSubs.add(fn)
+  return () => bossSubs.delete(fn)
+}
+export const hasBoss = (key) => !!ctx?.boss && ctx.boss.key === key
+const bossChanged = () => bossSubs.forEach((fn) => fn())
 
 const HIDE = new Object3D()
 HIDE.scale.setScalar(0)
@@ -421,6 +430,7 @@ export async function setBoss(key, { boss, enter = 'pop', frac = 1 }) {
     actor.mixer.update(0)
   } else idle(b, 0)
   setHp(frac, true)
+  bossChanged()
 }
 function dropBoss() {
   const b = ctx.boss
@@ -430,6 +440,7 @@ function dropBoss() {
   ctx.bossGroup.remove(b.actor.root)
   b.actor.dispose()
   ctx.boss = null
+  bossChanged()
 }
 export function clearBoss() {
   if (!ctx) return

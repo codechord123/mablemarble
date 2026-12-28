@@ -1,6 +1,7 @@
 // 보스전 그림 — 보스·캐릭터·무기·공격·화면 아이콘.
 // 보스와 캐릭터는 3D 모델(KayKit, CC0)을 찍은 그림이고, 무기·아이콘은 Quaternius의 CC0 아이콘이다(scripts/raid-art/).
 // 그림은 글자 크기(1em)에 맞춰 그린다 — 글줄 안에도 그대로 들어간다.
+import { useState } from 'react'
 import { heroOf } from '../data/raidHeroes.js'
 import { weaponById } from '../data/raidWeapons.js'
 import { bossLookKey } from './looks.js'
@@ -17,10 +18,25 @@ export const heroFaceUrl = (p) => urlOf(`face-${heroOf(p).art}`)
 export const shotArtUrl = (hero) => urlOf(`shot-${hero?.shot}`)
 
 // 그림 한 장. 그림이 없으면 그림 글자로 대신한다.
+// 받다가 실패하면(교실 와이파이가 끊겼을 때) 조금 뒤에 두 번까지 다시 받아 보고, 그래도 안 되면 그림 글자로 — 빈칸으로 남지 않게.
+const RETRY = 2
 export function Pix({ src, fallback = '', scale = 1, className = '', style }) {
-  if (!src) return <span className={className} style={style} aria-hidden="true">{fallback}</span>
-  return <img src={src} alt="" draggable={false} className={`raid-pix ${className}`} style={{ width: `${scale}em`, height: `${scale}em`, ...style }} />
+  const [fail, setFail] = useState({ src, n: 0 })
+  const n = fail.src === src ? fail.n : 0
+  if (!src || n > RETRY) return <span className={className} style={style} aria-hidden="true" data-pix-fallback={src ? '' : undefined}>{fallback}</span>
+  const again = () => setTimeout(() => setFail((f) => ({ src, n: (f.src === src ? f.n : 0) + 1 })), 700 * (n + 1))
+  return <img key={n} src={n ? `${src}${src.includes('?') ? '&' : '?'}again=${n}` : src} alt="" draggable={false} onError={again} className={`raid-pix ${className}`} style={{ width: `${scale}em`, height: `${scale}em`, ...style }} />
 }
+// 곧 쓸 그림을 미리 받아 둔다(보스가 나타난 뒤에야 받기 시작하면 느린 와이파이에서는 한참 비어 보인다)
+const warmed = new Set()
+export function warmArt(url) {
+  if (!url || warmed.has(url) || typeof Image === 'undefined') return
+  warmed.add(url)
+  const im = new Image()
+  im.onerror = () => warmed.delete(url) // 못 받았으면 다음에 다시
+  im.src = url
+}
+export const warmBossArt = (boss) => warmArt(bossArtUrl(boss))
 export const BossArt = ({ boss, ...rest }) => <Pix src={bossArtUrl(boss)} fallback={boss?.emoji || '💀'} {...rest} />
 export const WeaponArt = ({ w, ...rest }) => <Pix src={w ? urlOf(w.art) : null} fallback="🗡️" {...rest} />
 // 캐릭터 — 작은 자리에는 얼굴(가슴 위)을, full이면 온몸을 그린다

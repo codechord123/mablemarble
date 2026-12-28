@@ -15,6 +15,7 @@ import WeaponShop from './WeaponShop.jsx'
 import { useAccount } from '../../account/store.js'
 import { sfx } from '../../utils/sounds.js'
 import { useHideSoundToggle, SoundMini } from '../ui/MuteToggle.jsx'
+import { useFreshApp } from '../../utils/appVersion.js'
 import { joinRaid, subscribeRaid, answerRaid, isGone, raidPlayerId, recallName, rememberName, readSaved, saveRoom, timed, JOIN_KEY, ENDED } from '../../raid/raidStore.js'
 import { useRemaining, HpBar, Boss, HeroPicker, PlayerEnd, SoundCheck } from './raidUi.jsx'
 import { useBoss3d, hitBoss3d } from './Boss3D.jsx'
@@ -59,6 +60,7 @@ export default function RaidPlayer({ onQuit }) {
     if (me) loadWallet(me, { fresh: true }).then(() => sendNotes(me)).catch(() => {})
   }, [me])
   const arms = armsOf(useWallet(), me)
+  useFreshApp(!joined) // 번호 넣는 화면에 있는 동안 — 오래 열어 둔 기기는 새 버전으로
   const triedAuto = useRef(false)
   const pid = raidPlayerId(me)
   const myName = (me?.name || me?.username || name).trim().slice(0, 10)
@@ -215,6 +217,7 @@ function Playing({ code, pid, self, onLeave, onKicked, onClosed }) {
     if (kicked) onKicked()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [kicked])
+  useFreshApp(raid?.phase === 'lobby') // 대기실에서 기다리는 동안(새로고침해도 이 방으로 바로 돌아온다)
   // 선생님이 방을 닫았으면 저절로 나온다
   const closed = !!raid?.closed
   useEffect(() => {

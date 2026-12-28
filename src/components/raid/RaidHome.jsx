@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useAccount } from '../../account/store.js'
 import { readSaved, HOST_KEY, JOIN_KEY } from '../../raid/raidStore.js'
 import { holdMusic } from '../../utils/bgm.js'
+import { useFreshApp } from '../../utils/appVersion.js'
 import { preloadRaidAudio } from '../../raid/raidAudio.js'
 import { BossArt, Ico } from '../../raid/raidArt.jsx'
 import '@fontsource/black-han-sans/korean-400.css'
@@ -20,6 +21,7 @@ export default function RaidHome({ onBack }) {
     preloadRaidAudio()
     return () => holdMusic(false)
   }, [])
+  useFreshApp(mode === null) // 오래 열어 둔 화면이면 새 버전으로(첫 화면에 있을 때만)
   if (mode === 'host') return <RaidHost onBack={() => setMode(null)} />
   if (mode === 'play') return <RaidPlayer onQuit={() => setMode(null)} />
   const hosting = readSaved(HOST_KEY)
