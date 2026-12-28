@@ -53,7 +53,7 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack 
   const bossEl = useRef(null)
   const stageEl = useRef(null)
   const tiles = useRef({})
-  const seen = useRef({ boss: -1, seeded: false, map: new Map(), used: new Map(), arms: new Map(), tried: new Map(), touch: new Map(), mvN: 0, mvc: new Map(), wrong: new Map(), down: new Map() }) // 학생마다 이미 화면에 보여 준 피해 · 스킬 쓴 횟수 · 들고 있는 무기 · 푼 문제 수와 마지막으로 푼 때 · 이번 기술에 보탠 점수
+  const seen = useRef({ boss: -1, seeded: false, map: new Map(), used: new Map(), arms: new Map(), tried: new Map(), touch: new Map(), mvN: 0, mvc: new Map(), wrong: new Map(), down: new Map(), guess: new Map() }) // 학생마다 이미 화면에 보여 준 피해 · 스킬 쓴 횟수 · 들고 있는 무기 · 푼 문제 수와 마지막으로 푼 때 · 이번 기술에 보탠 점수
   const moveEl = useRef(null)
   const lifeRef = useRef(LIFE_MAX) // 지금 생명 — 방 소식보다 먼저, 내가 적은 값을 바로 반영한다
   const healGot = useRef(0) // 생명 1칸을 채우려고 모인 치유 스킬 수(TV만 센다 — 방 문서에는 생명이 찰 때만 적는다)
@@ -223,9 +223,13 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack 
       const cast = s.used.has(p.id) && u > s.used.get(p.id)
       s.used.set(p.id, u)
       // 연달아 틀려 오래 쉬는 친구(쓰러진 친구) — 치유 역할의 스킬이 깨운다. 소식이 조금 늦게 오므로 끝나는 때를 조금 당겨 잡는다
+      // 찍어서 멈춘 친구(gz가 늘었다)는 쓰러진 친구로 세지 않는다 — 그 멈춤은 치유로 풀리지 않는다
       const w = p.w || 0
-      if (s.wrong.has(p.id) && w > s.wrong.get(p.id) && w >= DOWN_RUN) s.down.set(p.id, Date.now() + stunMs(w) - 1000)
-      else if (w === 0) s.down.delete(p.id)
+      const gz = p.gz || 0
+      const paused = s.guess.has(p.id) && gz > s.guess.get(p.id)
+      s.guess.set(p.id, gz)
+      if (paused || w === 0) s.down.delete(p.id)
+      else if (s.wrong.has(p.id) && w > s.wrong.get(p.id) && w >= DOWN_RUN) s.down.set(p.id, Date.now() + stunMs(w) - 1000)
       s.wrong.set(p.id, w)
       // 방금 문제를 풀었다 — 지금 싸우는 인원을 셀 때 쓴다
       if (s.tried.get(p.id) !== (p.t || 0)) {

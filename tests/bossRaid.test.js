@@ -5,7 +5,7 @@ import { BOSS_LOOKS, HERO_LOOKS, bossLook, bossLookKey } from '../src/raid/looks
 import { BUNDLED_SETS } from '../src/data/bundledSets.js'
 import {
   pickRaidQuestions, planBosses, pickBosses, bossTiers, BOSS_ROSTER, BOSS_FAMILIES, bossFamily, bossHp, judgeRaid, raidDamage, applyRound, rankRaid, boardAccuracy, raidGrade, publicQuestion, answerText, bossLine, bossTaunt, bossRaging,
-  expectedSecs, avgDamage, rushReach, baseDamage, rushOrder, rushQuestionAt, rushAnswer, castSkill, rushDealt, rankRush, rushAccuracy, mostMissed, stunMs, readLockMs, rushTaunt, rushAwards, roleAwards, myAwards,
+  expectedSecs, avgDamage, rushReach, baseDamage, rushOrder, rushQuestionAt, rushAnswer, castSkill, rushDealt, rankRush, rushAccuracy, guessCheck, guessFastMs, GUESS_STEPS, GUESS_RUN, mostMissed, stunMs, readLockMs, rushTaunt, rushAwards, roleAwards, myAwards,
   RUSH_TOTALS, RUSH_TOTAL, RUSH_MIN_LEFT, ENERGY_MAX, RETRY_GAP, rushNext, questionPoints, STREAK_BONUS, rushBossSecs, rushLeft, rushSpeed, nextRushBoss, planRushBosses, rushGrade,
   RAID_LEVELS, CRIT_RATE,
 } from '../src/utils/bossRaid.js'
@@ -352,7 +352,7 @@ describe('각자 속도 모드', () => {
     }
     // 넷째 정답에서 연속 3이 되어 2칸이 찬다. 다 차면(5칸) 더 차지 않는다.
     expect(log).toEqual(['1/1', '1/2', '0/2', '2/3', '1/4', '1/5', '1/5'])
-    expect(st).toEqual({ s: 6, d: 7, k: 4, b: 4, t: 7, w: 0, bd: { 0: 7 }, e: ENERGY_MAX, u: 0, fx: null, x: { 4: 1 }, pt: 7, rq: [{ i: 4, a: 3 + RETRY_GAP }], rt: 0 })
+    expect(st).toEqual({ s: 6, d: 7, k: 4, b: 4, t: 7, w: 0, bd: { 0: 7 }, e: ENERGY_MAX, u: 0, fx: null, x: { 4: 1 }, pt: 7, rq: [{ i: 4, a: 3 + RETRY_GAP }], rt: 0, gh: 'oooo', gl: 0, gz: 0 })
     expect(STREAK_BONUS).toBe(3)
   })
   it('보스가 바뀌면 그 보스의 피해를 따로 센다(기록은 덮어쓰지 않는다)', () => {
@@ -618,3 +618,71 @@ describe('치유사 시상 — 깨운 친구', () => {
   })
 })
 
+
+describe('찍기 멈춤 — 찍어서 계속 틀리면 잠깐 멈춘다', () => {
+  const mc = { type: 'multiple_choice', question: '가'.repeat(40), choices: ['1', '2', '3', '4'], answer: 0 }
+  const sa = { type: 'short_answer', question: '가'.repeat(40), answer: '3' }
+  // 답을 차례로 낸다 — 'o' 맞힘 · 'f' 빨리 찍어 틀림 · 'x' 천천히 풀고 틀림. 돌려주는 것: 답마다 멈춘 시간(ms)
+  const play = (marks, q = mc) => {
+    let st = null
+    const out = []
+    for (const m of marks) {
+      const r = rushAnswer(st, 0, q, m === 'o', 0, { fast: m === 'f' })
+      st = r.stats
+      out.push(r.pause)
+    }
+    return { out, st }
+  }
+  it('풀 만한 시간 — 고르는 문제는 읽는 시간이 끝나고 2초, 쓰는 문제는 5~8초', () => {
+    expect(guessFastMs(mc)).toBe(readLockMs(mc) + 2000)
+    expect(guessFastMs({ type: 'true_false', question: '짧다' })).toBe(3800)
+    expect(guessFastMs({ type: 'short_answer', question: '짧다' })).toBe(5000)
+    expect(guessFastMs({ type: 'short_answer', question: '가'.repeat(50) })).toBe(6000)
+    expect(guessFastMs({ type: 'short_answer', question: '가'.repeat(300) })).toBe(8000)
+    expect(guessFastMs(null)).toBe(0)
+  })
+  it('빨리 찍어서 틀린 답이 2번이면 멈춘다 — 20초 → 30초 → 45초로 길어진다', () => {
+    expect(play('ff').out).toEqual([0, 20000])
+    // 5번째부터는 '연달아 4번 틀림'에도 걸려, 틀릴 때마다 멈춘다(시간은 줄지 않는다)
+    expect(play('ffffffff').out).toEqual([0, 20000, 0, 30000, 30000, 45000, 45000, 45000])
+    expect(play('ffoffoff').out).toEqual([0, 20000, 0, 0, 20000, 0, 0, 20000])
+    expect(GUESS_STEPS).toEqual([20000, 30000, 45000])
+  })
+  it('사이에 천천히 틀린 답이 끼어도, 최근 4문제 안에 2번이면 멈춘다', () => {
+    expect(play('fxf').out).toEqual([0, 0, 20000])
+    expect(play('fxxf').out.slice(0, 3)).toEqual([0, 0, 0])
+    expect(play('foof').out).toEqual([0, 0, 0, 20000]) // 맞혀도 최근 4문제 안이면 센다(O·X 문제를 번갈아 찍는 것을 막는다)
+    expect(play('fooof').out).toEqual([0, 0, 0, 0, 0]) // 4문제를 벗어났다
+  })
+  it('맞히면 멈춤 단계가 처음(20초)으로 돌아간다', () => {
+    expect(play('ffff').out[3]).toBe(30000)
+    expect(play('ffoff').out[4]).toBe(20000)
+    expect(play('ffoff').st.gl).toBe(1)
+  })
+  it('천천히 풀었어도 4번 연달아 틀리면 20초 — 길어지지 않는다', () => {
+    expect(GUESS_RUN).toBe(4)
+    expect(play('xxx').out).toEqual([0, 0, 0])
+    expect(play('xxxxxx').out).toEqual([0, 0, 0, 20000, 20000, 20000])
+    expect(play('xxxoxxx').out).toEqual([0, 0, 0, 0, 0, 0, 0]) // 사이에 맞혔다
+    expect(play('xxxx', sa).st).toMatchObject({ w: 4, gz: 1, gl: 0, gh: 'xxxx' })
+  })
+  it('빨리 낸 답이라도 맞혔으면 찍은 답으로 세지 않는다', () => {
+    let st = null
+    for (let i = 0; i < 6; i++) {
+      const r = rushAnswer(st, 0, mc, true, 0, { fast: true })
+      st = r.stats
+      expect(r.pause).toBe(0)
+    }
+    expect(st).toMatchObject({ gz: 0, gl: 0, gh: 'oooo' })
+  })
+  it('멈춘 횟수를 센다 · 예전 기록(칸이 없는 기록)도 그대로 받는다', () => {
+    expect(play('ffff').st.gz).toBe(2)
+    const old = { s: 3, d: 3, k: 0, b: 2, t: 5, w: 1 }
+    const r = rushAnswer(old, 0, mc, false, 0, { fast: true })
+    expect(r.pause).toBe(0)
+    expect(r.stats).toMatchObject({ s: 3, t: 6, w: 2, gh: 'f', gl: 0, gz: 0 })
+    expect(guessCheck(undefined, false, true, 1)).toMatchObject({ pause: 0, why: '' })
+    expect(guessCheck({ gh: 'f' }, false, true, 2)).toMatchObject({ pause: 20000, why: 'fast', gz: 1 })
+    expect(guessCheck({ gh: 'xxx' }, false, false, 4)).toMatchObject({ pause: 20000, why: 'run' })
+  })
+})

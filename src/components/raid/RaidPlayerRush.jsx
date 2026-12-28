@@ -5,7 +5,7 @@ import FractionInput, { detectInputMode } from '../ui/FractionInput.jsx'
 import { shakeEl, popEl } from '../../utils/juice.js'
 import { isCorrect } from '../../utils/questionPicker.js'
 import { useHideSoundToggle, SoundMini } from '../ui/MuteToggle.jsx'
-import { rushNext, rushAnswer, castSkill, answerText, stunMs, readLockMs, ENERGY_MAX } from '../../utils/bossRaid.js'
+import { rushNext, rushAnswer, castSkill, answerText, stunMs, readLockMs, guessFastMs, ENERGY_MAX } from '../../utils/bossRaid.js'
 import { TeamTag, VsBar } from './RaidVs.jsx'
 import { TEAMS, teamOf } from '../../utils/raidVs.js'
 import RaidTutorial from './RaidTutorial.jsx'
@@ -112,7 +112,8 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
   const [cutin, setCutin] = useState(null) // 스킬을 쓴 순간의 장면 { key, damage }
   const [note, setNote] = useState('') // 오답 노트에 저장했는지
   const [saveState, setSaveState] = useState('') // '' | 'slow'
-  const [restUntil] = useState(() => Number(saved()?.stunUntil) || 0) // 틀리고 쉬는 중에 새로고침했으면 남은 만큼 마저 쉰다
+  // 틀리고 쉬는 중에 새로고침했으면 남은 만큼 마저 쉰다. 찍기 멈춤도 여기에 적어 둔다 — 멈춘 사이에 새 보스가 나와 문제가 넘어가도 마저 멈춘다
+  const [restUntil, setRestUntil] = useState(() => Number(saved()?.stunUntil) || 0)
   const [comboHit, setComboHit] = useState(null) // 방금 터진 합동 공격 { key, count, bonus, mine }
   const [tutorial, setTutorial] = useState(false) // 대기실의 연습(튜토리얼)을 열었는가
   const resultRef = useRef(null)
@@ -194,6 +195,12 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
   // 남은 시간 — 방 소식이 도착한 때부터 이 기기 시계로 잰다(기기마다 시계가 달라도 어긋나지 않게). 0.7초 일찍 닫는다.
   const left = fighting ? Math.max(0, sync.current.left - 0.7 - (now - sync.current.at) / 1000) : 0
   const open = fighting && left > 0
+  // 문제의 시계는 문제가 화면에 보이기 시작한 때부터 잰다 — 대기실·보스 등장 장면·쉬는 동안은 세지 않는다
+  // (그러지 않으면 판의 첫 문제는 '읽는 시간'이 이미 지나 있고, 빨리 찍었는지도 알 수 없다)
+  const showing = open && !(restUntil > now && !result)
+  useEffect(() => {
+    if (showing && !resultRef.current) setCur((c) => ({ ...c, at: Date.now() }))
+  }, [showing])
   // ─── 보스의 큰 기술 ─── 남은 시간은 소식이 도착한 때부터 이 기기 시계로 잰다
   const clock = useMoveClock(raid)
   const mvHere = open && raid.mv && raid.mv.boss === boss?.index ? raid.mv : null
@@ -368,7 +375,7 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
       return
     }
     const r = resultRef.current
-    if (!ids.includes(pid) || !r || r.ok || !r.at) return
+    if (!ids.includes(pid) || !r || r.ok || !r.at || r.pause) return // 찍기 멈춤은 치유로 풀리지 않는다
     const until = wakeUntil(r.at, r.until, Date.now())
     if (until >= r.until) return
     setResult({ ...r, until, woke: wk.name || '친구' })
@@ -429,13 +436,16 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
     const ok = isCorrect(q, value)
     const was = statsRef.current
     const live = liveMove()
-    const r = rushAnswer(was, bossIndex, q, ok, cur.idx, { every: weaponById(was.wp)?.every || 0, retry: cur.retry, mult: live?.grog ? GROG_MULT : 1 })
+    // 문제를 풀 만한 시간이 안 됐는데 낸 틀린 답은 '찍은 답'으로 센다 — 이어지면 잠깐 멈춘다(bossRaid.js의 찍기 멈춤)
+    const fast = !ok && Date.now() - cur.at < guessFastMs(q)
+    const r = rushAnswer(was, bossIndex, q, ok, cur.idx, { every: weaponById(was.wp)?.every || 0, retry: cur.retry, mult: live?.grog ? GROG_MULT : 1, fast })
+    const rest = ok ? 0 : r.pause || stunMs(r.stats.w)
     if (!ok) wrongPick[cur.idx] = value
     // 보스가 기술을 준비하는 중에 맞혔다 — 막는 점수를 보탠다(바로 서버에 적어 TV 게이지가 움직이게)
     const help = ok && live?.casting ? movePoints(role.id, live.move) : 0
     // 끝난 뒤 역할 시상에 쓰는 기록도 함께 쌓는다(막기 점수·비틀거릴 때 준 피해)
     const tally = addRoleStats(r.stats, { help, key: role.id === live?.move.role, grog: ok && live?.grog ? r.damage : 0 })
-    commit(help ? addMovePoints(tally, live.n, help) : tally, ok ? 0 : Date.now() + stunMs(r.stats.w), help > 0)
+    commit(help ? addMovePoints(tally, live.n, help) : tally, ok ? 0 : Date.now() + rest, help > 0)
     noteAnswer(me, q, ok, { pt: r.points, re: cur.retry })
     setPick(value)
     setPrev({ q, ok, mine: value })
@@ -447,7 +457,8 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
       if (r.stats.e >= ENERGY_MAX && (was.e || 0) < ENERGY_MAX) setTimeout(() => raidSfx.ready(), 350)
       strike(r.damage, big)
     } else {
-      setResult({ ok, damage: 0, power: 0, kept: r.kept, at: Date.now(), until: Date.now() + stunMs(r.stats.w) })
+      setResult({ ok, damage: 0, power: 0, kept: r.kept, at: Date.now(), until: Date.now() + rest, pause: r.pause, why: r.why })
+      if (r.pause) setRestUntil(Date.now() + rest)
       raidSfx.wrong()
       shakeEl(cardEl.current)
       buzz(80)
@@ -668,7 +679,7 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
                 </div>
               )}
               {fighting && open && resting && (
-                <p className="mt-6 rounded-2xl bg-white/10 px-4 py-6 text-center text-lg font-black text-amber-200">잠깐 숨 고르기… {Math.ceil((restUntil - now) / 1000)}</p>
+                <p className="mt-6 rounded-2xl bg-white/10 px-4 py-6 text-center text-lg font-black text-amber-200" data-testid="raid-resting">⏸ 잠깐 멈춤… {Math.ceil((restUntil - now) / 1000)}</p>
               )}
               {fighting && open && q && !resting && (
                 <>
@@ -769,7 +780,17 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
                   )}
                   {showAnswer && (
                     <div className="mt-3 space-y-2" data-testid="raid-result">
-                      <p className="rounded-2xl bg-rose-500/25 px-4 py-2.5 text-center text-xl font-black text-rose-100">❌ 아쉬워요!{result.kept ? ' 심판의 빛이 연속 정답을 지켰어요' : ''}</p>
+                      {result.pause > 0 && stunLeft > 0 ? (
+                        <div className="rounded-2xl border-2 border-amber-300 bg-amber-400/20 px-4 py-3 text-center" data-testid="raid-guess-pause" data-why={result.why}>
+                          <p className="text-xl font-black text-amber-100">⏸ 잠깐 멈춤 · {Math.ceil(stunLeft / 1000)}초</p>
+                          <p className="mt-1 text-sm font-bold leading-snug text-amber-50 break-keep">
+                            {result.why === 'fast' ? '너무 빨리 골라서 틀렸어요. 찍지 말고 문제를 끝까지 읽고 풀어요.' : '연달아 틀렸어요. 아래 풀이를 천천히 읽어 봐요. 어려우면 선생님께 물어봐요.'}
+                          </p>
+                          <div className="mt-2 h-2 overflow-hidden rounded-full bg-black/30"><div className="h-full rounded-full bg-amber-300 transition-[width] duration-300 ease-linear" style={{ width: `${Math.min(100, (stunLeft / result.pause) * 100)}%` }} /></div>
+                        </div>
+                      ) : (
+                        <p className="rounded-2xl bg-rose-500/25 px-4 py-2.5 text-center text-xl font-black text-rose-100">❌ 아쉬워요!{result.kept ? ' 심판의 빛이 연속 정답을 지켰어요' : ''}</p>
+                      )}
                       {result.woke && <p className="raid-pop rounded-2xl bg-emerald-500/30 px-4 py-2 text-center text-lg font-black text-emerald-100" data-testid="raid-woke-me"><Ico name="heart" /> {result.woke}의 치유로 깨어났어요!</p>}
                       <div className="rounded-2xl bg-white px-4 py-3 text-[#1b1440]">
                         <p className="text-center text-lg font-black">
@@ -779,7 +800,7 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
                         {q.explanation && <p className="mt-1.5 border-t border-slate-200 pt-2 text-base font-bold leading-relaxed text-slate-700"><Ico name="scroll" /> <MathText>{q.explanation}</MathText></p>}
                       </div>
                       <button onClick={next} disabled={stunLeft > 0} className="rk-btn w-full py-3.5 text-xl" data-testid="raid-next">
-                        {stunLeft > 0 ? `풀이를 읽어요… ${Math.ceil(stunLeft / 1000)}` : '다음 문제 ▶'}
+                        {stunLeft > 0 ? `${result.pause ? '잠깐 멈춤' : '풀이를 읽어요'}… ${Math.ceil(stunLeft / 1000)}` : '다음 문제 ▶'}
                       </button>
                     </div>
                   )}
@@ -847,6 +868,7 @@ function HowTo({ hero }) {
       <li><Ico name={roleOf(hero).ico} /> 나는 <b className="text-amber-200">{roleOf(hero).name}</b> 역할 — {roleOf(hero).job}</li>
       <li><Ico name="coin" /> 맞히면 포인트! 보스를 잡고 나면 상점에서 무기를 사요</li>
       <li><Ico name="scroll" /> 틀리면 풀이를 봐요. 그 문제는 조금 뒤에 한 번 더 나와요</li>
+      <li>⏸ 찍으면 손해! 찍어서 계속 틀리면 20초 넘게 멈춰요</li>
     </ul>
   )
 }

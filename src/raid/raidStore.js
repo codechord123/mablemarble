@@ -187,7 +187,7 @@ export async function joinRaid(code, id, { name, avatar, hero = null, wp }) {
     key = { questions: JSON.parse(k.data().questionsJson), bosses: JSON.parse(k.data().bossesJson) }
   }
   // 다시 들어왔으면 하던 기록 그대로(맞힌 수·준 피해·어디까지 풀었는지)
-  const stats = was ? { s: was.s || 0, d: was.d || 0, k: was.k || 0, b: was.b || 0, t: was.t || 0, w: was.w || 0, bd: was.bd || {}, e: was.e || 0, u: was.u || 0, fx: was.fx || null, x: was.x || {}, pt: was.pt || 0, rq: was.rq || [], rt: was.rt || 0, own: was.own || [], wp: (wp === undefined ? was.wp : wp) || null, mh: was.mh || 0, mk: was.mk || 0, gd: was.gd || 0, wu: was.wu || 0, lt: was.lt || {} } : null
+  const stats = was ? { s: was.s || 0, d: was.d || 0, k: was.k || 0, b: was.b || 0, t: was.t || 0, w: was.w || 0, bd: was.bd || {}, e: was.e || 0, u: was.u || 0, fx: was.fx || null, x: was.x || {}, pt: was.pt || 0, rq: was.rq || [], rt: was.rt || 0, own: was.own || [], wp: (wp === undefined ? was.wp : wp) || null, mh: was.mh || 0, mk: was.mk || 0, gd: was.gd || 0, wu: was.wu || 0, lt: was.lt || {}, gh: was.gh || '', gl: was.gl || 0, gz: was.gz || 0 } : null
   return { raid: r.data(), me: { name, avatar, hero, ans: was?.ans || null, stats }, key }
 }
 

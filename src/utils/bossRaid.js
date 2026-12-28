@@ -305,6 +305,41 @@ export function readLockMs(q) {
   return Math.max(1800, Math.min(4500, 1200 + 55 * String(q.question || '').length))
 }
 
+// ─── 찍기 멈춤 ───
+// 위의 쉬는 시간(4~12초)만으로는 계속 찍는 아이를 막지 못한다. 찍어서 계속 틀리면 잠깐 멈춘다. 두 가지로 알아챈다:
+// · 빨리 찍은 답 — 문제를 풀 만한 시간(guessFastMs)이 안 됐는데 낸 틀린 답. 최근 GUESS_SEEN문제 안에 GUESS_FAST번이면 멈춘다.
+//   멈춤은 20초 → 30초 → 45초로 길어지고, 맞히면 처음(20초)으로 돌아간다.
+// · 연달아 틀림 — 천천히 풀었어도 GUESS_RUN번 연달아 틀리면 20초 멈춘다. 그 뒤로도 맞힐 때까지 틀릴 때마다 20초
+//   (길어지지 않는다 — 몰라서 틀리는 아이를 벌주려는 것이 아니라 풀이를 읽게 하려는 것).
+// 치유 역할의 '깨우기'로는 풀리지 않는다. 기록: gh 최근 답(o 맞힘 · x 틀림 · f 빨리 찍어 틀림) · gl 멈춤 단계 · gz 멈춘 횟수
+export const GUESS_STEPS = [20000, 30000, 45000]
+export const GUESS_SEEN = 4
+export const GUESS_FAST = 2
+export const GUESS_RUN = 4
+// 문제를 풀 만한 시간(ms) — 문제가 보인 때부터 이보다 빨리 낸 틀린 답은 '찍은 답'으로 본다.
+// 고르는 문제: 읽는 시간(보기가 잠겨 있는 동안)이 끝나고 2초 안. 쓰는 문제: 5~8초(문제가 길수록 길다).
+export function guessFastMs(q) {
+  if (!q) return 0
+  if (q.type === 'short_answer') return Math.max(5000, Math.min(8000, 2500 + 70 * String(q.question || '').length))
+  return readLockMs(q) + 2000
+}
+// 방금 낸 답으로 멈춤이 걸리는가. wrongRun: 이 답까지 연달아 틀린 수.
+// 돌려주는 것: { gh, gl, gz, pause 멈추는 시간(ms, 0이면 멈추지 않는다), why 'fast' | 'run' | '' }
+export function guessCheck(st, ok, fast, wrongRun) {
+  const s = st || {}
+  const mark = ok ? 'o' : fast ? 'f' : 'x'
+  const gh = (String(s.gh || '') + mark).slice(-GUESS_SEEN)
+  if (ok) return { gh, gl: 0, gz: s.gz || 0, pause: 0, why: '' }
+  const quick = mark === 'f' && [...gh].filter((c) => c === 'f').length >= GUESS_FAST
+  if (quick) {
+    const gl = (s.gl || 0) + 1
+    return { gh: '', gl, gz: (s.gz || 0) + 1, pause: GUESS_STEPS[Math.min(gl, GUESS_STEPS.length) - 1], why: 'fast' }
+  }
+  // 연달아 틀림 — 단계를 올리지 않는다(찍다가 걸린 적이 있으면 그 단계의 시간만큼, 없으면 20초)
+  if (wrongRun >= GUESS_RUN) return { gh, gl: s.gl || 0, gz: (s.gz || 0) + 1, pause: GUESS_STEPS[Math.min(Math.max(1, s.gl || 0), GUESS_STEPS.length) - 1], why: 'run' }
+  return { gh, gl: s.gl || 0, gz: s.gz || 0, pause: 0, why: '' }
+}
+
 // 문제 하나의 기본 피해 — 어려운 문제(난이도 3)는 2
 export const baseDamage = (q) => ((Number(q?.difficulty) || 1) >= 3 ? 2 : 1)
 // 한 문제를 푸는 데 걸릴 만한 시간(초) — 보스 체력을 정할 때만 쓴다
@@ -438,7 +473,8 @@ export function rushNext(questions, who, stats) {
 // every: 무기의 힘 — every번 맞힐 때마다 공격 +1(0이면 무기 없음). retry: 다시 도전한 문제인지
 // 돌려주는 것: damage 준 피해 · power 스킬로 더해진 피해 · arm 무기로 더해진 피해 · points 얻은 포인트 · energy 이번에 찬 에너지 · kept 틀렸지만 연속이 지켜졌는지
 // mult: 보스가 비틀거리는 동안(그로기)의 피해 배수 — 포인트는 그대로다
-export function rushAnswer(stats, bossIndex, q, ok, qIndex = null, { every = 0, retry = false, mult = 1 } = {}) {
+// fast: 문제를 풀 만한 시간이 안 됐는데 낸 답인가(찍기 멈춤에 쓴다) → 돌려주는 것에 pause(멈추는 시간 ms) · why가 더해진다
+export function rushAnswer(stats, bossIndex, q, ok, qIndex = null, { every = 0, retry = false, mult = 1, fast = false } = {}) {
   const st = stats || {}
   const fx = st.fx?.n > 0 ? st.fx : null
   const kept = !ok && !!fx?.guard && (st.k || 0) > 0
@@ -459,6 +495,8 @@ export function rushAnswer(stats, bossIndex, q, ok, qIndex = null, { every = 0, 
     // 처음 틀린 문제만 한 번 다시 — 다시 도전하는 문제 사이에는 새 문제가 하나는 끼게
     if (x[key] === 1) rq.push({ i: qIndex, a: Math.max(t + RETRY_GAP, (rq[rq.length - 1]?.a || 0) + 2) })
   }
+  const w = ok ? 0 : (st.w || 0) + 1
+  const guess = guessCheck(st, ok, !ok && fast, w)
   return {
     damage,
     power,
@@ -466,13 +504,18 @@ export function rushAnswer(stats, bossIndex, q, ok, qIndex = null, { every = 0, 
     points,
     energy: e - (st.e || 0),
     kept,
+    pause: guess.pause,
+    why: guess.why,
     stats: {
       ...st,
       s,
       k,
       b: Math.max(st.b || 0, k),
       t,
-      w: ok ? 0 : (st.w || 0) + 1,
+      w,
+      gh: guess.gh,
+      gl: guess.gl,
+      gz: guess.gz,
       ...hurt(st, bossIndex, damage),
       e,
       u: st.u || 0,
