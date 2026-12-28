@@ -23,8 +23,10 @@ const keyDoc = (code) => doc(db(), 'bossraid', code, 'secret', 'key')
 const players = (code) => collection(db(), 'bossraid', code, 'players')
 const playerDoc = (code, id) => doc(db(), 'bossraid', code, 'players', id)
 
+export const ENDED = '이미 끝난 보스전이에요. TV에 나온 새 번호를 넣어 주세요.'
 export const HOST_KEY = 'boomarble_raid_host' // 진행 중인 방(TV) — 새로고침해도 이어서
 export const JOIN_KEY = 'boomarble_raid_join' // 들어간 방(학생 기기)
+export const LAST_KEY = 'boomarble_raid_last' // 이 기기(TV)가 마지막으로 연 방 — 닫지 않고 두고 왔으면(끝난 방이어도) 새 방을 열 때 닫는다
 const PID_KEY = 'boomarble_raid_pid'
 const NAME_KEY = 'boomarble_raid_name'
 const ROOM_TTL = 3 * 3600e3 // 3시간 넘은 방 번호는 다시 써도 된다
@@ -130,6 +132,25 @@ export async function loadRaidKey(code) {
 
 export const updateRaid = (code, data) => updateDoc(raidDoc(code), data)
 
+// ─── 방 닫기 ─── 선생님이 보스전을 닫으면 방 문서에 closed를 적는다. 학생 기기는 이것을 보고 저절로 방에서 나온다
+// (예전에는 학생이 '처음으로'를 누를 때까지 끝난 방 화면에 남아 있었다).
+// ended: 이미 끝난 방인가 — 아니면 끝난 방으로 만든다(다시 들어오지 못하게).
+export const closeRaid = (code, ended) => updateDoc(raidDoc(code), { closed: true, ...(ended ? {} : { phase: 'end', ranking: null, result: null }) })
+// 닫지 않고 두고 온 방(탭을 그냥 닫았거나 컴퓨터가 꺼졌을 때) — 같은 기기에서 새 방을 열 때 닫아 준다.
+// 그 방이 정말 이 기기가 만든 방인지 만든 때로 확인한다(3시간이 지난 번호는 다른 반이 다시 쓸 수 있다).
+export async function closeLeftRaid(saved) {
+  if (!saved?.code) return false
+  try {
+    const r = await timed(getDoc(raidDoc(saved.code)))
+    if (!r.exists() || r.data().closed) return false
+    if (Math.abs((r.data().createdAt || 0) - (saved.at || 0)) > 120000) return false
+    await closeRaid(saved.code, r.data().phase === 'end')
+    return true
+  } catch {
+    return false // 못 닫아도 새 방은 연다
+  }
+}
+
 export function subscribeRaid(code, cb, onError) {
   return onSnapshot(raidDoc(code), (s) => cb(s.exists() ? s.data() : null), (e) => onError?.(explain(e)))
 }
@@ -149,7 +170,7 @@ export async function joinRaid(code, id, { name, avatar, hero = null, wp }) {
     throw explain(e)
   })
   if (!r.exists() || Date.now() - (r.data().createdAt || 0) > ROOM_TTL) throw new Error('그런 번호의 보스전이 없어요. 번호를 다시 확인해 주세요.')
-  if (r.data().phase === 'end') throw new Error('이미 끝난 보스전이에요.')
+  if (r.data().closed || r.data().phase === 'end') throw new Error(ENDED)
   const old = await timed(getDoc(playerDoc(code, id))).catch(() => null)
   const was = old?.exists() ? old.data() : null
   const mine = { name, avatar, hero, ...(wp === undefined ? {} : { wp }) }

@@ -13,7 +13,7 @@ import {
   bossLine, bossTaunt, bossRaging,
 } from '../../utils/bossRaid.js'
 import { canMakeMore, makeMore } from '../../utils/moreQuestions.js'
-import { createRaid, loadRaidKey, updateRaid, subscribeRaid, subscribePlayers, kickPlayer, readSaved, saveRoom, HOST_KEY } from '../../raid/raidStore.js'
+import { createRaid, loadRaidKey, updateRaid, subscribeRaid, subscribePlayers, kickPlayer, readSaved, saveRoom, closeRaid, closeLeftRaid, HOST_KEY, LAST_KEY } from '../../raid/raidStore.js'
 import { heroOf } from '../../data/raidHeroes.js'
 import { flyEmoji, popText, spark, flashScreen } from '../../raid/raidFx.js'
 import { HeroArt, shotOf, bossArtUrl, Ico } from '../../raid/raidArt.jsx'
@@ -107,6 +107,11 @@ function Setup({ onBack, onReady }) {
       if (new TextEncoder().encode(JSON.stringify(questions)).length > MAX_JSON) throw new Error('고른 문제의 그림이나 글이 너무 많아요. 단원을 줄여 주세요.')
       const bosses = rush ? planRushBosses(seed) : planBosses(questions, seed) // 판마다 다른 보스가 나온다
       const code = await createRaid({ questions, bosses, secs, level, target: RAID_LEVELS[level].target, mode, totalSecs: rush ? totalSecs : null })
+      // 닫지 않고 두고 온 방이 있으면(탭을 그냥 닫았을 때 — 싸우던 방이든 끝난 방이든) 닫는다.
+      // 그 방에 남아 있던 학생 기기가 저절로 나와 새 번호를 넣을 수 있게
+      const left = readSaved(LAST_KEY)
+      if (left && left.code !== code) closeLeftRaid(left)
+      saveRoom(LAST_KEY, code)
       saveRoom(HOST_KEY, code)
       onReady({ code, questions, bosses, mode })
     } catch (e) {
@@ -448,9 +453,11 @@ function Live({ code, questions, bosses, onClose, onBack }) {
     return qi + 1 < questions.length ? begin(qi + 1) : finish()
   }
 
+  // 방 닫기 — 학생 기기도 방에서 나와 번호 넣는 화면으로 돌아간다(예전 방에 남지 않게)
   function close() {
-    if (phase !== 'end' && !window.confirm('보스전을 닫을까요? 아이들 화면도 끝나요.')) return
-    if (phase !== 'end') updateRaid(code, { phase: 'end', ranking: null, result: null }).catch(() => {})
+    if (!window.confirm(phase === 'end' ? '방을 닫을까요? 아이들 기기도 결과 화면에서 나와 번호 넣는 화면으로 돌아가요.' : '보스전을 닫을까요? 아이들 화면도 끝나요.')) return
+    closeRaid(code, phase === 'end').catch(() => {})
+    saveRoom(LAST_KEY, null)
     saveRoom(HOST_KEY, null)
     onClose()
   }
@@ -745,6 +752,8 @@ function Live({ code, questions, bosses, onClose, onBack }) {
           <RaidEnd
             raid={raid}
             onNew={() => {
+              closeRaid(code, true).catch(() => {})
+              saveRoom(LAST_KEY, null)
               saveRoom(HOST_KEY, null)
               onClose()
             }}

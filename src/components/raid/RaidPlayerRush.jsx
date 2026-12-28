@@ -78,7 +78,8 @@ function CutIn({ hero, self, className = '', mult = 1 }) {
 // 걸려 있는 스킬 효과를 글로
 const fxText = (fx) => (fx?.n > 0 ? `${fx.double ? '피해 2배' : fx.plus ? `맞히면 +${fx.plus}` : '연속 지키기'} · ${fx.n}문제 남음` : '')
 
-export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKicked }) {
+const SILENT_MS = 75000 // TV의 소식이 이만큼 없으면 '소식이 끊겼어요'를 알린다
+export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKicked, onClosed }) {
   useHideSoundToggle()
   const { questions } = keyData
   const hero = heroOf(self)
@@ -148,6 +149,12 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
     if (kicked) onKicked()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [kicked])
+  // 선생님이 방을 닫았으면 저절로 나온다(예전 방에 남지 않게)
+  const closed = !!raid?.closed
+  useEffect(() => {
+    if (closed && !kicked) onClosed?.()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [closed])
 
   const phase = raid?.phase
   const boss = raid?.boss
@@ -521,6 +528,10 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
     </span>
   )
 
+  // 나가기 — 싸우는 중에는 한 번 묻는다(기록은 방에 남아 있어서 같은 번호로 다시 들어올 수 있다)
+  const askLeave = () => window.confirm('보스전에서 나갈까요? 기록은 남아 있어서, 같은 번호로 다시 들어올 수 있어요.') && onLeave()
+  // 싸우는 중인데 TV에서 소식이 오래 없다 — TV 화면이 닫혔을 수 있다(TV는 싸우는 동안 20초마다 한 번은 소식을 보낸다)
+  const silent = fighting && now - sync.current.at > SILENT_MS
   // 두 공격대 대결 — 내 팀(TV가 첫 보스 때 나눈다. 늦게 들어오면 조금 뒤에 정해진다)
   const team = teamOf(raid.vs, pid)
   const teamLine = team != null && (
@@ -542,7 +553,16 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
         {stats.k >= 2 && <span className="shrink-0 rounded-full bg-rose-500/30 px-2.5 py-1 text-sm font-black text-rose-100">🔥 {stats.k}연속</span>}
         {wide && <Toggle3D lite />}
         <SoundMini />
+        {phase !== 'end' && phase !== 'lobby' && (
+          <button onClick={askLeave} className="hidden shrink-0 rounded-full bg-white/10 px-2.5 py-1 text-xs font-bold text-white/70 lg:inline-block" data-testid="raid-leave">나가기</button>
+        )}
       </header>
+      {silent && (
+        <p className="mx-4 mb-1 flex items-center justify-center gap-2 rounded-xl bg-amber-300 px-3 py-1.5 text-center text-sm font-black text-amber-950" data-testid="raid-silent">
+          📡 선생님 화면(TV)에서 소식이 끊겼어요. 보스전이 끝났으면 나가요
+          <button onClick={onLeave} className="shrink-0 rounded-full bg-amber-950 px-3 py-1 text-xs font-black text-amber-100">나가기</button>
+        </p>
+      )}
       {team != null && (fighting || phase === 'clear') && <VsBar s={raid.vs.s} mine={team} className="mx-4 mb-1 shrink-0 rounded-full bg-black/30 px-3 py-1" />}
       {err && <p className="mx-4 rounded-xl bg-rose-500/25 px-3 py-2 text-sm font-bold text-rose-100">{err}</p>}
       {saveState === 'slow' && <p className="mx-4 rounded-xl bg-white/10 px-3 py-1.5 text-center text-xs font-bold text-white/70">📡 인터넷이 느려요. 기록은 곧 다시 보내요 — 계속 풀어도 돼요</p>}
@@ -793,6 +813,9 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
           </div>
         )}
 
+        {phase !== 'end' && phase !== 'lobby' && (
+          <button onClick={askLeave} className="mx-auto mt-6 block shrink-0 pb-2 text-xs font-bold text-white/40 underline lg:hidden" data-testid="raid-leave-small">보스전에서 나가기</button>
+        )}
         {phase === 'end' && <PlayerEnd score={stats.d} scoreTitle="내가 준 피해" pid={pid} raid={raid} wrong={wrongItems} note={note} onLeave={onLeave} points={stats.pt} shop={me ? shop() : null} />}
       </main>
     </div>

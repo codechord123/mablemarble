@@ -378,7 +378,8 @@ export function RaidEnd({ raid, scoreLabel = '맞힌 문제 수', rankTitle = '�
       ) : (
         <p className="mt-10 text-2xl font-bold text-white/70">보스전을 닫았어요.</p>
       )}
-      <button onClick={onNew} className="rk-btn rk-btn-dark mt-4 px-6 py-2.5 text-base">새 보스전 만들기</button>
+      <button onClick={onNew} className="rk-btn rk-btn-dark mt-4 px-6 py-2.5 text-base" data-testid="raid-new">새 보스전 만들기</button>
+      <p className="mt-1.5 text-xs font-bold text-white/45">누르면 이 방이 닫히고, 아이들 기기는 번호 넣는 화면으로 돌아가요</p>
     </div>
   )
 }

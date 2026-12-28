@@ -15,7 +15,7 @@ import WeaponShop from './WeaponShop.jsx'
 import { useAccount } from '../../account/store.js'
 import { sfx } from '../../utils/sounds.js'
 import { useHideSoundToggle, SoundMini } from '../ui/MuteToggle.jsx'
-import { joinRaid, subscribeRaid, answerRaid, isGone, raidPlayerId, recallName, rememberName, readSaved, saveRoom, timed, JOIN_KEY } from '../../raid/raidStore.js'
+import { joinRaid, subscribeRaid, answerRaid, isGone, raidPlayerId, recallName, rememberName, readSaved, saveRoom, timed, JOIN_KEY, ENDED } from '../../raid/raidStore.js'
 import { useRemaining, HpBar, Boss, HeroPicker, PlayerEnd, SoundCheck } from './raidUi.jsx'
 import { useBoss3d, hitBoss3d } from './Boss3D.jsx'
 import BossStage, { useWide } from './BossStage.jsx'
@@ -26,6 +26,7 @@ import Toggle3D from './Toggle3D.jsx'
 const CIRCLED = ['①', '②', '③', '④', '⑤', '⑥']
 const CHOICE_BG = ['#e5484d', '#3e63dd', '#2f9e5f', '#e8a317', '#8e4ec6', '#0d9488']
 const HERO_KEY = 'boomarble_raid_hero'
+const LEAVE_ASK = '보스전에서 나갈까요? 기록은 남아 있어서, 같은 번호로 다시 들어올 수 있어요.'
 // '기사로' · '도적으로' — 받침에 맞는 조사를 붙인다
 function withRo(name) {
   const c = name.charCodeAt(name.length - 1) - 0xac00
@@ -52,6 +53,7 @@ export default function RaidPlayer({ onQuit }) {
   const [joined, setJoined] = useState(null) // 들어간 뒤의 내 정보 { name, avatar, hero, ans, stats } + mode, key
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
+  const [notice, setNotice] = useState('') // 방이 닫혀서 나왔을 때의 안내(잘못이 아니라 알림)
   // 내 포인트와 무기를 새로 읽고, 지난번에 못 보낸 문제와 포인트가 있으면 마저 보낸다
   useEffect(() => {
     if (me) loadWallet(me, { fresh: true }).then(() => sendNotes(me)).catch(() => {})
@@ -67,6 +69,7 @@ export default function RaidPlayer({ onQuit }) {
     if (!myName) return setErr('이름을 써 주세요.')
     setBusy(true)
     setErr('')
+    setNotice('')
     try {
       const hero = heroById(heroId) || HEROES[0]
       const res = await joinRaid(n, pid, { name: myName, avatar: hero.emoji, hero: hero.id, wp: arms ? bestWeapon(arms.own, hero.id)?.id || null : undefined })
@@ -83,7 +86,11 @@ export default function RaidPlayer({ onQuit }) {
       setJoined({ ...res.me, mode: res.raid.mode || 'sync', key: res.key, room: res.raid.createdAt || null })
       raidSfx.join()
     } catch (e) {
-      setErr(e.message || '들어가지 못했어요.')
+      // 끝난 방(선생님이 닫았다) — 예전 번호를 지우고 새 번호를 넣게 한다
+      if (e.message === ENDED) {
+        setCode('')
+        setNotice(c === code ? ENDED : '들어가 있던 보스전은 끝났어요. TV에 나온 새 번호를 넣어 주세요.')
+      } else setErr(e.message || '들어가지 못했어요.')
       saveRoom(JOIN_KEY, null)
     } finally {
       setBusy(false)
@@ -141,6 +148,7 @@ export default function RaidPlayer({ onQuit }) {
               sfx.select()
             }}
           />
+          {notice && <p className="mt-3 rounded-xl bg-amber-300 px-3 py-2 text-sm font-black text-amber-950" data-testid="raid-closed-note">📢 {notice}</p>}
           {err && <p className="mt-3 rounded-xl bg-rose-500/25 px-3 py-2 text-sm font-bold text-rose-100">{err}</p>}
           <button onClick={() => join()} disabled={busy} className="rk-btn mt-4 w-full py-4 text-xl">
             {busy ? '들어가는 중…' : `${withRo((heroById(heroId) || HEROES[0]).name)} 입장하기`}
@@ -155,12 +163,20 @@ export default function RaidPlayer({ onQuit }) {
     setErr('보스전에서 나왔어요. 번호를 다시 넣으면 들어갈 수 있어요.')
     saveRoom(JOIN_KEY, null)
   }
-  if (joined.mode === 'rush' && joined.key) return <RaidPlayerRush code={code} pid={pid} self={joined} keyData={joined.key} onLeave={leave} onKicked={onKicked} />
-  return <Playing code={code} pid={pid} self={joined} onLeave={leave} onKicked={onKicked} />
+  // 선생님이 방을 닫았다 — 저절로 방에서 나와, 새 번호를 넣는 화면으로(예전 방에 남지 않게)
+  const onClosed = () => {
+    setJoined(null)
+    setCode('')
+    setErr('')
+    setNotice('선생님이 보스전 방을 닫았어요. TV에 새 번호가 나오면 넣어 주세요.')
+    saveRoom(JOIN_KEY, null)
+  }
+  if (joined.mode === 'rush' && joined.key) return <RaidPlayerRush code={code} pid={pid} self={joined} keyData={joined.key} onLeave={leave} onKicked={onKicked} onClosed={onClosed} />
+  return <Playing code={code} pid={pid} self={joined} onLeave={leave} onKicked={onKicked} onClosed={onClosed} />
 }
 
 // 학생 기기는 방 문서 하나만 구독한다(읽기를 아끼려고). 내 점수·판정 결과는 방 문서의 점수판(board)에서 읽는다.
-function Playing({ code, pid, self, onLeave, onKicked }) {
+function Playing({ code, pid, self, onLeave, onKicked, onClosed }) {
   useHideSoundToggle() // 왼쪽 아래 큰 소리 단추가 답 단추를 가리지 않게 — 위 띠에 작은 단추를 둔다
   const [raid, setRaid] = useState(undefined)
   const [err, setErr] = useState('')
@@ -199,6 +215,12 @@ function Playing({ code, pid, self, onLeave, onKicked }) {
     if (kicked) onKicked()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [kicked])
+  // 선생님이 방을 닫았으면 저절로 나온다
+  const closed = !!raid?.closed
+  useEffect(() => {
+    if (closed && !kicked) onClosed?.()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [closed])
   const mine = raid?.board?.[pid] || null // 내 기록 { s 점수, k 연속, q 마지막 판정 문제, ok }
   const me = { ...self, score: mine?.s || 0, streak: mine?.k || 0 }
 
@@ -355,6 +377,9 @@ function Playing({ code, pid, self, onLeave, onKicked }) {
         {me.streak >= 2 && <span className="shrink-0 rounded-full bg-rose-500/30 px-2.5 py-1 text-sm font-black text-rose-100">🔥 {me.streak}연속</span>}
         {wide && <Toggle3D lite />}
         <SoundMini />
+        {raid?.phase !== 'end' && raid?.phase !== 'lobby' && (
+          <button onClick={() => window.confirm(LEAVE_ASK) && onLeave()} className="shrink-0 rounded-full bg-white/10 px-2.5 py-1 text-xs font-bold text-white/70" data-testid="raid-leave">나가기</button>
+        )}
       </header>
       {err && <p className="mx-4 rounded-xl bg-rose-500/25 px-3 py-2 text-sm font-bold text-rose-100">{err}</p>}
       {toast && phase !== 'lobby' && phase !== 'end' && (

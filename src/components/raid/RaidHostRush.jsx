@@ -3,7 +3,7 @@ import { cheer, burstAt, shake } from '../../utils/fx.js'
 import { useHideSoundToggle, SoundMini } from '../ui/MuteToggle.jsx'
 import { nextRushBoss, rushLeft, rushDealt, rankRush, rushAccuracy, rushGrade, rushSpeed, bossLine, rushTaunt, mostMissed, stunMs, ENERGY_MAX, RUSH_TOTAL } from '../../utils/bossRaid.js'
 import { LIFE_MAX, EASE_FIRST, MOVE_FIRST, MOVE_TAIL, COMBO_WINDOW, DOWN_RUN, comboNeed, comboAdd, comboView, wakeTargets, bossHurt, moveGap, moveFamily, moveById, moveGot, moveSecs, moveNeed, nextEase, pickMove, moveNo, moveOrder, bossHpNow, failMove, healLife, healNeed } from '../../utils/raidMoves.js'
-import { updateRaid, subscribeRaid, subscribePlayers, kickPlayer, saveRoom, HOST_KEY } from '../../raid/raidStore.js'
+import { updateRaid, subscribeRaid, subscribePlayers, kickPlayer, saveRoom, closeRaid, HOST_KEY, LAST_KEY } from '../../raid/raidStore.js'
 import { heroOf, roleOf, roleCounts, ROLES } from '../../data/raidHeroes.js'
 import { lootSummary } from '../../utils/raidArms.js'
 import { weaponById, withEul } from '../../data/raidWeapons.js'
@@ -635,9 +635,11 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack 
   // 학생 기기 소리 켜고 끄기 — 25대가 한꺼번에 울려 시끄러우면 TV 소리만 남긴다(방 문서에 한 번 적는다)
   const toggleQuiet = () => updateRaid(code, { quiet: !raidRef.current?.quiet }).catch(() => {})
 
+  // 방 닫기 — 학생 기기도 방에서 나와 번호 넣는 화면으로 돌아간다(예전 방에 남지 않게)
   function close() {
-    if (phase !== 'end' && !window.confirm('보스전을 닫을까요? 아이들 화면도 끝나요.')) return
-    if (phase !== 'end') updateRaid(code, { phase: 'end', ranking: null, result: null }).catch(() => {})
+    if (!window.confirm(phase === 'end' ? '방을 닫을까요? 아이들 기기도 결과 화면에서 나와 번호 넣는 화면으로 돌아가요.' : '보스전을 닫을까요? 아이들 화면도 끝나요.')) return
+    closeRaid(code, phase === 'end').catch(() => {})
+    saveRoom(LAST_KEY, null)
     saveRoom(HOST_KEY, null)
     onClose()
   }
@@ -877,6 +879,8 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack 
             scoreLabel="준 피해"
             missed={mostMissed(list).filter((m) => questions[m.i]).map((m) => ({ q: questions[m.i], who: m.who }))}
             onNew={() => {
+              closeRaid(code, true).catch(() => {})
+              saveRoom(LAST_KEY, null)
               saveRoom(HOST_KEY, null)
               onClose()
             }}
