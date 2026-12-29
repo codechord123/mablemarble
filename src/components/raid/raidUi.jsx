@@ -411,7 +411,7 @@ export function PlayerEnd({ score, scoreTitle = '내가 맞힌 문제', pid, rai
         <>
           <Stars n={res.stars} className="text-4xl" />
           <p className="rk-title mt-1 text-4xl">{res.title}</p>
-          <p className="mt-1 text-sm font-bold text-white/70">{res.text} · {solo ? '' : '반 전체 '}정답률 {res.accuracy}%</p>
+          <p className="mt-1 text-sm font-bold text-white/70">{res.text} · {solo ? '' : raid.party ? '우리 ' : '반 전체 '}정답률 {res.accuracy}%</p>
           {res.vs && <VsResult vs={res.vs} mine={mine?.tm ?? null} className="mt-2 text-base" />}
         </>
       ) : (

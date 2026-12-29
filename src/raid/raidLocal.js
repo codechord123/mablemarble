@@ -8,12 +8,14 @@ export const SOLO_PREFIX = 'solo'
 export const isSolo = (code) => typeof code === 'string' && code.startsWith(SOLO_PREFIX)
 
 // 새 방 문서 — 진짜 방(raidStore.createRaid)과 같은 모양
-export function newRoomDoc({ code, hostName = '', title = '반 전체 보스전', questions, bosses, secs = null, level = null, target = null, mode = 'sync', fightSecs = 180, totalSecs = null, createdAt = Date.now() }) {
+// party: 학생이 연 '친구 방'일 때만 { hostId 방장의 학생 id } — TV가 없고 방장 기기가 진행한다(방장도 함께 싸운다)
+export function newRoomDoc({ code, hostName = '', title = '반 전체 보스전', questions, bosses, secs = null, level = null, target = null, mode = 'sync', fightSecs = 180, totalSecs = null, createdAt = Date.now(), party = null }) {
   return {
     code, hostName, title, phase: 'lobby', secs, level, target, mode, fightSecs, totalSecs, left: null,
     total: questions.length, bossCount: bosses.length,
     qi: -1, qJson: null, startedAt: null, answer: null, stats: null,
     boss: null, bossLog: [], board: {}, kicked: [], ranking: null, result: null, createdAt,
+    ...(party ? { party: true, hostId: party.hostId || null } : {}),
   }
 }
 

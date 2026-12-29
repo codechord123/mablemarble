@@ -17,6 +17,7 @@ import { heroOf, roleOf } from '../../data/raidHeroes.js'
 import { flyEmoji, popText, spark, flashScreen, buzz } from '../../raid/raidFx.js'
 import { BossArt, HeroArt, shotOf, Ico , warmBossArt } from '../../raid/raidArt.jsx'
 import { raidSfx, setRaidQuiet } from '../../raid/raidAudio.js'
+import { useRaidMusic } from '../../raid/useRaidMusic.js'
 import { noteAnswer, noteBonus, pendingPoints } from '../../raid/raidNotes.js'
 import { useWallet, armsOf, loadWallet, sendNotes, buyWeapon } from '../../raid/raidWallet.js'
 import { buyArm, guestArms, LOOT, bossLoot, claimLoot, lootClaimed } from '../../utils/raidArms.js'
@@ -90,7 +91,9 @@ const fxText = (fx) => (fx?.n > 0 ? `${fx.double ? '피해 2배' : fx.plus ? `�
 const SILENT_MS = 75000 // TV의 소식이 이만큼 없으면 '소식이 끊겼어요'를 알린다
 // solo: 혼자 연습일 때만 — { next() 다음 보스로(기다리지 않고), again() 한 번 더, mins 고른 시간(분) }.
 //   방은 이 기기 안에 있고(raid/raidLocal.js) TV가 없다 — TV·친구를 말하는 안내를 바꾸고, 보스 사이에 '다음 보스' 단추를 둔다.
-export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKicked, onClosed, solo = null }) {
+// party: 친구 방의 방장 기기일 때만 — { roster 들어온 친구들, start() 시작, next() 다음 보스로(기다리지 않고), kick(id) 내보내기, err 진행하다 생긴 문제 }.
+//   친구 방(방 문서의 party)은 학생이 연 방이다. TV가 없고 방장 기기가 진행한다 — TV를 말하는 안내를 바꾸고, 음악을 학생 기기가 튼다.
+export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKicked, onClosed, solo = null, party = null }) {
   useHideSoundToggle()
   const { questions } = keyData
   const hero = heroOf(self)
@@ -180,11 +183,11 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
     if (kicked) onKicked()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [kicked])
-  useFreshApp(!solo && raid?.phase === 'lobby') // 대기실에서 기다리는 동안 — 오래 열어 둔 기기는 새 버전으로(새로고침해도 이 방으로 바로 돌아온다)
+  useFreshApp(!solo && !party && raid?.phase === 'lobby') // 대기실에서 기다리는 동안 — 오래 열어 둔 기기는 새 버전으로(새로고침해도 이 방으로 바로 돌아온다)
   // 선생님이 방을 닫았으면 저절로 나온다(예전 방에 남지 않게)
   const closed = !!raid?.closed
   useEffect(() => {
-    if (closed && !kicked) onClosed?.()
+    if (closed && !kicked) onClosed?.({ party: !!raid?.party })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [closed])
 
@@ -554,6 +557,10 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
     return () => clearTimeout(t)
   }, [cutin])
   const typed = q?.type === 'short_answer' ? (inputMode === 'text' ? { str: text.trim(), valid: !!text.trim() } : draft) : null
+  // 친구 방 — TV가 없으니 음악을 이 기기가 튼다(막바지·보스가 화났을 때는 빨라진다)
+  const friends = !!raid?.party
+  const hpFrac = boss ? Math.max(0, Math.min(localHp ?? boss.hp, boss.hp)) / (boss.maxHp || 1) : 1
+  useRaidMusic(friends, { phase, boss, hurry: fighting && (hpFrac <= 0.3 || left <= 30) })
 
   if (!raid)
     return (
@@ -591,7 +598,7 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
   )
 
   // 나가기 — 싸우는 중에는 한 번 묻는다(기록은 방에 남아 있어서 같은 번호로 다시 들어올 수 있다)
-  const askLeave = () => window.confirm(solo ? '연습을 그만할까요? 지금까지 모은 포인트는 남아요.' : '보스전에서 나갈까요? 기록은 남아 있어서, 같은 번호로 다시 들어올 수 있어요.') && onLeave()
+  const askLeave = () => window.confirm(solo ? '연습을 그만할까요? 지금까지 모은 포인트는 남아요.' : party ? '방을 닫을까요? 친구들도 함께 나가게 돼요. 지금까지 모은 포인트는 남아요.' : '보스전에서 나갈까요? 기록은 남아 있어서, 같은 번호로 다시 들어올 수 있어요.') && onLeave()
   // 싸우는 중인데 TV에서 소식이 오래 없다 — TV 화면이 닫혔을 수 있다(TV는 싸우는 동안 20초마다 한 번은 소식을 보낸다)
   const silent = !solo && fighting && now - heard.current > SILENT_MS
   // 두 공격대 대결 — 내 팀(TV가 첫 보스 때 나눈다. 늦게 들어오면 조금 뒤에 정해진다)
@@ -617,13 +624,13 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
         {wide && <Toggle3D lite />}
         <SoundMini />
         {phase !== 'end' && phase !== 'lobby' && (
-          <button onClick={askLeave} className="hidden shrink-0 rounded-full bg-white/10 px-2.5 py-1 text-xs font-bold text-white/70 lg:inline-block" data-testid="raid-leave">{solo ? '그만하기' : '나가기'}</button>
+          <button onClick={askLeave} className="hidden shrink-0 rounded-full bg-white/10 px-2.5 py-1 text-xs font-bold text-white/70 lg:inline-block" data-testid="raid-leave">{solo ? '그만하기' : party ? '방 닫기' : '나가기'}</button>
         )}
       </header>
       {silent && (
         <p className="mx-4 mb-1 flex items-center justify-center gap-2 rounded-xl bg-amber-300 px-3 py-1.5 text-center text-sm font-black text-amber-950" data-testid="raid-silent">
-          📡 선생님 화면(TV)에서 소식이 끊겼어요. 보스전이 끝났으면 나가요
-          <button onClick={onLeave} className="shrink-0 rounded-full bg-amber-950 px-3 py-1 text-xs font-black text-amber-100">나가기</button>
+          {party ? '📡 인터넷이 끊긴 것 같아요. 연결을 확인해 주세요' : friends ? '📡 방장 기기에서 소식이 끊겼어요. 방장이 화면을 켜 두었는지 물어봐요' : '📡 선생님 화면(TV)에서 소식이 끊겼어요. 보스전이 끝났으면 나가요'}
+          {!party && <button onClick={onLeave} className="shrink-0 rounded-full bg-amber-950 px-3 py-1 text-xs font-black text-amber-100">나가기</button>}
         </p>
       )}
       {team != null && (fighting || phase === 'clear') && <VsBar s={raid.vs.s} mine={team} className="mx-4 mb-1 shrink-0 rounded-full bg-black/30 px-3 py-1" />}
@@ -646,16 +653,20 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
             <div className="raid-boss-idle text-7xl"><HeroArt p={self} full scale={1.9} /></div>
             <p className="rk-display mt-3 text-3xl">{hero.name} 입장 완료!</p>
             <p className="mt-2 font-bold text-white/85" data-testid="raid-my-role">내 역할 <RoleTag role={role} className="mx-1 text-base" /> {role.job}</p>
-            <p className="mt-1 font-bold text-white/70">{solo ? '곧 보스가 나타나요.' : 'TV를 보세요. 곧 보스가 나타나요.'}</p>
+            {party ? (
+              <PartyLobby code={code} party={party} pid={pid} />
+            ) : (
+              <p className="mt-1 font-bold text-white/70" data-testid="raid-lobby-wait">{solo ? '곧 보스가 나타나요.' : friends ? `${raid.hostName || '방장'}${raid.hostName ? '(방장)' : ''}이 시작하면 보스가 나타나요.` : 'TV를 보세요. 곧 보스가 나타나요.'}</p>
+            )}
             {!solo && <SoundCheck quiet={!!raid.quiet} className="mt-3" />}
             {!solo && (
             <button onClick={() => setTutorial(true)} className={`rk-btn mt-4 px-6 py-3 text-xl ${tutSeen() ? '' : 'raid-skill-on'}`} data-testid="raid-tut-open">
               🎓 연습해 보기{!tutSeen() && <span className="ml-2 rounded-full bg-rose-500 px-2 py-0.5 align-middle text-xs font-black text-white">처음이면 꼭!</span>}
             </button>
             )}
-            <HowTo hero={hero} solo={!!solo} />
+            <HowTo hero={hero} solo={!!solo} friends={friends} />
             {me && !solo && <div className="mt-4 w-full max-w-2xl">{shop()}</div>}
-            <button onClick={onLeave} className="mt-8 text-sm font-bold text-white/50">나가기</button>
+            <button onClick={party ? askLeave : onLeave} className="mt-8 text-sm font-bold text-white/50" data-testid="raid-lobby-leave">{party ? '방 닫고 나가기' : '나가기'}</button>
           </div>
         )}
 
@@ -717,7 +728,7 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
                 <div className="my-auto text-center">
                   <p className="text-3xl font-black text-amber-200">준비… 곧 문제가 나와요!</p>
                   {teamLine}
-                  <HowTo hero={hero} solo={!!solo} />
+                  <HowTo hero={hero} solo={!!solo} friends={friends} />
                 </div>
               )}
               {fighting && open && resting && (
@@ -853,7 +864,7 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
               {fighting && !open && (
                 <div className="mt-6 rounded-2xl bg-white/10 px-4 py-6 text-center">
                   <p className="text-2xl font-black text-amber-200">⏱ 시간 끝!</p>
-                  <p className="mt-1 font-bold text-white/70">{solo ? '결과를 세고 있어요.' : 'TV를 보세요. 결과를 세고 있어요.'}</p>
+                  <p className="mt-1 font-bold text-white/70">{solo || friends ? '결과를 세고 있어요.' : 'TV를 보세요. 결과를 세고 있어요.'}</p>
                 </div>
               )}
 
@@ -866,8 +877,8 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
                   <p className="rounded-2xl bg-white px-4 py-3 text-lg font-black text-[#1b1440]">
                     이번 보스에게 내가 준 피해 <span className="text-rose-600"><Ico name="sword" /> {mineHere}</span>
                   </p>
-                  {solo && (
-                    <button onClick={() => solo.next()} className="rk-btn w-full py-3.5 text-xl" data-testid="raid-solo-next">
+                  {(solo || party) && (
+                    <button onClick={() => (solo || party).next()} className="rk-btn w-full py-3.5 text-xl" data-testid="raid-solo-next">
                       {st.more === false ? '결과 보기 ▶' : '다음 보스 ▶'}
                     </button>
                   )}
@@ -885,7 +896,7 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
                       ))}
                     </ol>
                   )}
-                  <p className="pt-1 text-sm font-bold text-white/60">{solo ? (st.more === false ? '곧 결과가 나와요.' : "준비되면 '다음 보스'를 눌러요.") : 'TV를 보세요. 곧 다음으로 넘어가요.'}</p>
+                  <p className="pt-1 text-sm font-bold text-white/60">{solo ? (st.more === false ? '곧 결과가 나와요.' : "준비되면 '다음 보스'를 눌러요.") : friends ? (st.more === false ? '곧 결과가 나와요.' : party ? "조금 뒤에 저절로 넘어가요. 바로 가려면 '다음 보스'를 눌러요." : '곧 다음 보스가 나와요.') : 'TV를 보세요. 곧 다음으로 넘어가요.'}</p>
                   {prev && <PrevWhy prev={prev} />}
                 </div>
               )}
@@ -894,7 +905,7 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
         )}
 
         {phase !== 'end' && phase !== 'lobby' && (
-          <button onClick={askLeave} className="mx-auto mt-6 block shrink-0 pb-2 text-xs font-bold text-white/40 underline lg:hidden" data-testid="raid-leave-small">{solo ? '연습 그만하기' : '보스전에서 나가기'}</button>
+          <button onClick={askLeave} className="mx-auto mt-6 block shrink-0 pb-2 text-xs font-bold text-white/40 underline lg:hidden" data-testid="raid-leave-small">{solo ? '연습 그만하기' : party ? '방 닫고 나가기' : '보스전에서 나가기'}</button>
         )}
         {phase === 'end' && <PlayerEnd score={stats.d} scoreTitle="내가 준 피해" pid={pid} raid={raid} wrong={wrongItems} note={note} onLeave={onLeave} points={stats.pt} shop={me ? shop() : null} solo={solo} />}
       </main>
@@ -903,7 +914,7 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
 }
 
 // 시작하기 전 — 하는 방법
-function HowTo({ hero, solo = false }) {
+function HowTo({ hero, solo = false, friends = false }) {
   return (
     <ul className="mx-auto mt-5 w-fit space-y-1.5 rounded-2xl bg-white/10 px-5 py-4 text-left text-sm font-bold text-white/85 lg:text-lg">
       <li><Ico name="sword" /> 문제를 맞히면 바로 보스를 공격해요</li>
@@ -911,7 +922,7 @@ function HowTo({ hero, solo = false }) {
       <li><Ico name="gem" /> 맞히면 에너지가 1칸, 3번 연속이면 1칸 더 차요</li>
       <li><Ico name="gem" /> 5칸이 차면 스킬 <b className="text-amber-200">{hero.special}</b>! {hero.skill.text}</li>
       <li><Ico name="skull" /> 보스가 큰 기술을 준비하면 {solo ? '시간 안에' : '다 같이'} 맞혀서 막아요. 막으면 피해 {GROG_MULT}배!</li>
-      {!solo && <li><Ico name="star" /> 친구들과 같은 때에 스킬을 쓰면 <b className="text-sky-200">합동 공격</b>! TV를 보고 맞춰요</li>}
+      {!solo && <li><Ico name="star" /> 친구들과 같은 때에 스킬을 쓰면 <b className="text-sky-200">합동 공격</b>!{friends ? ' 말로 때를 맞춰요' : ' TV를 보고 맞춰요'}</li>}
       <li><Ico name={roleOf(hero).ico} /> 나는 <b className="text-amber-200">{roleOf(hero).name}</b> 역할 — {roleOf(hero).job}</li>
       <li><Ico name="coin" /> 맞히면 포인트! 보스를 잡고 나면 상점에서 무기를 사요</li>
       <li><Ico name="scroll" /> 틀리면 풀이를 봐요. 그 문제는 조금 뒤에 한 번 더 나와요</li>
@@ -983,6 +994,33 @@ function PrevWhy({ prev }) {
           {q.explanation && <p className="mt-0.5 text-white"><MathText>{q.explanation}</MathText></p>}
         </div>
       )}
+    </div>
+  )
+}
+
+// 친구 방 · 방장의 대기실 — 방 번호를 크게 보여 주고, 들어온 친구가 보인다. 방장이 '시작'을 누르면 첫 보스가 나온다.
+function PartyLobby({ code, party, pid }) {
+  const roster = party.roster || []
+  const friendsIn = roster.filter((p) => p.id !== pid)
+  return (
+    <div className="mt-3 w-full max-w-md" data-testid="raid-party-lobby">
+      <p className="text-sm font-extrabold text-amber-200">친구에게 이 번호를 알려 주세요</p>
+      <div className="rk-code mx-auto mt-1 w-fit px-8 py-2 text-6xl tracking-[0.25em]" data-testid="raid-party-code">{code}</div>
+      <p className="mt-1 text-xs font-bold text-white/60 break-keep">친구는 보스전 첫 화면에서 &lsquo;번호로 들어가기&rsquo;를 눌러요</p>
+      <ul className="mt-3 space-y-1 text-left" data-testid="raid-party-roster">
+        {roster.map((p) => (
+          <li key={p.id} className={`flex items-center gap-2 rounded-xl px-3 py-1.5 text-sm font-bold ${p.id === pid ? 'bg-amber-300 text-amber-950' : 'bg-white/10'}`}>
+            <span><HeroArt p={p} scale={1.5} /></span>
+            <span className="min-w-0 flex-1 truncate font-black">{p.name}{p.id === pid && ' (방장)'}</span>
+            {p.id !== pid && (
+              <button onClick={() => window.confirm(`${p.name} 친구를 내보낼까요?`) && party.kick(p.id)} className="shrink-0 rounded-full bg-white/10 px-2.5 py-0.5 text-xs font-bold text-white/70">내보내기</button>
+            )}
+          </li>
+        ))}
+      </ul>
+      <p className="mt-2 text-sm font-bold text-white/70">{friendsIn.length ? `친구 ${friendsIn.length}명이 들어왔어요.` : '아직 들어온 친구가 없어요. 혼자 시작해도 돼요.'}</p>
+      {party.err && <p className="mt-2 rounded-xl bg-rose-500/25 px-3 py-2 text-sm font-bold text-rose-100">{party.err}</p>}
+      <button onClick={party.start} disabled={!roster.length} className="rk-btn mt-3 w-full py-4 text-2xl disabled:opacity-50" data-testid="raid-party-start">보스전 시작 ▶</button>
     </div>
   )
 }

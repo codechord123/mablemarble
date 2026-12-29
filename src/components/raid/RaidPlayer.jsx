@@ -118,7 +118,7 @@ export default function RaidPlayer({ onQuit }) {
       <div className="raid-bg flex min-h-[100dvh] flex-col items-center justify-center px-5 py-6 text-white">
         <div className="w-full max-w-sm text-center">
           <h1 className="rk-title text-4xl"><Ico name="sword" /> 반 전체 보스전</h1>
-          <p className="mt-1 text-sm font-semibold text-white/70">TV에 나온 입장 번호 4자리를 넣어요</p>
+          <p className="mt-1 text-sm font-semibold text-white/70">TV에 나온 번호나 친구가 알려 준 번호 4자리를 넣어요</p>
           <input
             value={code}
             onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 4))}
@@ -166,11 +166,11 @@ export default function RaidPlayer({ onQuit }) {
     saveRoom(JOIN_KEY, null)
   }
   // 선생님이 방을 닫았다 — 저절로 방에서 나와, 새 번호를 넣는 화면으로(예전 방에 남지 않게)
-  const onClosed = () => {
+  const onClosed = (room) => {
     setJoined(null)
     setCode('')
     setErr('')
-    setNotice('선생님이 보스전 방을 닫았어요. TV에 새 번호가 나오면 넣어 주세요.')
+    setNotice(room?.party ? '방장이 보스전 방을 닫았어요. 새 번호를 받으면 넣어 주세요.' : '선생님이 보스전 방을 닫았어요. TV에 새 번호가 나오면 넣어 주세요.')
     saveRoom(JOIN_KEY, null)
   }
   if (joined.mode === 'rush' && joined.key) return <RaidPlayerRush code={code} pid={pid} self={joined} keyData={joined.key} onLeave={leave} onKicked={onKicked} onClosed={onClosed} />

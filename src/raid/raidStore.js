@@ -28,6 +28,8 @@ export const ENDED = '이미 끝난 보스전이에요. TV에 나온 새 번호�
 export const HOST_KEY = 'boomarble_raid_host' // 진행 중인 방(TV) — 새로고침해도 이어서
 export const JOIN_KEY = 'boomarble_raid_join' // 들어간 방(학생 기기)
 export const LAST_KEY = 'boomarble_raid_last' // 이 기기(TV)가 마지막으로 연 방 — 닫지 않고 두고 왔으면(끝난 방이어도) 새 방을 열 때 닫는다
+export const PARTY_KEY = 'boomarble_raid_party' // 학생이 연 친구 방(방장 기기) — 새로고침해도 이어서
+export const PARTY_LAST_KEY = 'boomarble_raid_party_last' // 이 기기가 마지막으로 연 친구 방 — 두고 왔으면 새 방을 열 때 닫는다
 const PID_KEY = 'boomarble_raid_pid'
 const NAME_KEY = 'boomarble_raid_name'
 const ROOM_TTL = 3 * 3600e3 // 3시간 넘은 방 번호는 다시 써도 된다
@@ -96,7 +98,7 @@ export function saveRoom(key, code) {
   }
 }
 
-export async function createRaid({ hostName = '', title = '반 전체 보스전', questions, bosses, secs, level, target, mode = 'sync', fightSecs = 180, totalSecs = null }) {
+export async function createRaid({ hostName = '', title = '반 전체 보스전', questions, bosses, secs, level, target, mode = 'sync', fightSecs = 180, totalSecs = null, party = null }) {
   await ensureAuth()
   let code = null
   for (let i = 0; i < 8 && !code; i++) {
@@ -111,7 +113,7 @@ export async function createRaid({ hostName = '', title = '반 전체 보스전'
   await timed(setDoc(keyDoc(code), { questionsJson: JSON.stringify(questions), bossesJson: JSON.stringify(bosses) })).catch((e) => {
     throw explain(e)
   })
-  await timed(setDoc(raidDoc(code), newRoomDoc({ code, hostName, title, questions, bosses, secs, level, target, mode, fightSecs, totalSecs }))).catch((e) => {
+  await timed(setDoc(raidDoc(code), newRoomDoc({ code, hostName, title, questions, bosses, secs, level, target, mode, fightSecs, totalSecs, party }))).catch((e) => {
     throw explain(e)
   })
   return code

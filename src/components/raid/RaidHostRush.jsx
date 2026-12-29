@@ -8,7 +8,7 @@ import { lootSummary } from '../../utils/raidArms.js'
 import { weaponById, withEul } from '../../data/raidWeapons.js'
 import { stageFx } from '../../raid/raidStage.js'
 import { HeroArt, WeaponArt, shotOf, bossArtUrl, Ico } from '../../raid/raidArt.jsx'
-import { playRaidMusic, stopRaidMusic, fightTrack, preloadRaidAudio, RAID_TRACKS } from '../../raid/raidAudio.js'
+import { useRaidMusic } from '../../raid/useRaidMusic.js'
 import RaidTutorial from './RaidTutorial.jsx'
 import { VsBar } from './RaidVs.jsx'
 import { TEAMS, splitTeams, teamScores, vsResult } from '../../utils/raidVs.js'
@@ -31,15 +31,20 @@ const LATE_GRACE = 2500 // 시간이 끝난 뒤에도 이만큼은 기록을 더
 const MOVE_GRACE = 2000 // 기술의 예고 시간이 끝난 뒤에도 이만큼은 점수를 더 받는다
 const MOVE_TICK = 4000 // 예고 중에 학생 기기에 게이지를 알리는 간격
 const ACTIVE_MS = 90000 // 이 안에 한 문제라도 푼 학생만 '지금 싸우는 인원'으로 센다(자리를 비운 학생 몫까지 채우라고 하지 않게)
-const SOLO_END_MS = 8000 // 혼자 연습 — 마지막 보스의 결과를 이만큼 보여 주고 끝 화면으로
+const SOLO_END_MS = 8000 // 혼자 연습·친구 방 — 마지막 보스의 결과를 이만큼 보여 주고 끝 화면으로
+const PARTY_TICK_MS = 5000 // 친구 방 — TV가 없어 보스 체력을 학생 기기에서만 본다. 사람이 적으니 조금 더 자주 알린다
 const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
 
 // solo: 혼자 연습 — 이 화면은 그리지 않고 진행 규칙만 돈다(방은 기기 안에 있다 — raid/raidLocal.js). 학생 화면(RaidPlayerRush)이 옆에서 함께 돈다.
 //   학생이 들어와 있으면 바로 시작하고, 소리·화면 효과는 내지 않는다(학생 화면이 낸다). 음악만 튼다.
-// control: 바깥(혼자 연습 화면)에서 '다음 보스'를 바로 부를 수 있게 — control.current = { next }
-export default function RaidHostRush({ code, questions, bosses, onClose, onBack, solo = false, control = null }) {
+// party: 친구 방 — 학생(방장)의 기기에서 화면 없이 진행 규칙만 돈다. 방은 서버에 있어서 친구들이 번호로 들어온다.
+//   방장이 '시작'을 누르면 첫 보스가 나오고, 보스 사이에는 반 전체 보스전처럼 조금 뒤에 저절로 넘어간다(방장이 바로 넘길 수도 있다).
+// control: 바깥(혼자 연습·친구 방 화면)에서 부른다 — control.current = { next() 시작·다음 보스, phase() 지금 단계 }
+// onRoster: 들어와 있는 학생 목록이 바뀔 때마다 알려 준다(방장의 대기실에 보여 주려고). onError: 진행하다 생긴 문제(화면이 없으니 바깥에서 보여 준다)
+export default function RaidHostRush({ code, questions, bosses, onClose, onBack, solo = false, party = false, control = null, onRoster = null, onError = null }) {
   useHideSoundToggle() // 왼쪽 아래 큰 소리 단추가 화면을 가리지 않게 — 위 띠에 작은 단추를 둔다
-  const { raidSfx, flyEmoji, popText, spark, flashScreen, shake, cheer, burstAt, hitBoss3d, strikeBoss3d } = stageFx(solo)
+  const headless = solo || party // 화면 없이 진행 규칙만
+  const { raidSfx, flyEmoji, popText, spark, flashScreen, shake, cheer, burstAt, hitBoss3d, strikeBoss3d } = stageFx(headless)
   const [raid, setRaid] = useState(null)
   const [list, setList] = useState([])
   const [err, setErr] = useState('')
@@ -100,7 +105,7 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack,
   const st = raid?.stats
   const fightSecs = raid?.fightSecs || 180
   const total = raid?.totalSecs || RUSH_TOTAL // 전투 시간(등장·결과 장면은 빼고 센다)
-  const three = useBoss3d({ on: !solo }) // 3D를 못 쓰는 기기면 null → 미리 뽑아 둔 그림
+  const three = useBoss3d({ on: !headless }) // 3D를 못 쓰는 기기면 null → 미리 뽑아 둔 그림
   const fighting = phase === 'fight'
   useEffect(() => {
     if (!fighting) return
@@ -486,7 +491,7 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack,
       }
     }
     const since = t - lastTick.current
-    if (since >= TICK_MS && (hpNow !== sentHp.current || since >= SYNC_MS)) {
+    if (since >= (party ? PARTY_TICK_MS : TICK_MS) && (hpNow !== sentHp.current || since >= SYNC_MS)) {
       lastTick.current = t
       sentHp.current = hpNow
       writing.current = true
@@ -536,20 +541,10 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack,
   }, [sec, fighting])
 
   // ─── 음악 — 대기실, 보스마다 전투 곡(마지막 보스는 보스 곡), 막바지에는 빨라진다 ───
-  useEffect(() => {
-    preloadRaidAudio(RAID_TRACKS)
-    return () => stopRaidMusic()
-  }, [])
+  // 친구 방에서는 학생 화면이 저마다 튼다(방장 기기에서 두 번 틀지 않게 여기서는 틀지 않는다)
   const rage = fighting && frac <= 0.3
   const hurry = fighting && (rage || left <= 30)
-  useEffect(() => {
-    if (!phase) return
-    if (phase === 'lobby' || phase === 'clear') playRaidMusic('lobby')
-    else if (phase === 'end') playRaidMusic('ending')
-    else if (phase === 'intro') stopRaidMusic() // 등장 장면은 경보음만 — 싸움이 시작될 때 곡이 터진다
-    else if (boss) playRaidMusic(boss.final ? 'boss' : fightTrack(boss.index, 99), hurry ? 1.1 : 1)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [phase, boss?.index, hurry])
+  useRaidMusic(!party, { phase, boss, hurry })
   // 보스가 화났다(체력 30% 아래로 내려간 순간)
   useEffect(() => {
     if (rage) raidSfx.rage()
@@ -612,7 +607,7 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack,
       result: { ...rushGrade(log), defeated: log.filter((b) => b.defeated).length, total: log.length, players: players.length, accuracy, right, tried, damage: players.reduce((n, p) => n + (p.d || 0), 0), ...(tm ? { vs: vsResult(players, tm) } : {}) },
       ...vsData(players),
     })
-    if (!solo) saveRoom(HOST_KEY, null)
+    if (!headless) saveRoom(HOST_KEY, null)
     raidSfx.bossDown(true)
   }
   const finish = () => run(finishNow)
@@ -640,17 +635,25 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack,
   }, [solo, phase, list.length, busy])
   // 더 나올 보스가 없으면(시간이 다 됐다) 조금 뒤에 저절로 끝낸다 — startBoss는 나올 보스가 없으면 끝낸다
   useEffect(() => {
-    if (!solo || phase !== 'clear' || more) return undefined
+    if (!headless || phase !== 'clear' || more) return undefined
     const t = setTimeout(() => startRef.current(), SOLO_END_MS)
     return () => clearTimeout(t)
-  }, [solo, phase, more])
+  }, [headless, phase, more])
   useEffect(() => {
     if (!control) return undefined
-    control.current = { next: () => startRef.current() }
+    control.current = { next: () => startRef.current(), phase: () => raidRef.current?.phase || null }
     return () => {
       control.current = null
     }
-  }, [control])
+  }, [control, code])
+  useEffect(() => {
+    onRoster?.(list)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [list])
+  useEffect(() => {
+    onError?.(err)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [err])
   // 다음에 나올 보스 그림을 미리 블록으로 만들어 둔다
   useEffect(() => {
     if (!three) return
@@ -686,7 +689,7 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack,
     [phase, st?.defeated, boss?.index, list.length],
   )
 
-  if (solo) return null // 혼자 연습 — 진행 규칙만 돈다(화면은 학생 화면이 그린다)
+  if (headless) return null // 혼자 연습·친구 방 — 진행 규칙만 돈다(화면은 학생 화면이 그린다)
   if (!raid)
     return (
       <div className="raid-bg grid min-h-[100dvh] place-items-center text-white">
