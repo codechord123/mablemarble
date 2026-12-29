@@ -36,14 +36,13 @@ function foldFromFigure(fig) {
 const isNet = (q) => q.figure?.points?.length === 6 && q.figure.points.every((p) => /^[㉮-㉳]$/.test(p.label))
 
 describe('부르마블 · 5-2 5단원 직육면체', () => {
-  it('세트가 맨 앞에 내장돼 있고 문제 번호가 겹치지 않는다', () => {
-    expect(BUNDLED_SETS[0].id).toBe('bundled:cuboid-5-2-ch5')
+  it('세트가 내장돼 있고 문제 번호가 다른 세트와 겹치지 않는다', () => {
+    const CUBOID = 'bundled:cuboid-5-2-ch5'
+    expect(BUNDLED_SETS.some((s) => s.id === CUBOID)).toBe(true)
     expect(questions.length).toBeGreaterThanOrEqual(114)
-    const all = new Set()
-    for (const s of BUNDLED_SETS) for (const q of s.questions) {
-      if (s.id === BUNDLED_SETS[0].id) expect(all.has(q.id), q.id).toBe(false)
-      all.add(q.id)
-    }
+    const count = new Map()
+    for (const s of BUNDLED_SETS) for (const q of s.questions) count.set(q.id, (count.get(q.id) || 0) + 1)
+    for (const q of BUNDLED_SETS.find((s) => s.id === CUBOID).questions) expect(count.get(q.id), q.id).toBe(1)
   })
 
   it('풀이 속 계산이 모두 맞다', () => {

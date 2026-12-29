@@ -14,8 +14,16 @@ import cuboidQuestions from './cuboidQuestions.json'
 import joseonSocietyQuestions from './joseonSocietyQuestions.json'
 import joseonLateQuestions from './joseonLateQuestions.json'
 import joseonLatePlusQuestions from './joseonLatePlusQuestions.json'
+import heatQuestions from './heatQuestions.json'
 
 export const BUNDLED_SETS = [
+  // 과학 — 교과서·단원평가를 바탕으로 만든 문제
+  {
+    id: 'bundled:heat-5-2-ch3',
+    name: '🌡️ 과학 5-2 · 3단원 열과 우리 생활',
+    subject: '과학',
+    questions: heatQuestions,
+  },
   {
     id: 'bundled:cuboid-5-2-ch5',
     name: '🧊 수학 5-2 · 5단원 직육면체',
