@@ -32,7 +32,7 @@ export default function RaidHome({ onBack }) {
   const hosting = readSaved(HOST_KEY)
   const canHost = !me || me.role === 'teacher' // 로그인한 학생 기기에서는 여는 단추를 숨긴다
   return (
-    <div className="raid-bg flex min-h-[100dvh] flex-col items-center justify-center px-5 py-8 text-white">
+    <div className="raid-bg flex min-h-[100dvh] flex-col items-center justify-center px-5 pb-28 pt-8 text-white">
       <div className="w-full max-w-md text-center">
         <div className="raid-boss raid-boss-idle text-[13rem] leading-none"><BossArt boss={{ art: 'lich_king' }} /></div>
         <h1 className="rk-title mt-2 text-5xl">반 전체 보스전</h1>
