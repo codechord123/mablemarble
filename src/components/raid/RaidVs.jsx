@@ -10,7 +10,35 @@ export const TeamTag = ({ team, className = '' }) =>
     </span>
   ) : null
 
-// 줄다리기 막대 — s: [청팀 평균, 홍팀 평균] · n: [청팀 수, 홍팀 수] · mine: 내 팀(학생 기기) · big: TV
+// 대기실 — 팀 고르기(학생 기기). n: 팀마다 고른 사람 수(방 문서에서 온다 — 2초쯤 늦을 수 있다) · mine: 내가 고른 팀 · err: 적지 못했을 때의 안내
+export function TeamPick({ n, mine, onPick, err = '', className = '' }) {
+  return (
+    <div className={`w-full max-w-md ${className}`} data-testid="raid-team-pick" data-mine={mine ?? ''}>
+      <p className="text-sm font-extrabold text-amber-200">팀 대결! 우리 팀을 골라요</p>
+      <div className="mt-1.5 grid grid-cols-2 gap-2">
+        {TEAMS.map((tm) => {
+          const on = mine === tm.id
+          return (
+            <button
+              key={tm.id}
+              onClick={() => onPick(tm.id)}
+              aria-pressed={on}
+              className={`rounded-2xl border-[3px] px-2 py-2.5 font-black text-white transition active:translate-y-0.5 ${on ? 'border-white' : mine == null ? 'border-transparent' : 'border-transparent opacity-70'}`}
+              style={{ background: `linear-gradient(180deg, ${tm.color}, ${tm.deep})`, boxShadow: '0 4px 0 rgba(0,0,0,0.45)' }}
+              data-testid={`raid-team-${tm.id}`}
+            >
+              <span className="block text-xl">{on && '✓ '}{tm.name}</span>
+              <span className="block text-xs font-bold text-white/85">{on ? '우리 팀 · ' : ''}{n?.[tm.id] ?? 0}명</span>
+            </button>
+          )
+        })}
+      </div>
+      <p className={`mt-1.5 text-xs font-bold break-keep ${err ? 'text-rose-200' : 'text-white/60'}`} data-testid="raid-team-note">{err || (mine == null ? '안 고르면 시작할 때 사람이 적은 팀으로 가요.' : '시작하기 전까지 바꿀 수 있어요.')}</p>
+    </div>
+  )
+}
+
+// 줄다리기 막대 — s: [블루팀 평균, 레드팀 평균] · n: [블루팀 수, 레드팀 수] · mine: 내 팀(학생 기기) · big: TV
 export function VsBar({ s, n = null, mine = null, big = false, className = '' }) {
   const share = vsShare(s)
   const lead = vsLead(s)

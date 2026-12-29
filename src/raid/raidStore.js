@@ -148,6 +148,21 @@ export async function closeLeftRaid(saved) {
   }
 }
 
+// 끝났거나 닫은 방의 문제 묶음 지우기 — 방 하나에 100KB쯤이라, 학생이 친구 방을 자주 열면 서버에 쌓인다.
+// 이 기기가 만든 방인지 만든 때로 확인하고, 아직 하는 방은 건드리지 않는다. 들어와 있던 친구는 문제를 이미 받아 두었다.
+export async function dropRaidKey(saved) {
+  if (!saved?.code || isSolo(saved.code)) return false
+  try {
+    const r = await timed(getDoc(raidDoc(saved.code)))
+    if (!r.exists() || Math.abs((r.data().createdAt || 0) - (saved.at || 0)) > 120000) return false
+    if (!r.data().closed && r.data().phase !== 'end') return false
+    await timed(deleteDoc(keyDoc(saved.code)))
+    return true
+  } catch {
+    return false // 못 지워도 괜찮다(같은 번호로 새 방이 열리면 덮어쓴다)
+  }
+}
+
 export function subscribeRaid(code, cb, onError) {
   if (isSolo(code)) return soloSubscribe(code, cb)
   return onSnapshot(raidDoc(code), (s) => cb(s.exists() ? s.data() : null), (e) => onError?.(explain(e)))
@@ -187,11 +202,15 @@ export async function joinRaid(code, id, { name, avatar, hero = null, wp }) {
   }
   // 다시 들어왔으면 하던 기록 그대로(맞힌 수·준 피해·어디까지 풀었는지)
   const stats = was ? { s: was.s || 0, d: was.d || 0, k: was.k || 0, b: was.b || 0, t: was.t || 0, w: was.w || 0, bd: was.bd || {}, e: was.e || 0, u: was.u || 0, fx: was.fx || null, x: was.x || {}, pt: was.pt || 0, rq: was.rq || [], rt: was.rt || 0, own: was.own || [], wp: (wp === undefined ? was.wp : wp) || null, mh: was.mh || 0, mk: was.mk || 0, gd: was.gd || 0, wu: was.wu || 0, lt: was.lt || {}, gh: was.gh || '', gl: was.gl || 0, gz: was.gz || 0 } : null
-  return { raid: r.data(), me: { name, avatar, hero, ans: was?.ans || null, stats }, key }
+  // tp: 대기실에서 고른 팀(팀 대결) — 새로고침해도 고른 그대로
+  return { raid: r.data(), me: { name, avatar, hero, ans: was?.ans || null, tp: was?.tp === 0 || was?.tp === 1 ? was.tp : null, stats }, key }
 }
 
 // 각자 속도 모드 — 내 기록 적기. 문서가 없으면(선생님이 내보냄) 실패한다.
 export const saveProgress = (code, id, stats) => (isSolo(code) ? soloSave(code, id, stats) : updateDoc(playerDoc(code, id), { ...stats, at: Date.now() }))
+
+// 팀 고르기(대기실 · 팀 대결을 켠 방) — 내 문서에 고른 팀을 적는다. 문서가 없으면(내보내짐) 실패한다.
+export const pickTeam = (code, id, tp) => (isSolo(code) ? Promise.resolve() : updateDoc(playerDoc(code, id), { tp }))
 
 // 답 내기 — k: 문제 번호, c: 고른 보기 번호 또는 쓴 답. 문서가 없으면(선생님이 내보냄) 실패한다.
 export const answerRaid = (code, id, k, c) => updateDoc(playerDoc(code, id), { ans: { k, c, at: Date.now() } })

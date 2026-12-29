@@ -6,13 +6,13 @@ import { shakeEl, popEl } from '../../utils/juice.js'
 import { isCorrect } from '../../utils/questionPicker.js'
 import { useHideSoundToggle, SoundMini } from '../ui/MuteToggle.jsx'
 import { rushNext, rushAnswer, castSkill, answerText, stunMs, readLockMs, guessFastMs, ENERGY_MAX } from '../../utils/bossRaid.js'
-import { TeamTag, VsBar } from './RaidVs.jsx'
+import { TeamTag, VsBar, TeamPick } from './RaidVs.jsx'
 import { TEAMS, teamOf } from '../../utils/raidVs.js'
 import RaidTutorial from './RaidTutorial.jsx'
 import { tutSeen } from '../../utils/raidTutorial.js'
 import { LIFE_MAX, GROG_MULT, GROG_SKILL, moveState, movePoints, addMovePoints, addRoleStats, wakeUntil } from '../../utils/raidMoves.js'
 import { useFreshApp } from '../../utils/appVersion.js'
-import { subscribeRaid, saveProgress, isGone, timed } from '../../raid/raidStore.js'
+import { subscribeRaid, saveProgress, pickTeam, isGone, timed } from '../../raid/raidStore.js'
 import { heroOf, roleOf } from '../../data/raidHeroes.js'
 import { flyEmoji, popText, spark, flashScreen, buzz } from '../../raid/raidFx.js'
 import { BossArt, HeroArt, shotOf, Ico , warmBossArt } from '../../raid/raidArt.jsx'
@@ -103,6 +103,8 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
   const three = useBoss3d({ on: wide, lite: true })
   const [raid, setRaid] = useState(undefined)
   const [err, setErr] = useState('')
+  const [myTeam, setMyTeam] = useState(self.tp === 0 || self.tp === 1 ? self.tp : null) // 대기실에서 고른 팀(팀 대결을 켠 방)
+  const [teamErr, setTeamErr] = useState('')
   const [now, setNow] = useState(Date.now())
   // 내 기록 — 서버 것과 이 기기 것 가운데 더 많이 푼 쪽
   const saved = () => readLocal(code, pid, self.room)
@@ -601,7 +603,14 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
   const askLeave = () => window.confirm(solo ? '연습을 그만할까요? 지금까지 모은 포인트는 남아요.' : party ? '방을 닫을까요? 친구들도 함께 나가게 돼요. 지금까지 모은 포인트는 남아요.' : '보스전에서 나갈까요? 기록은 남아 있어서, 같은 번호로 다시 들어올 수 있어요.') && onLeave()
   // 싸우는 중인데 TV에서 소식이 오래 없다 — TV 화면이 닫혔을 수 있다(TV는 싸우는 동안 20초마다 한 번은 소식을 보낸다)
   const silent = !solo && fighting && now - heard.current > SILENT_MS
-  // 두 공격대 대결 — 내 팀(TV가 첫 보스 때 나눈다. 늦게 들어오면 조금 뒤에 정해진다)
+  // 대기실 — 팀 고르기. 내 문서에 적어 두면 진행 기기가 읽어, 시작할 때 그 팀에 넣는다(시작 전까지는 바꿀 수 있다)
+  const chooseTeam = (k) => {
+    setMyTeam(k)
+    setTeamErr('')
+    timed(pickTeam(code, pid, k), 8000).catch((e) => (isGone(e) ? onKicked() : setTeamErr('팀을 적지 못했어요. 인터넷을 확인하고 다시 눌러 주세요.')))
+  }
+  const teamPick = !solo && raid.vsPick ? <TeamPick n={raid.vsPick.n} mine={myTeam} onPick={chooseTeam} err={teamErr} className="mx-auto mt-3" /> : null
+  // 두 공격대 대결 — 내 팀(대기실에서 고른 팀. 안 골랐으면 첫 보스 때 진행 기기가 정한다. 늦게 들어오면 조금 뒤에 정해진다)
   const team = teamOf(raid.vs, pid)
   const teamLine = team != null && (
     <p className="mt-3 text-xl font-black" data-testid="raid-my-team">
@@ -654,10 +663,11 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
             <p className="rk-display mt-3 text-3xl">{hero.name} 입장 완료!</p>
             <p className="mt-2 font-bold text-white/85" data-testid="raid-my-role">내 역할 <RoleTag role={role} className="mx-1 text-base" /> {role.job}</p>
             {party ? (
-              <PartyLobby code={code} party={party} pid={pid} />
+              <PartyLobby code={code} party={party} pid={pid} vsOpen={!!raid.vsPick} teamPick={teamPick} />
             ) : (
               <p className="mt-1 font-bold text-white/70" data-testid="raid-lobby-wait">{solo ? '곧 보스가 나타나요.' : friends ? `${raid.hostName || '방장'}${raid.hostName ? '(방장)' : ''}이 시작하면 보스가 나타나요.` : 'TV를 보세요. 곧 보스가 나타나요.'}</p>
             )}
+            {!party && teamPick}
             {!solo && <SoundCheck quiet={!!raid.quiet} className="mt-3" />}
             {!solo && (
             <button onClick={() => setTutorial(true)} className={`rk-btn mt-4 px-6 py-3 text-xl ${tutSeen() ? '' : 'raid-skill-on'}`} data-testid="raid-tut-open">
@@ -999,7 +1009,8 @@ function PrevWhy({ prev }) {
 }
 
 // 친구 방 · 방장의 대기실 — 방 번호를 크게 보여 주고, 들어온 친구가 보인다. 방장이 '시작'을 누르면 첫 보스가 나온다.
-function PartyLobby({ code, party, pid }) {
+// vsOpen: 팀 대결을 켰는가(방 문서) · teamPick: 팀 고르는 단추(방장도 고른다)
+function PartyLobby({ code, party, pid, vsOpen = false, teamPick = null }) {
   const roster = party.roster || []
   const friendsIn = roster.filter((p) => p.id !== pid)
   return (
@@ -1012,6 +1023,7 @@ function PartyLobby({ code, party, pid }) {
           <li key={p.id} className={`flex items-center gap-2 rounded-xl px-3 py-1.5 text-sm font-bold ${p.id === pid ? 'bg-amber-300 text-amber-950' : 'bg-white/10'}`}>
             <span><HeroArt p={p} scale={1.5} /></span>
             <span className="min-w-0 flex-1 truncate font-black">{p.name}{p.id === pid && ' (방장)'}</span>
+            {vsOpen && <TeamTag team={p.tp} className="shrink-0 text-[11px]" />}
             {p.id !== pid && (
               <button onClick={() => window.confirm(`${p.name} 친구를 내보낼까요?`) && party.kick(p.id)} className="shrink-0 rounded-full bg-white/10 px-2.5 py-0.5 text-xs font-bold text-white/70">내보내기</button>
             )}
@@ -1019,7 +1031,12 @@ function PartyLobby({ code, party, pid }) {
         ))}
       </ul>
       <p className="mt-2 text-sm font-bold text-white/70">{friendsIn.length ? `친구 ${friendsIn.length}명이 들어왔어요.` : '아직 들어온 친구가 없어요. 혼자 시작해도 돼요.'}</p>
-      {party.err && <p className="mt-2 rounded-xl bg-rose-500/25 px-3 py-2 text-sm font-bold text-rose-100">{party.err}</p>}
+      <button onClick={party.vs} role="switch" aria-checked={vsOpen} className={`mt-3 w-full rounded-2xl border-2 px-3 py-2 text-sm font-black transition ${vsOpen ? 'border-white text-white' : 'border-white/30 bg-white/10 text-white/70'}`} style={vsOpen ? { background: `linear-gradient(90deg, ${TEAMS[0].deep}, ${TEAMS[0].color} 45%, ${TEAMS[1].color} 55%, ${TEAMS[1].deep})` } : undefined} data-testid="raid-party-vs" data-on={vsOpen ? 1 : 0}>
+        {vsOpen ? `팀 대결 켜짐 — ${TEAMS[0].name} vs ${TEAMS[1].name}` : '팀 대결 꺼짐 (누르면 두 팀으로 겨뤄요)'}
+      </button>
+      {vsOpen && roster.length < 2 && <p className="mt-1 text-xs font-bold text-white/60">팀 대결은 두 명부터 할 수 있어요.</p>}
+      {teamPick}
+      {party.err && <p className="mt-2 rounded-xl bg-rose-500/25 px-3 py-2 text-sm font-bold text-rose-100" data-testid="raid-party-err">{party.err}</p>}
       <button onClick={party.start} disabled={!roster.length} className="rk-btn mt-3 w-full py-4 text-2xl disabled:opacity-50" data-testid="raid-party-start">보스전 시작 ▶</button>
     </div>
   )

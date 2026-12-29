@@ -11,7 +11,7 @@ import { HeroArt, WeaponArt, shotOf, bossArtUrl, Ico } from '../../raid/raidArt.
 import { useRaidMusic } from '../../raid/useRaidMusic.js'
 import RaidTutorial from './RaidTutorial.jsx'
 import { VsBar } from './RaidVs.jsx'
-import { TEAMS, splitTeams, teamScores, vsResult } from '../../utils/raidVs.js'
+import { TEAMS, splitTeams, teamScores, vsResult, pickedTeams, pickCounts, emptyTeam } from '../../utils/raidVs.js'
 import { HpBar, Boss, Bubble, BossIntro, RaidLobby, RaidEnd, HeroTile, Medal, bossNo, Life, MoveBanner, useMoveClock, moveView } from './raidUi.jsx'
 import Boss3D, { useBoss3d } from './Boss3D.jsx'
 import Toggle3D from './Toggle3D.jsx'
@@ -32,6 +32,7 @@ const MOVE_GRACE = 2000 // 기술의 예고 시간이 끝난 뒤에도 이만큼
 const MOVE_TICK = 4000 // 예고 중에 학생 기기에 게이지를 알리는 간격
 const ACTIVE_MS = 90000 // 이 안에 한 문제라도 푼 학생만 '지금 싸우는 인원'으로 센다(자리를 비운 학생 몫까지 채우라고 하지 않게)
 const SOLO_END_MS = 8000 // 혼자 연습·친구 방 — 마지막 보스의 결과를 이만큼 보여 주고 끝 화면으로
+const PICK_MS = 2000 // 대기실 — 팀마다 고른 사람 수를 방 문서에 적는 간격(한 번 적으면 학생 수만큼 읽기가 든다)
 const PARTY_TICK_MS = 5000 // 친구 방 — TV가 없어 보스 체력을 학생 기기에서만 본다. 사람이 적으니 조금 더 자주 알린다
 const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
 
@@ -39,7 +40,7 @@ const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart
 //   학생이 들어와 있으면 바로 시작하고, 소리·화면 효과는 내지 않는다(학생 화면이 낸다). 음악만 튼다.
 // party: 친구 방 — 학생(방장)의 기기에서 화면 없이 진행 규칙만 돈다. 방은 서버에 있어서 친구들이 번호로 들어온다.
 //   방장이 '시작'을 누르면 첫 보스가 나오고, 보스 사이에는 반 전체 보스전처럼 조금 뒤에 저절로 넘어간다(방장이 바로 넘길 수도 있다).
-// control: 바깥(혼자 연습·친구 방 화면)에서 부른다 — control.current = { next() 시작·다음 보스, phase() 지금 단계 }
+// control: 바깥(혼자 연습·친구 방 화면)에서 부른다 — control.current = { next() 시작·다음 보스, phase() 지금 단계, vs() 팀 대결 켜고 끄기 }
 // onRoster: 들어와 있는 학생 목록이 바뀔 때마다 알려 준다(방장의 대기실에 보여 주려고). onError: 진행하다 생긴 문제(화면이 없으니 바깥에서 보여 준다)
 export default function RaidHostRush({ code, questions, bosses, onClose, onBack, solo = false, party = false, control = null, onRoster = null, onError = null }) {
   useHideSoundToggle() // 왼쪽 아래 큰 소리 단추가 화면을 가리지 않게 — 위 띠에 작은 단추를 둔다
@@ -92,6 +93,7 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack,
       }
       return !v
     })
+  const vsWant = vsOn && !solo // 혼자 연습에는 팀이 없다
   const writing = useRef(false)
   const lastTick = useRef(0)
   const sentHp = useRef(null)
@@ -164,14 +166,41 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack,
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [teams, phase])
+  // 대기실 — 팀 대결을 켜 두면 학생이 자기 기기에서 팀을 고른다. 켜졌는지와 팀마다 몇 명이 골랐는지를 방 문서(vsPick)에 적는다
+  // (학생 기기는 방 문서만 본다). 켜고 끌 때는 바로, 고른 사람 수는 2초에 한 번까지만 쓴다.
+  const pickKey = phase === 'lobby' && vsWant ? pickCounts(list).join(',') : null
+  const pickHave = raid?.vsPick ? (raid.vsPick.n || []).join(',') : null
+  const pickSent = useRef(0)
+  // '○○팀에 아무도 없어요' 안내는 누가 팀을 바꾸거나 대결을 끄면 바로 지운다(다시 눌러 보기 전에도)
+  const vsErr = useRef(false)
+  useEffect(() => {
+    if (!vsErr.current) return
+    vsErr.current = false
+    setErr('')
+  }, [pickKey])
+  useEffect(() => {
+    if (phase !== 'lobby' || pickKey === pickHave) return undefined
+    const send = () => {
+      pickSent.current = Date.now()
+      updateRaid(code, { vsPick: pickKey == null ? null : { n: pickKey.split(',').map(Number) } }).catch(() => {})
+    }
+    if ((pickKey == null) !== (pickHave == null)) {
+      send()
+      return undefined
+    }
+    const id = setTimeout(send, Math.max(0, PICK_MS - (Date.now() - pickSent.current)))
+    return () => clearTimeout(id)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase, pickKey, pickHave])
   // 방 문서에 함께 적는 팀 점수 — 따로 쓰지 않고, 어차피 쓰는 때(10초마다 · 보스가 끝날 때)에 얹는다
   const vsData = (players) => {
     if (!raidRef.current?.vs?.on || !teamsRef.current) return {}
     const sc = teamScores(players, teamsRef.current)
     return { 'vs.s': sc.s, 'vs.n': sc.n }
   }
+  // 학생이 대기실에서 고른 팀은 그대로, 안 고른 친구는 사람이 적은 팀으로(역할도 고르게)
   const startVs = (players, createdAt) => {
-    const t = splitTeams(asTeamList(players), {}, (createdAt || 0) % 2)
+    const t = splitTeams(asTeamList(players), pickedTeams(players), (createdAt || 0) % 2)
     return { on: true, t, s: [0, 0], n: teamScores(players, t).n }
   }
   // 다음 보스 — 체력은 지금 들어와 있는 학생 수와 우리 반의 속도에 맞춘다. 남은 시간이 거의 없으면 null
@@ -186,12 +215,19 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack,
       // 공격대 생명 — 첫 보스는 가득, 보스를 쓰러뜨리고 넘어오면 1칸 찬다
       const won = (r.bossLog || []).slice(-1)[0]?.defeated
       const nextLife = r.phase === 'lobby' ? LIFE_MAX : Math.min(LIFE_MAX, (r.life ?? LIFE_MAX) + (won ? 1 : 0))
+      // 두 공격대 대결 — 첫 보스 때 팀을 정한다. 모두 한 팀을 골랐으면 시작하지 않는다(겨룰 상대가 없다)
+      const vsNew = r.phase === 'lobby' && vsWant && listRef.current.length >= 2 ? startVs(listRef.current, r.createdAt) : null
+      const none = emptyTeam(vsNew?.n)
+      if (none != null) {
+        vsErr.current = true
+        throw new Error(`${TEAMS[none].name}에 아무도 없어요. 한 명은 ${TEAMS[none].name}을 골라야 팀 대결을 할 수 있어요.`)
+      }
       lifeRef.current = nextLife
       await updateRaid(code, {
         phase: 'intro', stats: null, startedAt: null, left: secs, fightSecs: secs, mv: null, life: nextLife,
         ...(r.phase === 'lobby' ? { mvE: EASE_FIRST } : {}), // 게이지 배수는 한 판 동안 이어진다(보스가 바뀌어도)
-        // 두 공격대 대결 — 첫 보스 때 팀을 나눈다(사람 수와 역할이 고르게). 켜지 않았으면 예전 방의 흔적도 지운다
-        ...(r.phase === 'lobby' ? { vs: vsOn && listRef.current.length >= 2 ? startVs(listRef.current, r.createdAt) : null } : {}),
+        // 켜지 않았으면 예전 방의 흔적도 지운다. 팀 고르기는 여기서 끝난다
+        ...(r.phase === 'lobby' ? { vs: vsNew, vsPick: null } : {}),
         // from·to: 모든 보스가 문제 전체를 함께 쓴다
         boss: { index: b.index, count: null, final: b.final, bonus: b.bonus, name: b.name, emoji: b.emoji || '', art: b.art || null, unit: '', from: 0, to: questions.length, hp: b.maxHp, maxHp: b.maxHp, heal: 0 },
       })
@@ -641,7 +677,7 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack,
   }, [headless, phase, more])
   useEffect(() => {
     if (!control) return undefined
-    control.current = { next: () => startRef.current(), phase: () => raidRef.current?.phase || null }
+    control.current = { next: () => startRef.current(), phase: () => raidRef.current?.phase || null, vs: toggleVs }
     return () => {
       control.current = null
     }

@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useRef, useState } from 'react'
 import { useAccount } from '../../account/store.js'
-import { raidPlayerId, createRaid, joinRaid, loadRaidKey, closeRaid, closeLeftRaid, kickPlayer, readSaved, saveRoom, PARTY_KEY, PARTY_LAST_KEY } from '../../raid/raidStore.js'
+import { raidPlayerId, createRaid, joinRaid, loadRaidKey, closeRaid, closeLeftRaid, dropRaidKey, kickPlayer, readSaved, saveRoom, PARTY_KEY, PARTY_LAST_KEY } from '../../raid/raidStore.js'
 import { bestWeapon } from '../../data/raidWeapons.js'
 import { useWallet, armsOf, loadWallet, sendNotes } from '../../raid/raidWallet.js'
 import { forgetWrong } from '../../raid/raidNotes.js'
@@ -59,7 +59,7 @@ export default function RaidParty({ onQuit }) {
     const old = readSaved(PARTY_KEY)
     const saved = partySaved()
     if (old && !saved) {
-      closeLeftRaid(old)
+      closeLeftRaid(old).then(() => dropRaidKey(old))
       saveRoom(PARTY_KEY, null)
     }
     if (!saved || !myName) return
@@ -92,7 +92,7 @@ export default function RaidParty({ onQuit }) {
       const code = await createRaid({ hostName: myName, title: '친구 방', questions, bosses, mode: 'rush', totalSecs: secs, party: { hostId: pid } })
       // 닫지 않고 두고 온 내 방이 있으면 닫는다 — 그 방에 남아 있던 친구 기기가 저절로 나와 새 번호를 넣을 수 있게
       const left = [readSaved(PARTY_LAST_KEY), readSaved(PARTY_KEY)].filter((x, i, a) => x && x.code !== code && a.findIndex((y) => y?.code === x.code) === i)
-      left.forEach((x) => closeLeftRaid(x))
+      left.forEach((x) => closeLeftRaid(x).then(() => dropRaidKey(x))) // 다 쓴 문제 묶음도 지운다
       saveRoom(PARTY_LAST_KEY, code)
       saveRoom(PARTY_KEY, code)
       const res = await joinRaid(code, pid, mine())
@@ -108,11 +108,13 @@ export default function RaidParty({ onQuit }) {
   }
   // 방에서 나온다. 싸우는 중이거나 대기실이면 방을 닫는다(친구들 기기도 나온다).
   // 끝난 방은 닫지 않는다 — 친구들이 결과를 마저 볼 수 있게(다음에 새 방을 열 때 닫힌다).
+  // 어느 쪽이든 이 방의 문제 묶음은 이제 쓸 일이 없으니 지운다(친구들은 이미 받아 두었다).
   function leave() {
+    const saved = [readSaved(PARTY_KEY), readSaved(PARTY_LAST_KEY)].find((x) => x && x.code === run?.code)
     if (run && control.current?.phase() !== 'end') {
-      closeRaid(run.code, false).catch(() => {})
+      closeRaid(run.code, false).catch(() => {}).then(() => dropRaidKey(saved))
       saveRoom(PARTY_LAST_KEY, null)
-    }
+    } else dropRaidKey(saved)
     gone()
   }
   // 방이 없어졌다(닫혔거나 내보내졌다) — 고르는 화면으로
@@ -133,7 +135,7 @@ export default function RaidParty({ onQuit }) {
           onLeave={leave}
           onKicked={gone}
           onClosed={gone}
-          party={{ roster, err: hostErr, start: () => control.current?.next(), next: () => control.current?.next(), kick: (id) => kickPlayer(run.code, id).catch(() => {}) }}
+          party={{ roster, err: hostErr, start: () => control.current?.next(), next: () => control.current?.next(), vs: () => control.current?.vs(), kick: (id) => kickPlayer(run.code, id).catch(() => {}) }}
         />
       </Fragment>
     )

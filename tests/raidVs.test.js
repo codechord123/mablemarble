@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { splitTeams, teamScores, vsShare, vsLead, vsResult, teamOf, TEAMS } from '../src/utils/raidVs.js'
+import { splitTeams, teamScores, vsShare, vsLead, vsResult, teamOf, TEAMS, pickedTeams, pickCounts, emptyTeam } from '../src/utils/raidVs.js'
 
 const ROLES = ['tank', 'dps', 'magic', 'heal']
 // 25명 — 역할이 고르지 않게(방어 4 · 공격 11 · 마법 7 · 치유 3)
@@ -93,6 +93,37 @@ describe('두 공격대 대결', () => {
     expect(teamOf({ on: true, t: { a: 1 } }, 'b')).toBe(null)
     expect(teamOf({ on: false, t: { a: 1 } }, 'a')).toBe(null)
     expect(teamOf(null, 'a')).toBe(null)
-    expect(TEAMS.map((x) => x.name)).toEqual(['청팀', '홍팀'])
+    // 이름은 바뀌어도 번호의 뜻은 그대로다(0 = 파랑, 1 = 빨강) — 방 문서와 순위에 번호가 적혀 있다
+    expect(TEAMS.map((x) => x.name)).toEqual(['블루팀', '레드팀'])
+    expect(TEAMS.map((x) => x.id)).toEqual([0, 1])
+  })
+  it('학생이 고른 팀은 그대로 — 안 고른 친구만 사람이 적은 팀으로 간다', () => {
+    // 10명: 6명은 레드팀, 1명은 블루팀을 골랐고 3명은 안 골랐다
+    const list = klass(10, [3, 3, 2, 2]).map((p, i) => ({ ...p, tp: i < 6 ? 1 : i < 7 ? 0 : undefined }))
+    const picked = pickedTeams(list)
+    expect(Object.keys(picked).length).toBe(7)
+    expect(pickCounts(list)).toEqual([1, 6])
+    const t = splitTeams(list, picked)
+    for (const p of list) if (p.tp === 0 || p.tp === 1) expect(t[p.id]).toBe(p.tp)
+    expect(count(list, t).n).toEqual([4, 6]) // 안 고른 3명은 모두 블루팀으로
+    // 아무도 안 골랐으면 예전처럼 반씩
+    const nobody = list.map((p) => ({ ...p, tp: undefined }))
+    expect(pickedTeams(nobody)).toEqual({})
+    expect(count(nobody, splitTeams(nobody, pickedTeams(nobody))).n).toEqual([5, 5])
+    // 이상한 값은 고른 것으로 치지 않는다
+    expect(pickedTeams([{ id: 'a', tp: 2 }, { id: 'b', tp: '1' }, { id: 'c', tp: null }, { id: 'd' }])).toEqual({})
+    expect(pickCounts([{ id: 'a', tp: 2 }, { id: 'b', tp: '1' }, { id: 'c', tp: 1 }])).toEqual([0, 1])
+  })
+  it('모두 한 팀을 고르면 다른 팀이 비어 있다 — 겨룰 수 없다', () => {
+    const all = klass(10, [3, 3, 2, 2]).map((p) => ({ ...p, tp: 1 }))
+    const n = teamScores(all, splitTeams(all, pickedTeams(all))).n
+    expect(n).toEqual([0, 10])
+    expect(emptyTeam(n)).toBe(0)
+    expect(emptyTeam([3, 0])).toBe(1)
+    expect(emptyTeam([3, 2])).toBe(null)
+    expect(emptyTeam(null)).toBe(null)
+    // 한 명이라도 안 골랐으면 그 친구가 빈 팀으로 간다
+    const one = all.map((p, i) => (i === 9 ? { ...p, tp: undefined } : p))
+    expect(emptyTeam(teamScores(one, splitTeams(one, pickedTeams(one))).n)).toBe(null)
   })
 })

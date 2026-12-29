@@ -9,7 +9,7 @@ import Boss3D from './Boss3D.jsx'
 import { MissedBoard, WrongList } from './RaidNotes.jsx'
 import { DexButton, RecordNews } from './RaidRecord.jsx'
 import { VsResult, TeamTag } from './RaidVs.jsx'
-import { TEAMS } from '../../utils/raidVs.js'
+import { TEAMS, pickCounts } from '../../utils/raidVs.js'
 import { SoundSwitches, LabeledSwitch } from '../ui/MuteToggle.jsx'
 import { raidSfx, preloadRaidAudio } from '../../raid/raidAudio.js'
 import { audioState } from '../../utils/sounds.js'
@@ -221,6 +221,8 @@ export function SoundCheck({ tv = false, quiet = false, onQuiet, className = '' 
 
 export function RaidLobby({ code, list, bosses, note, busy, onStart, onKick, endless = false, roles = false, quiet = false, onQuiet, tutorial = null, vs = false, onVs = null }) {
   const shown = endless ? bosses.slice(0, 4) : bosses
+  const picks = pickCounts(list) // 팀 대결 — 학생이 자기 기기에서 고른 팀
+  const unpicked = list.length - picks[0] - picks[1]
   return (
     <div className="flex flex-1 flex-col items-center justify-center text-center">
       <p className="text-xl font-bold text-white/80 sm:text-3xl">
@@ -249,8 +251,9 @@ export function RaidLobby({ code, list, bosses, note, busy, onStart, onKick, end
           className="mt-2"
           note={
             vs ? (
-              <span data-testid="raid-lobby-note">
-                시작하면 <b style={{ color: TEAMS[0].color }}>청팀</b>·<b style={{ color: TEAMS[1].color }}>홍팀</b>으로 반씩 나뉘어요(역할도 고르게). 보스는 다 같이 잡고, 한 사람 평균 피해로 겨뤄요
+              <span data-testid="raid-lobby-note" data-picks={picks.join(',')}>
+                자기 기기에서 팀을 골라요 — <b style={{ color: TEAMS[0].color }}>{TEAMS[0].name} {picks[0]}명</b> · <b style={{ color: TEAMS[1].color }}>{TEAMS[1].name} {picks[1]}명</b>
+                {unpicked > 0 && <> · 아직 안 고름 {unpicked}명(시작하면 사람이 적은 팀으로)</>}. 보스는 다 같이 잡고, 한 사람 평균 피해로 겨뤄요
               </span>
             ) : null
           }
@@ -258,7 +261,8 @@ export function RaidLobby({ code, list, bosses, note, busy, onStart, onKick, end
       )}
       <div className="mt-2 flex max-h-[20vh] max-w-5xl flex-wrap justify-center gap-1.5 overflow-y-auto">
         {list.map((p) => (
-          <button key={p.id} onClick={() => onKick(p)} title="눌러서 내보내기" className="raid-pop rk-chip px-3 py-1 text-sm font-extrabold text-white sm:text-base">
+          <button key={p.id} onClick={() => onKick(p)} title="눌러서 내보내기" className="raid-pop rk-chip px-3 py-1 text-sm font-extrabold text-white sm:text-base" data-team={vs && (p.tp === 0 || p.tp === 1) ? p.tp : ''}>
+            {vs && (p.tp === 0 || p.tp === 1) && <span className="h-3 w-3 shrink-0 rounded-full ring-1 ring-black/30" style={{ background: TEAMS[p.tp].color }} title={TEAMS[p.tp].name} />}
             <HeroArt p={p} scale={1.5} /> {p.name}
           </button>
         ))}
@@ -272,7 +276,7 @@ export function RaidLobby({ code, list, bosses, note, busy, onStart, onKick, end
         <DexButton />
         {onVs && (
           <button onClick={onVs} role="switch" aria-checked={vs} className={`rounded-2xl border-2 px-5 py-3.5 text-xl font-black transition ${vs ? 'border-white text-white' : 'border-white/30 bg-white/10 text-white/70'}`} style={vs ? { background: `linear-gradient(90deg, ${TEAMS[0].deep}, ${TEAMS[0].color} 45%, ${TEAMS[1].color} 55%, ${TEAMS[1].deep})` } : undefined} data-testid="raid-vs-toggle" data-on={vs ? 1 : 0}>
-            {vs ? '청팀 vs 홍팀 대결 켜짐' : '팀 대결 꺼짐'}
+            {vs ? `${TEAMS[0].name} vs ${TEAMS[1].name} 대결 켜짐` : '팀 대결 꺼짐'}
           </button>
         )}
         <button onClick={onStart} disabled={busy || list.length === 0} className="rk-btn px-10 py-4 text-2xl">
