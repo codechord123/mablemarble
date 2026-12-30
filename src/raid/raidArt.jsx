@@ -6,6 +6,8 @@ import { heroOf } from '../data/raidHeroes.js'
 import { weaponById } from '../data/raidWeapons.js'
 import { bossLookKey } from './looks.js'
 
+import roomUrl from '../assets/raid/art/room.webp?url'
+
 const ART = import.meta.glob('../assets/raid/art/*.png', { eager: true, query: '?url', import: 'default' })
 const urlOf = (name) => {
   const hit = Object.keys(ART).find((p) => p.endsWith(`/${name}.png`))
@@ -26,6 +28,21 @@ export function Pix({ src, fallback = '', scale = 1, className = '', style }) {
   if (!src || n > RETRY) return <span className={className} style={style} aria-hidden="true" data-pix-fallback={src ? '' : undefined}>{fallback}</span>
   const again = () => setTimeout(() => setFail((f) => ({ src, n: (f.src === src ? f.n : 0) + 1 })), 700 * (n + 1))
   return <img key={n} src={n ? `${src}${src.includes('?') ? '&' : '?'}again=${n}` : src} alt="" draggable={false} onError={again} className={`raid-pix ${className}`} style={{ width: `${scale}em`, height: `${scale}em`, ...style }} />
+}
+// 던전 배경 그림 한 장 — 3D 장면의 던전을 미리 찍어 둔 것이다(scripts/raid-art/render.cjs room). 부모는 relative여야 한다.
+// 3D를 못 쓰는 기기(3D를 껐거나 힘이 약한 기기)에서는 보스 그림 뒤에 깔고, 3D 장면에서는 던전 모델을 받기 전까지 캔버스 뒤에 깔아 둔다.
+// 받다가 실패하면 조금 뒤에 두 번까지 다시 받아 보고, 끝내 못 받으면 바탕색만 남는다.
+// shade: 3D 장면과 같은 테두리·그늘을 두른다(3D 칸 안에 깔 때는 그 칸에 이미 있으므로 끈다)
+export function RoomArt({ shade = true, className = '' }) {
+  const [n, setN] = useState(0)
+  const again = () => setTimeout(() => setN((x) => x + 1), 700 * (n + 1))
+  return (
+    <div className={`pointer-events-none absolute inset-0 overflow-hidden ${shade ? 'isolate rk-room' : ''} ${className}`} aria-hidden="true">
+      {n <= RETRY && (
+        <img key={n} src={n ? `${roomUrl}${roomUrl.includes('?') ? '&' : '?'}again=${n}` : roomUrl} alt="" draggable={false} onError={again} className="absolute inset-0 h-full w-full select-none object-cover" data-testid="raid-backdrop" />
+      )}
+    </div>
+  )
 }
 // 곧 쓸 그림을 미리 받아 둔다(보스가 나타난 뒤에야 받기 시작하면 느린 와이파이에서는 한참 비어 보인다)
 const warmed = new Set()

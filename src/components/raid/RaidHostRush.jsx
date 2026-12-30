@@ -7,7 +7,7 @@ import { heroOf, roleOf, roleCounts, ROLES } from '../../data/raidHeroes.js'
 import { lootSummary } from '../../utils/raidArms.js'
 import { weaponById, withEul } from '../../data/raidWeapons.js'
 import { stageFx } from '../../raid/raidStage.js'
-import { HeroArt, WeaponArt, shotOf, bossArtUrl, Ico } from '../../raid/raidArt.jsx'
+import { HeroArt, WeaponArt, RoomArt, shotOf, bossArtUrl, Ico } from '../../raid/raidArt.jsx'
 import { useRaidMusic } from '../../raid/useRaidMusic.js'
 import RaidTutorial from './RaidTutorial.jsx'
 import { VsBar, GroupHead } from './RaidVs.jsx'
@@ -865,6 +865,7 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack,
               <div className={`relative my-2 grid w-full flex-1 place-items-center ${loot ? 'min-h-[9.5rem]' : 'min-h-[12rem]'}`}>
                 {/* 등장 장면이 화면을 덮는 동안에는 3D를 그쪽에서 그린다 */}
                 {three && phase !== 'intro' && <Boss3D api={three} boss={boss} state={bossState === 'hit' ? 'idle' : bossState} frac={frac} say={say} mood={mood} moodColor={view?.move.color || null} />}
+                {!three && <RoomArt />}
                 {!three && <div className={`raid-aura ${frac <= 0.3 ? 'raid-aura-rage' : ''}`} />}
                 {!view && <Bubble text={clear && st ? bossLine(st, boss.index) : say} />}
                 {/* 보스의 큰 기술 — 게이지로 점수가 날아온다 */}

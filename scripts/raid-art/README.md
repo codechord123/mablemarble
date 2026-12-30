@@ -5,13 +5,13 @@
 | 파일 | 하는 일 |
 | --- | --- |
 | `studio.html` · `studio.js` | 3D 캐릭터·보스·무기를 한 장씩 찍는 화면(`window.shoot`, `shootHero`, `shootBoss`, `shootPart`, `shootTrident`, `shootSpear`) |
-| `stage.html` | 전투 장면(던전·보스)을 따로 띄워 보는 화면 — `?art=lich_king&tier=3&enter=rise` |
-| `render.cjs` | 개발 서버를 띄운 채로 캐릭터(`hero-*`, `face-*`)와 보스(`boss-*`) 그림을 모두 찍는다 |
+| `stage.html` | 전투 장면(던전·보스)을 따로 띄워 보는 화면 — `?art=lich_king&tier=3&enter=rise` · 던전만: `?empty=1` |
+| `render.cjs` | 개발 서버를 띄운 채로 캐릭터(`hero-*`, `face-*`)와 보스(`boss-*`) 그림을 모두 찍는다. `room`을 붙이면 던전 배경 한 장(`room.webp`)을 찍는다 |
 | `icons.py` | 무기(`arm-*`)·날아가는 공격(`shot-*`, `bolt-*`)·화면 아이콘(`ico-*`)을 만든다 |
 
 ```bash
 npx vite --port 5185                      # 개발 서버
-node scripts/raid-art/render.cjs all      # playwright, sharp가 있어야 한다 (heroes | bosses | all)
+node scripts/raid-art/render.cjs all      # playwright, sharp가 있어야 한다 (heroes | bosses | all | room)
 python3 scripts/raid-art/icons.py <Quaternius 아이콘 폴더> <3D로 찍은 무기 폴더> src/assets/raid/art   # Pillow, numpy
 ```
 

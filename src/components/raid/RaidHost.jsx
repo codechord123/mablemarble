@@ -16,7 +16,7 @@ import { canMakeMore, makeMore } from '../../utils/moreQuestions.js'
 import { createRaid, loadRaidKey, updateRaid, subscribeRaid, subscribePlayers, kickPlayer, readSaved, saveRoom, closeRaid, closeLeftRaid, HOST_KEY, LAST_KEY } from '../../raid/raidStore.js'
 import { heroOf } from '../../data/raidHeroes.js'
 import { flyEmoji, popText, spark, flashScreen } from '../../raid/raidFx.js'
-import { HeroArt, shotOf, bossArtUrl, Ico } from '../../raid/raidArt.jsx'
+import { HeroArt, RoomArt, shotOf, bossArtUrl, Ico } from '../../raid/raidArt.jsx'
 import { raidSfx, playRaidMusic, stopRaidMusic, fightTrack, preloadRaidAudio, RAID_TRACKS } from '../../raid/raidAudio.js'
 import { useRemaining, HpBar, Boss, Bubble, BossIntro, BossDots, RaidLobby, RaidEnd } from './raidUi.jsx'
 import RaidHostRush from './RaidHostRush.jsx'
@@ -630,6 +630,7 @@ function Live({ code, questions, bosses, onClose, onBack }) {
               <div className="relative my-2 grid w-full flex-1 place-items-center">
                 {/* 등장 장면이 화면을 덮는 동안에는 3D를 그쪽에서 그린다 */}
                 {three && !intro && <Boss3D api={three} boss={boss} state={bossState === 'hit' ? 'idle' : bossState} frac={boss.maxHp ? hpShown / boss.maxHp : 1} say={say} />}
+                {!three && <RoomArt />}
                 {!three && <div className={`raid-aura ${bossRaging(boss) ? 'raid-aura-rage' : ''}`} />}
                 <Bubble text={say} />
                 <div ref={bossEl} className="relative">

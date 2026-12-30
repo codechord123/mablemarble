@@ -4,14 +4,14 @@
 <body style="margin:0;background:#0d0920">
 <div id="host" style="position:fixed;inset:0"></div>
 <script type="module">
-  // 개발 서버에서만 여는 쪽 — 3D 무대만 띄워 본다. 예: stage.html?art=bone_king&tier=3
+  // 개발 서버에서만 여는 쪽 — 3D 무대만 띄워 본다. 예: stage.html?art=bone_king&tier=3 · 던전만: stage.html?empty=1
   import * as three from '/src/raid/boss3d.js'
   const q = new URLSearchParams(location.search)
   three.init({ lite: q.get('lite') === '1' })
   three.attach(document.getElementById('host'), { wide: +(q.get('wide') || 1) })
   window.three = three
   window.show = (art, tier, enter = 'pop', frac = 1) => three.setBoss(`${art}:${Date.now()}`, { boss: { art, tier }, enter, frac })
-  await window.show(q.get('art') || 'bone_knight', +(q.get('tier') || 2), q.get('enter') || 'pop')
+  if (q.get('empty') !== '1') await window.show(q.get('art') || 'bone_knight', +(q.get('tier') || 2), q.get('enter') || 'pop')
   window.ready = true
 </script>
 </body>

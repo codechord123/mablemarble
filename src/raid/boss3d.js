@@ -66,6 +66,8 @@ export function onBoss(fn) {
 }
 export const hasBoss = (key) => !!ctx?.boss && ctx.boss.key === key
 const bossChanged = () => bossSubs.forEach((fn) => fn())
+// 던전(배경)이 무대에 섰는가. 던전 모델도 처음 한 번 내려받는다 — 서기 전까지 화면(Boss3D.jsx)은 미리 뽑아 둔 던전 그림을 캔버스 뒤에 깔아 둔다.
+export const hasRoom = () => !!ctx?.room
 
 const HIDE = new Object3D()
 HIDE.scale.setScalar(0)
@@ -148,7 +150,7 @@ const sealTex = () =>
 
 function build(lite) {
   const renderer = new WebGLRenderer({ antialias: !lite, alpha: true, powerPreference: 'high-performance' })
-  renderer.setClearColor(DARK, 1)
+  renderer.setClearColor(DARK, 0) // 던전이 서기 전에는 빈 곳이 비쳐 보인다 — 뒤에 깔아 둔 던전 그림이 보인다(buildRoom에서 막는다)
   renderer.toneMapping = ACESFilmicToneMapping
   renderer.toneMappingExposure = 1.2
   renderer.shadowMap.enabled = !lite
@@ -183,6 +185,7 @@ function build(lite) {
     const flame = new Sprite(new SpriteMaterial({ map: glow, color: 0xffb35a, blending: AdditiveBlending, depthWrite: false, transparent: true }))
     flame.position.set(side * 6.63, 5.05, -3.8)
     flame.scale.setScalar(1.5)
+    flame.visible = false // 횃불대(던전 모델)가 서면 켠다 — 그 전에는 불꽃만 허공에 떠 보인다
     scene.add(light, flame)
     return { light, flame, w: rand(0, 9) }
   })
@@ -239,9 +242,36 @@ function build(lite) {
     hosts: [], host: null, ro: null, raf: 0, last: 0, t: 0, shake: 0, camDist: 13, camY: 2.2, wantDist: 13, wantY: 2.2,
     accent: new Color(0xa882ff), rage: false, rageMix: 0, room: null, mood: null, moodCol: new Color(0xffffff), castMix: 0, grogMix: 0, starAt: 0,
     lite, quality: lite ? 1 : 0, slowN: 0, warm: 0, frames: 0, ms: 16, waveCol: null,
+    roomJob: null, roomTry: 0, roomBad: false,
   }
-  loadModel('arena').then((gltf) => buildRoom(made, gltf)).catch(() => {})
+  wantRoom(made)
   return made
+}
+
+// 던전 모델 받기 — 가장 큰 파일이라 교실 와이파이가 잠깐 끊기면 이것만 못 받는 일이 있다.
+// 못 받으면 조금씩 더 기다렸다가 다시 받는다. 그래도 안 되면 다음 보스가 설 때마다 한 번씩 더 해 본다(setBoss).
+const ROOM_WAIT = [1500, 4000, 8000, 15000, 30000]
+function wantRoom(c) {
+  if (c.room || c.roomJob || c.roomBad) return
+  c.roomJob = loadModel('arena')
+    .then(
+      (gltf) => {
+        try {
+          buildRoom(c, gltf)
+          c.renderer.setClearColor(DARK, 1) // 던전이 섰다 — 이제 빈 곳이 비치지 않는다
+          for (const f of c.torches) f.flame.visible = true
+        } catch {
+          c.roomBad = true // 받은 모델로 못 세웠다 — 다시 받아도 같으니 그만둔다(던전 그림이 계속 비친다)
+        }
+      },
+      () => {
+        const wait = ROOM_WAIT[c.roomTry++]
+        if (wait) setTimeout(() => wantRoom(c), wait)
+      },
+    )
+    .finally(() => {
+      c.roomJob = null
+    })
 }
 
 // 던전 — 돌바닥, 뒷벽과 쇠창살 문, 기둥, 횃불, 깃발, 보물
@@ -396,6 +426,7 @@ function breakPlan(actor) {
 export async function setBoss(key, { boss, enter = 'pop', frac = 1 }) {
   if (!init()) return
   if (ctx.wantKey === key) return
+  if (!ctx.room && ctx.roomTry >= ROOM_WAIT.length) wantRoom(ctx) // 던전을 끝내 못 받았으면 새 보스가 설 때 한 번 더
   ctx.wantKey = key
   const look = bossLook(boss)
   let actor
