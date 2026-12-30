@@ -63,7 +63,8 @@ describe('여러 단원 섞기 (총정리)', () => {
     await useQuestionStore.getState().selectSet(id)
     expect(useQuestionStore.getState().selectedSetId).toBe(id)
     expect(store['boomarble_question_set']).toBe(id)
-    expect(useQuestionStore.getState().activeQuestions.length).toBe(114 + 115)
+    const count = (setId) => BUNDLED_SETS.find((x) => x.id === setId).questions.length
+    expect(useQuestionStore.getState().activeQuestions.length).toBe(count('bundled:cuboid-5-2-ch5') + count('bundled:decimal-multiply-5-2-ch4'))
     useGameStore.getState().initGame([{ name: 'A' }, { name: 'B' }])
     persistSnapshot(useGameStore.getState())
     await useQuestionStore.getState().selectSet('bundled:korean-dialect-ch3')

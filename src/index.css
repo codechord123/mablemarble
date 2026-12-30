@@ -919,6 +919,8 @@ body {
 .ws-key-short { display: grid; grid-template-columns: repeat(5, 1fr); gap: 2mm 6mm; font-size: 10pt; }
 @media print {
   .print-root.ws-print { padding: 0 !important; }
+  /* 파란색으로 칠한 면 — 흑백으로 뽑아도 노란 면과 구별되게 종이에서는 조금 진하게 */
+  .geo-b { fill: #93c5fd; }
 }
 
 /* ─── 반 전체 보스전 ─── */

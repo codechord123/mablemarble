@@ -747,13 +747,13 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
               {fighting && open && q && !resting && (
                 <>
                   <div ref={cardEl} className="mt-3 rk-paper p-4 lg:mt-0 lg:p-5" data-testid="raid-question" data-qid={q.id} data-again={readAgain ? 1 : 0}>
-                    <div className={q.figure ? 'items-center gap-4 sm:grid sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]' : ''}>
+                    <div className={q.figure ? 'items-center gap-4 sm:grid sm:grid-cols-2' : ''}>
                       {q.figure && (
                         <div className="mb-2 grid place-items-center sm:mb-0">
-                          <ShapeDiagram figure={q.figure} className="w-full max-w-[220px] sm:max-w-[300px] [&>svg]:h-auto [&>svg]:w-full" />
+                          <ShapeDiagram figure={q.figure} className="w-full max-w-[220px] sm:max-w-[280px] [&>svg]:h-auto [&>svg]:w-full" />
                         </div>
                       )}
-                      <div className="text-xl font-extrabold leading-snug break-keep sm:text-2xl">
+                      <div className={`text-xl font-extrabold leading-snug break-keep ${q.figure ? '' : 'sm:text-2xl'}`}>
                         {cur.retry && <span className="mr-1.5 inline-block whitespace-nowrap rounded-full bg-violet-100 px-2 py-0.5 align-middle text-xs font-black leading-normal text-violet-700" data-testid="raid-retry">🔁 아까 틀린 문제 <Ico name="coin" />+1</span>}
                         {(q.difficulty || 1) >= 3 && <span className="mr-1.5 inline-block whitespace-nowrap rounded-full bg-rose-100 px-2 py-0.5 align-middle text-xs font-black leading-normal text-rose-600">어려운 문제 <Ico name="sword" />×2</span>}
                         <MathText>{q.question}</MathText>

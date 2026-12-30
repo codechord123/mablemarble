@@ -311,8 +311,10 @@ const TONES = {
 //   dims:[{a:[x,y], b:[x,y], t:'12 cm', away:[x,y], far}] — 변이 아닌 선분(대각선·접기 전 변 등)의 길이. away 반대쪽에 표시,
 //     far(px)를 주면 그만큼 바깥으로 빼서 점선 보조선으로 잇는다
 //   arcs:[{at:[x,y], from:[x,y], to:[x,y], t:'?'}] — 도형의 꼭짓점 각이 아닌 각(접은 뒤 생긴 각 등)
+// 일부러 잘못 그린 겨냥도: solid:[[[x,y],[x,y]]]는 실선으로 더 긋는 선(보이지 않는 모서리를 실선으로 그린 그림),
+//   dashed:[[[x,y],[x,y]]]는 이미 그린 변을 점선으로 바꿔 긋는 선(보이는 모서리를 점선으로 그린 그림)
 const ANGLE = '#7c3aed'
-function Geo({ polys = [], axis, center, centerLabel = 'ㅇ', segs = [], grid, points = [], dims = [], arcs = [], net = false }) {
+function Geo({ polys = [], axis, center, centerLabel = 'ㅇ', segs = [], grid, points = [], dims = [], arcs = [], net = false, solid = [], dashed = [] }) {
   const all = []
   if (grid) all.push([0, 0], [grid[0], grid[1]])
   polys.forEach((p) => all.push(...p.pts))
@@ -320,6 +322,7 @@ function Geo({ polys = [], axis, center, centerLabel = 'ㅇ', segs = [], grid, p
   if (axis) all.push(...axis)
   if (center) all.push(center)
   segs.forEach((sg) => all.push(...sg))
+  solid.forEach((sg) => all.push(...sg))
   dims.forEach((d) => all.push(d.a, d.b))
   const xs = all.map((q) => q[0]), ys = all.map((q) => q[1])
   const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys)
@@ -415,7 +418,7 @@ function Geo({ polys = [], axis, center, centerLabel = 'ㅇ', segs = [], grid, p
     const cx = pts.reduce((s2, q) => s2 + q[0], 0) / n
     const cy = pts.reduce((s2, q) => s2 + q[1], 0) / n
     out.push(
-      <polygon key={'p' + pi} points={pts.map((q) => q.join(',')).join(' ')} fill={t.fill} stroke={t.stroke} strokeWidth="2.2" strokeLinejoin="round" />,
+      <polygon key={'p' + pi} className={t === TONES.b ? 'geo-b' : undefined} points={pts.map((q) => q.join(',')).join(' ')} fill={t.fill} stroke={t.stroke} strokeWidth="2.2" strokeLinejoin="round" />,
     )
     ;(poly.labels || []).forEach((lb, i) => {
       if (!lb) return
@@ -475,6 +478,16 @@ function Geo({ polys = [], axis, center, centerLabel = 'ㅇ', segs = [], grid, p
     const [a, b] = sg.map(P)
     out.push(<line key={'s' + i} x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} stroke="#475569" strokeWidth="1.4" strokeDasharray="4 3" />)
   })
+  solid.forEach((sg, i) => {
+    const [a, b] = sg.map(P)
+    out.push(<line key={'so' + i} x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} stroke={STROKE} strokeWidth="2.2" strokeLinecap="round" />)
+  })
+  dashed.forEach((sg, i) => {
+    const [a, b] = sg.map(P)
+    const pos = { x1: a[0], y1: a[1], x2: b[0], y2: b[1] }
+    out.push(<line key={'dw' + i} {...pos} stroke="#fff" strokeWidth="3.4" />)
+    out.push(<line key={'dd' + i} {...pos} stroke={STROKE} strokeWidth="1.6" strokeDasharray="4 3" />)
+  })
   if (axis) {
     const [a, b] = axis.map(P)
     const [ux, uy] = unit(b[0] - a[0], b[1] - a[1])
@@ -522,7 +535,7 @@ export default function ShapeDiagram({ figure, className = '' }) {
     case 'grid': body = <Grid gw={figure.gw} gh={figure.gh} poly={figure.poly} unit={unit} />; break
     case 'fracArea': body = <FracArea an={figure.an} ad={figure.ad} bn={figure.bn} bd={figure.bd} unit={figure.unit} />; break
     case 'array': body = <DotArray rows={figure.rows} cols={figure.cols} group={figure.group} />; break
-    case 'geo': body = <Geo polys={figure.polys} axis={figure.axis} center={figure.center} centerLabel={figure.centerLabel} segs={figure.segs} grid={figure.grid} points={figure.points} dims={figure.dims} arcs={figure.arcs} net={figure.net} />; break
+    case 'geo': body = <Geo polys={figure.polys} axis={figure.axis} center={figure.center} centerLabel={figure.centerLabel} segs={figure.segs} grid={figure.grid} points={figure.points} dims={figure.dims} arcs={figure.arcs} net={figure.net} solid={figure.solid} dashed={figure.dashed} />; break
     default: return null
   }
   return (

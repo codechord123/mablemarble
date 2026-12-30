@@ -33,7 +33,8 @@ function foldFromFigure(fig) {
   if (normals.some((v) => !v) || new Set(normals).size !== 6) return null
   return Object.fromEntries(names.map((k) => [k, state[k][0]]))
 }
-const isNet = (q) => q.figure?.points?.length === 6 && q.figure.points.every((p) => /^[㉮-㉳]$/.test(p.label))
+// 정사각형 칸으로 된 전개도만 본다(직사각형 면으로 된 전개도는 cuboidFigures.test.js에서 접어 본다)
+const isNet = (q) => q.figure?.points?.length === 6 && q.figure.points.every((p) => /^[㉮-㉳]$/.test(p.label)) && q.figure.polys.every((p) => { const xs = p.pts.map((v) => v[0]), ys = p.pts.map((v) => v[1]); return Math.max(...xs) - Math.min(...xs) === Math.max(...ys) - Math.min(...ys) })
 
 describe('부르마블 · 5-2 5단원 직육면체', () => {
   it('세트가 내장돼 있고 문제 번호가 다른 세트와 겹치지 않는다', () => {

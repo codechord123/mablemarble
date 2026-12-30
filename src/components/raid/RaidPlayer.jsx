@@ -427,13 +427,13 @@ function Playing({ code, pid, self, onLeave, onKicked, onClosed }) {
 
            <div ref={answerEl} className="lg:flex lg:min-h-0 lg:flex-col lg:overflow-y-auto lg:pr-1">
             <div className="mt-3 rk-paper p-4 lg:mt-0 lg:p-5">
-              <div className={q.figure ? 'items-center gap-4 sm:grid sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]' : ''}>
+              <div className={q.figure ? 'items-center gap-4 sm:grid sm:grid-cols-2' : ''}>
                 {q.figure && (
                   <div className="mb-2 grid place-items-center sm:mb-0">
-                    <ShapeDiagram figure={q.figure} className="w-full max-w-[220px] sm:max-w-[300px] [&>svg]:h-auto [&>svg]:w-full" />
+                    <ShapeDiagram figure={q.figure} className="w-full max-w-[220px] sm:max-w-[280px] [&>svg]:h-auto [&>svg]:w-full" />
                   </div>
                 )}
-                <div className="text-xl font-extrabold leading-snug break-keep sm:text-2xl">
+                <div className={`text-xl font-extrabold leading-snug break-keep ${q.figure ? '' : 'sm:text-2xl'}`}>
                   <MathText>{q.question}</MathText>
                 </div>
               </div>
