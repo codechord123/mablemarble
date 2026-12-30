@@ -15,8 +15,23 @@ import joseonSocietyQuestions from './joseonSocietyQuestions.json'
 import joseonLateQuestions from './joseonLateQuestions.json'
 import joseonLatePlusQuestions from './joseonLatePlusQuestions.json'
 import heatQuestions from './heatQuestions.json'
+import colonialRuleQuestions from './colonialRuleQuestions.json'
+import liberationWarQuestions from './liberationWarQuestions.json'
 
 export const BUNDLED_SETS = [
+  // 사회 3단원 — 단원평가를 바탕으로 만든 문제. 주제 둘을 따로 두어서 하나만 하거나 섞어서 할 수 있다
+  {
+    id: 'bundled:colonial-rule-5-2-ch3-1',
+    name: '✊ 사회 5-2 · 3단원 (1) 식민 통치와 저항',
+    subject: '사회',
+    questions: colonialRuleQuestions,
+  },
+  {
+    id: 'bundled:liberation-war-5-2-ch3-2',
+    name: '🕊️ 사회 5-2 · 3단원 (2) 8·15 광복과 6·25 전쟁',
+    subject: '사회',
+    questions: liberationWarQuestions,
+  },
   // 과학 — 교과서·단원평가를 바탕으로 만든 문제
   {
     id: 'bundled:heat-5-2-ch3',

@@ -3,7 +3,9 @@ import { BUNDLED_SETS } from '../src/data/bundledSets.js'
 import { isCorrect } from '../src/utils/questionPicker.js'
 
 // 사회 5-2 2단원 — 역사 골든벨 문제를 부르마블 형식으로 옮긴 세트
-const SOCIETY = BUNDLED_SETS.filter((s) => s.subject === '사회')
+const SOCIETY = ['bundled:joseon-society-5-2-ch2-1', 'bundled:joseon-late-5-2-ch2-2', 'bundled:joseon-late-plus-5-2-ch2-2'].map((id) =>
+  BUNDLED_SETS.find((s) => s.id === id),
+)
 
 describe('부르마블 · 사회 5-2 2단원 (골든벨에서 옮긴 문제)', () => {
   it('세 세트가 있고 문제 수가 골든벨과 같다', () => {

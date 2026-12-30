@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { BUNDLED_SETS, DEFAULT_BUNDLED_ID, SEMESTER_MIX_IDS, inferBundledSetId } from '../src/data/bundledSets.js'
+import { BUNDLED_SETS, SEMESTER_MIX_IDS, inferBundledSetId } from '../src/data/bundledSets.js'
 import { isCorrect } from '../src/utils/questionPicker.js'
 import { unitOfQuestion } from '../src/data/units.js'
 import { detectInputMode } from '../src/components/ui/FractionInput.jsx'
@@ -19,9 +19,7 @@ const CATEGORIES = [
 ]
 
 describe('부르마블 · 과학 5-2 3단원 열과 우리 생활', () => {
-  it('세트가 맨 앞에 내장돼 있고, 수학 총정리 묶음에는 끼지 않는다', () => {
-    expect(BUNDLED_SETS[0].id).toBe(HEAT_ID)
-    expect(DEFAULT_BUNDLED_ID).toBe(HEAT_ID)
+  it('세트가 내장돼 있고, 수학 총정리 묶음에는 끼지 않는다', () => {
     expect(HEAT.subject).toBe('과학')
     expect(SEMESTER_MIX_IDS).not.toContain(HEAT_ID)
     expect(HEAT.questions.length).toBe(189)
