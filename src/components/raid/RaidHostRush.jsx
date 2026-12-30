@@ -10,8 +10,8 @@ import { stageFx } from '../../raid/raidStage.js'
 import { HeroArt, WeaponArt, shotOf, bossArtUrl, Ico } from '../../raid/raidArt.jsx'
 import { useRaidMusic } from '../../raid/useRaidMusic.js'
 import RaidTutorial from './RaidTutorial.jsx'
-import { VsBar } from './RaidVs.jsx'
-import { TEAMS, splitTeams, teamScores, vsResult, pickedTeams, pickCounts, emptyTeam } from '../../utils/raidVs.js'
+import { VsBar, GroupHead } from './RaidVs.jsx'
+import { TEAMS, splitTeams, teamScores, vsResult, pickedTeams, pickCounts, emptyTeam, vsSize, teamsOf, vsRanks } from '../../utils/raidVs.js'
 import { HpBar, Boss, Bubble, BossIntro, RaidLobby, RaidEnd, HeroTile, Medal, bossNo, Life, MoveBanner, useMoveClock, moveView } from './raidUi.jsx'
 import Boss3D, { useBoss3d } from './Boss3D.jsx'
 import Toggle3D from './Toggle3D.jsx'
@@ -25,6 +25,7 @@ import Toggle3D from './Toggle3D.jsx'
 const INTRO_MS = 3800 // 보스 등장 장면
 const NEXT_MS = 20000 // 보스를 쓰러뜨린 뒤 다음 보스가 저절로 나오기까지 — 그동안 학생 기기에 무기 상점이 열린다(전투 시간에는 넣지 않는다)
 const VS_KEY = 'boomarble_raid_vs'
+const VS_N_KEY = 'boomarble_raid_vs_n' // 팀 수(2 = 블루팀·레드팀, 3~6 = 모둠) — 이 기기가 기억한다
 const TICK_MS = 10000 // 학생 기기에 보스 체력·남은 시간을 알리는 간격(방 문서를 한 번 고치면 학생 수만큼 읽기가 든다)
 const SYNC_MS = 20000 // 체력이 그대로여도 이만큼마다 한 번은 남은 시간을 맞춰 준다
 const LATE_GRACE = 2500 // 시간이 끝난 뒤에도 이만큼은 기록을 더 받는다 — 마지막 순간에 맞힌 답이 빠지지 않게
@@ -94,6 +95,25 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack,
       return !v
     })
   const vsWant = vsOn && !solo // 혼자 연습에는 팀이 없다
+  // 팀 수 — TV 대기실에서 고른다(2 = 블루팀·레드팀, 3~6 = 모둠). 친구 방은 늘 두 팀
+  const [vsN, setVsN] = useState(() => {
+    try {
+      return vsSize(Number(localStorage.getItem(VS_N_KEY)))
+    } catch {
+      return 2
+    }
+  })
+  const pickVsN = (k) => {
+    const n = vsSize(k)
+    setVsN(n)
+    try {
+      localStorage.setItem(VS_N_KEY, String(n))
+    } catch {
+      /* 기억하지 못해도 이번 판에는 쓴다 */
+    }
+    if (!vsOn) toggleVs() // 팀 수를 누르면 대결도 켠다
+  }
+  const sizeWant = headless ? 2 : vsN
   const writing = useRef(false)
   const lastTick = useRef(0)
   const sentHp = useRef(null)
@@ -150,10 +170,13 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack,
   const vs = raid?.vs?.on ? raid.vs : null
   const asTeamList = (players) => players.map((p) => ({ id: p.id, role: roleOf(heroOf(p)).id, joinedAt: p.joinedAt || 0 }))
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const teams = useMemo(() => (vs ? splitTeams(asTeamList(list), vs.t || {}, (raid?.createdAt || 0) % 2) : null), [vs, list, raid?.createdAt])
+  const size = vs ? vsSize(vs.n) : sizeWant // 시작한 뒤에는 방 문서에 적힌 팀 수(n의 길이)를 따른다
+  const sizeRef = useRef(size)
+  sizeRef.current = size
+  const teams = useMemo(() => (vs ? splitTeams(asTeamList(list), vs.t || {}, (raid?.createdAt || 0) % size, size) : null), [vs, list, raid?.createdAt, size])
   const teamsRef = useRef(teams)
   teamsRef.current = teams
-  const vsNow = teams ? teamScores(list, teams) : null
+  const vsNow = teams ? teamScores(list, teams, size) : null
   const sentTeams = useRef('')
   useEffect(() => {
     if (!vs || !teams || phase === 'lobby' || phase === 'end') return
@@ -168,7 +191,7 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack,
   }, [teams, phase])
   // 대기실 — 팀 대결을 켜 두면 학생이 자기 기기에서 팀을 고른다. 켜졌는지와 팀마다 몇 명이 골랐는지를 방 문서(vsPick)에 적는다
   // (학생 기기는 방 문서만 본다). 켜고 끌 때는 바로, 고른 사람 수는 2초에 한 번까지만 쓴다.
-  const pickKey = phase === 'lobby' && vsWant ? pickCounts(list).join(',') : null
+  const pickKey = phase === 'lobby' && vsWant ? pickCounts(list, sizeWant).join(',') : null
   const pickHave = raid?.vsPick ? (raid.vsPick.n || []).join(',') : null
   const pickSent = useRef(0)
   // '○○팀에 아무도 없어요' 안내는 누가 팀을 바꾸거나 대결을 끄면 바로 지운다(다시 눌러 보기 전에도)
@@ -184,7 +207,8 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack,
       pickSent.current = Date.now()
       updateRaid(code, { vsPick: pickKey == null ? null : { n: pickKey.split(',').map(Number) } }).catch(() => {})
     }
-    if ((pickKey == null) !== (pickHave == null)) {
+    // 켜고 끌 때와 팀 수를 바꿀 때는 기다리지 않는다
+    if ((pickKey == null) !== (pickHave == null) || pickKey.split(',').length !== pickHave.split(',').length) {
       send()
       return undefined
     }
@@ -195,13 +219,14 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack,
   // 방 문서에 함께 적는 팀 점수 — 따로 쓰지 않고, 어차피 쓰는 때(10초마다 · 보스가 끝날 때)에 얹는다
   const vsData = (players) => {
     if (!raidRef.current?.vs?.on || !teamsRef.current) return {}
-    const sc = teamScores(players, teamsRef.current)
+    const sc = teamScores(players, teamsRef.current, sizeRef.current)
     return { 'vs.s': sc.s, 'vs.n': sc.n }
   }
   // 학생이 대기실에서 고른 팀은 그대로, 안 고른 친구는 사람이 적은 팀으로(역할도 고르게)
   const startVs = (players, createdAt) => {
-    const t = splitTeams(asTeamList(players), pickedTeams(players), (createdAt || 0) % 2)
-    return { on: true, t, s: [0, 0], n: teamScores(players, t).n }
+    const k = sizeWant
+    const t = splitTeams(asTeamList(players), pickedTeams(players, k), (createdAt || 0) % k, k)
+    return { on: true, t, s: Array(k).fill(0), n: teamScores(players, t, k).n }
   }
   // 다음 보스 — 체력은 지금 들어와 있는 학생 수와 우리 반의 속도에 맞춘다. 남은 시간이 거의 없으면 null
   const upcoming = (r) => nextRushBoss({ bosses, log: r?.bossLog || [], total, players: listRef.current.length, pool: questions })
@@ -215,12 +240,13 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack,
       // 공격대 생명 — 첫 보스는 가득, 보스를 쓰러뜨리고 넘어오면 1칸 찬다
       const won = (r.bossLog || []).slice(-1)[0]?.defeated
       const nextLife = r.phase === 'lobby' ? LIFE_MAX : Math.min(LIFE_MAX, (r.life ?? LIFE_MAX) + (won ? 1 : 0))
-      // 두 공격대 대결 — 첫 보스 때 팀을 정한다. 모두 한 팀을 골랐으면 시작하지 않는다(겨룰 상대가 없다)
+      // 팀 대결 · 모둠 대항전 — 첫 보스 때 팀을 정한다. 아무도 없는 팀이 있으면 시작하지 않는다(겨룰 상대가 없다)
       const vsNew = r.phase === 'lobby' && vsWant && listRef.current.length >= 2 ? startVs(listRef.current, r.createdAt) : null
       const none = emptyTeam(vsNew?.n)
       if (none != null) {
         vsErr.current = true
-        throw new Error(`${TEAMS[none].name}에 아무도 없어요. 한 명은 ${TEAMS[none].name}을 골라야 팀 대결을 할 수 있어요.`)
+        const who = teamsOf(vsNew.n)[none].name
+        throw new Error(vsNew.n.length > 2 ? `${who}에 아무도 없어요. 한 명은 ${who}을 고르거나, 모둠 수를 줄여 주세요.` : `${who}에 아무도 없어요. 한 명은 ${who}을 골라야 팀 대결을 할 수 있어요.`)
       }
       lifeRef.current = nextLife
       await updateRaid(code, {
@@ -640,7 +666,7 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack,
     await updateRaid(code, {
       phase: 'end',
       ranking,
-      result: { ...rushGrade(log), defeated: log.filter((b) => b.defeated).length, total: log.length, players: players.length, accuracy, right, tried, damage: players.reduce((n, p) => n + (p.d || 0), 0), ...(tm ? { vs: vsResult(players, tm) } : {}) },
+      result: { ...rushGrade(log), defeated: log.filter((b) => b.defeated).length, total: log.length, players: players.length, accuracy, right, tried, damage: players.reduce((n, p) => n + (p.d || 0), 0), ...(tm ? { vs: vsResult(players, tm, sizeRef.current) } : {}) },
       ...vsData(players),
     })
     if (!headless) saveRoom(HOST_KEY, null)
@@ -743,6 +769,12 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack,
   const cols = list.length > 30 ? 'grid-cols-7' : list.length > 20 ? 'grid-cols-6' : 'grid-cols-5'
   const waiting = fighting && left <= 0
   const halfCols = list.length > 30 ? 'grid-cols-4' : 'grid-cols-3' // 두 공격대 대결 — 팀마다 반씩
+  // 모둠 대항전(3~6모둠) — 모둠마다 한 칸. 한 모둠이 6명을 넘으면 칸 안에서 두 줄로 세운다(세로로 너무 길어지지 않게)
+  const groups = vs && teams && size > 2 ? teamsOf(size).map((tm) => ({ tm, mem: list.filter((p) => teams[p.id] === tm.id) })) : null
+  const groupMost = groups ? Math.max(...groups.map((g) => g.mem.length)) : 0
+  const groupTwo = groupMost > 6
+  const groupRanks = groups && vsNow ? vsRanks(vsNow.s) : null
+  const smallTile = list.length > 30 || (!!groups && (groupMost > 5 || size > 5))
   // 공격대의 한 칸
   const tile = (p) => {
     const d = p.bd?.[String(boss.index)] || 0
@@ -750,7 +782,7 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack,
       <HeroTile
         key={p.id}
         p={p}
-        small={list.length > 30}
+        small={smallTile}
         dim={d === 0}
         role
         call={view?.phase === 'cast' && roleOf(heroOf(p)).id === view.move.role}
@@ -794,6 +826,8 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack,
             tutorial={() => setTutorial(true)}
             vs={vsOn}
             onVs={toggleVs}
+            vsSize={sizeWant}
+            onVsSize={pickVsN}
             code={code}
             list={list}
             bosses={bosses}
@@ -878,8 +912,17 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack,
                 <span className="rk-display text-xl text-amber-200 sm:text-3xl"><Ico name="sword" /> 우리 반 공격대</span>
                 <span className="text-sm font-bold text-white/50 sm:text-base">{view?.phase === 'cast' ? <b style={{ color: view.move.color }}>{ROLES[view.move.role].name} 역할이 빛나요 — 다 같이 도와요!</b> : view?.phase === 'grog' ? <b className="text-amber-200">지금이다! 스킬을 쏟아부어요!</b> : '맞힐 때마다 공격! · 에너지를 모아 스킬!'}</span>
               </div>
-              {vs && vsNow && <VsBar big s={vsNow.s} n={vsNow.n} className="mt-1.5" />}
-              {vs && teams ? (
+              {vs && vsNow && !groups && <VsBar big s={vsNow.s} n={vsNow.n} className="mt-1.5" />}
+              {groups ? (
+                <div className="mt-1.5 grid gap-1.5" style={{ gridTemplateColumns: `repeat(${size}, minmax(0, 1fr))`, ...(view?.phase === 'cast' ? { '--mc': view.move.color } : {}) }} data-testid="raid-groups" data-size={size} data-lead={vsNow.lead}>
+                  {groups.map(({ tm, mem }) => (
+                    <div key={tm.id} className="min-w-0 rounded-2xl border-2 p-1" style={{ borderColor: `${tm.color}aa`, background: `${tm.deep}40` }} data-testid="raid-team-box" data-team={tm.id}>
+                      <GroupHead tm={tm} s={vsNow.s[tm.id]} n={vsNow.n[tm.id]} rank={groupRanks[tm.id]} lead={vsNow.lead === tm.id} small={size > 4} />
+                      <div className={`grid gap-1 ${groupTwo ? 'grid-cols-2' : 'grid-cols-1'}`}>{mem.map(tile)}</div>
+                    </div>
+                  ))}
+                </div>
+              ) : vs && teams ? (
                 <div className="mt-1.5 grid grid-cols-2 gap-2" style={view?.phase === 'cast' ? { '--mc': view.move.color } : undefined}>
                   {TEAMS.map((tm) => (
                     <div key={tm.id} className="rounded-2xl border-2 p-1.5" style={{ borderColor: `${tm.color}aa`, background: `${tm.deep}40` }} data-testid="raid-team-box" data-team={tm.id}>

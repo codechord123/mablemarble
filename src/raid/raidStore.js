@@ -16,6 +16,7 @@ import { signInAnonymously } from 'firebase/auth'
 import { doc, setDoc, getDoc, updateDoc, deleteDoc, onSnapshot, collection, writeBatch, getDocs, arrayUnion } from 'firebase/firestore'
 import { authOf, dbOf } from '../account/firebase.js'
 import { isSolo, newRoomDoc, soloUpdate, soloSave, soloSubscribe, soloSubscribePlayers, closeSolo } from './raidLocal.js'
+import { VS_MAX } from '../utils/raidVs.js'
 
 const SLOT = 'raid'
 const db = () => dbOf(SLOT)
@@ -202,8 +203,8 @@ export async function joinRaid(code, id, { name, avatar, hero = null, wp }) {
   }
   // 다시 들어왔으면 하던 기록 그대로(맞힌 수·준 피해·어디까지 풀었는지)
   const stats = was ? { s: was.s || 0, d: was.d || 0, k: was.k || 0, b: was.b || 0, t: was.t || 0, w: was.w || 0, bd: was.bd || {}, e: was.e || 0, u: was.u || 0, fx: was.fx || null, x: was.x || {}, pt: was.pt || 0, rq: was.rq || [], rt: was.rt || 0, own: was.own || [], wp: (wp === undefined ? was.wp : wp) || null, mh: was.mh || 0, mk: was.mk || 0, gd: was.gd || 0, wu: was.wu || 0, lt: was.lt || {}, gh: was.gh || '', gl: was.gl || 0, gz: was.gz || 0 } : null
-  // tp: 대기실에서 고른 팀(팀 대결) — 새로고침해도 고른 그대로
-  return { raid: r.data(), me: { name, avatar, hero, ans: was?.ans || null, tp: was?.tp === 0 || was?.tp === 1 ? was.tp : null, stats }, key }
+  // tp: 대기실에서 고른 팀(팀 대결 0·1, 모둠 대항전 0~5) — 새로고침해도 고른 그대로
+  return { raid: r.data(), me: { name, avatar, hero, ans: was?.ans || null, tp: Number.isInteger(was?.tp) && was.tp >= 0 && was.tp < VS_MAX ? was.tp : null, stats }, key }
 }
 
 // 각자 속도 모드 — 내 기록 적기. 문서가 없으면(선생님이 내보냄) 실패한다.

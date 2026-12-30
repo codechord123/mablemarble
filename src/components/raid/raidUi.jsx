@@ -8,8 +8,8 @@ import { weaponById, bestWeapon, powerText } from '../../data/raidWeapons.js'
 import Boss3D from './Boss3D.jsx'
 import { MissedBoard, WrongList } from './RaidNotes.jsx'
 import { DexButton, RecordNews } from './RaidRecord.jsx'
-import { VsResult, TeamTag } from './RaidVs.jsx'
-import { TEAMS, pickCounts } from '../../utils/raidVs.js'
+import { VsResult, TeamDot } from './RaidVs.jsx'
+import { TEAMS, pickCounts, teamsOf, vsWord, VS_SIZES, vsSize as vsSizeOf } from '../../utils/raidVs.js'
 import { SoundSwitches, LabeledSwitch } from '../ui/MuteToggle.jsx'
 import { raidSfx, preloadRaidAudio } from '../../raid/raidAudio.js'
 import { audioState } from '../../utils/sounds.js'
@@ -219,10 +219,14 @@ export function SoundCheck({ tv = false, quiet = false, onQuiet, className = '' 
   )
 }
 
-export function RaidLobby({ code, list, bosses, note, busy, onStart, onKick, endless = false, roles = false, quiet = false, onQuiet, tutorial = null, vs = false, onVs = null }) {
+// vs: 팀 대결을 켰는가 · vsSize: 팀 수(2 = 블루팀·레드팀, 3~6 = 모둠) · onVsSize: 팀 수 고르기(없으면 고르는 단추를 안 보인다)
+export function RaidLobby({ code, list, bosses, note, busy, onStart, onKick, endless = false, roles = false, quiet = false, onQuiet, tutorial = null, vs = false, onVs = null, vsSize = 2, onVsSize = null }) {
   const shown = endless ? bosses.slice(0, 4) : bosses
-  const picks = pickCounts(list) // 팀 대결 — 학생이 자기 기기에서 고른 팀
-  const unpicked = list.length - picks[0] - picks[1]
+  const size = vsSizeOf(vsSize)
+  const teams = teamsOf(size)
+  const word = vsWord(size)
+  const picks = pickCounts(list, size) // 팀 대결 — 학생이 자기 기기에서 고른 팀
+  const unpicked = list.length - picks.reduce((a, b) => a + b, 0)
   return (
     <div className="flex flex-1 flex-col items-center justify-center text-center">
       <p className="text-xl font-bold text-white/80 sm:text-3xl">
@@ -252,8 +256,14 @@ export function RaidLobby({ code, list, bosses, note, busy, onStart, onKick, end
           note={
             vs ? (
               <span data-testid="raid-lobby-note" data-picks={picks.join(',')}>
-                자기 기기에서 팀을 골라요 — <b style={{ color: TEAMS[0].color }}>{TEAMS[0].name} {picks[0]}명</b> · <b style={{ color: TEAMS[1].color }}>{TEAMS[1].name} {picks[1]}명</b>
-                {unpicked > 0 && <> · 아직 안 고름 {unpicked}명(시작하면 사람이 적은 팀으로)</>}. 보스는 다 같이 잡고, 한 사람 평균 피해로 겨뤄요
+                자기 기기에서 {word}을 골라요 —{' '}
+                {teams.map((tm, i) => (
+                  <span key={tm.id}>
+                    {i > 0 && ' · '}
+                    <b className="whitespace-nowrap" style={{ color: tm.color }}>{tm.name} {picks[tm.id]}명</b>
+                  </span>
+                ))}
+                {unpicked > 0 && <> · 아직 안 고름 {unpicked}명(시작하면 사람이 적은 {word}으로)</>}. 보스는 다 같이 잡고, 한 사람 평균 피해로 겨뤄요
               </span>
             ) : null
           }
@@ -261,8 +271,8 @@ export function RaidLobby({ code, list, bosses, note, busy, onStart, onKick, end
       )}
       <div className="mt-2 flex max-h-[20vh] max-w-5xl flex-wrap justify-center gap-1.5 overflow-y-auto">
         {list.map((p) => (
-          <button key={p.id} onClick={() => onKick(p)} title="눌러서 내보내기" className="raid-pop rk-chip px-3 py-1 text-sm font-extrabold text-white sm:text-base" data-team={vs && (p.tp === 0 || p.tp === 1) ? p.tp : ''}>
-            {vs && (p.tp === 0 || p.tp === 1) && <span className="h-3 w-3 shrink-0 rounded-full ring-1 ring-black/30" style={{ background: TEAMS[p.tp].color }} title={TEAMS[p.tp].name} />}
+          <button key={p.id} onClick={() => onKick(p)} title="눌러서 내보내기" className={`raid-pop rk-chip py-1 text-sm font-extrabold text-white sm:text-base ${vs && size > 2 ? 'px-2' : 'px-3'}`} data-team={vs && teams[p.tp] ? p.tp : ''}>
+            {vs && <TeamDot team={p.tp} size={size} />}
             <HeroArt p={p} scale={1.5} /> {p.name}
           </button>
         ))}
@@ -275,9 +285,18 @@ export function RaidLobby({ code, list, bosses, note, busy, onStart, onKick, end
         )}
         <DexButton />
         {onVs && (
-          <button onClick={onVs} role="switch" aria-checked={vs} className={`rounded-2xl border-2 px-5 py-3.5 text-xl font-black transition ${vs ? 'border-white text-white' : 'border-white/30 bg-white/10 text-white/70'}`} style={vs ? { background: `linear-gradient(90deg, ${TEAMS[0].deep}, ${TEAMS[0].color} 45%, ${TEAMS[1].color} 55%, ${TEAMS[1].deep})` } : undefined} data-testid="raid-vs-toggle" data-on={vs ? 1 : 0}>
-            {vs ? `${TEAMS[0].name} vs ${TEAMS[1].name} 대결 켜짐` : '팀 대결 꺼짐'}
+          <button onClick={onVs} role="switch" aria-checked={vs} className={`rounded-2xl border-2 px-5 py-3.5 text-xl font-black transition ${vs ? 'border-white text-white' : 'border-white/30 bg-white/10 text-white/70'}`} style={vs ? { background: size > 2 ? `linear-gradient(90deg, ${teams.map((tm) => tm.deep).join(', ')})` : `linear-gradient(90deg, ${TEAMS[0].deep}, ${TEAMS[0].color} 45%, ${TEAMS[1].color} 55%, ${TEAMS[1].deep})` } : undefined} data-testid="raid-vs-toggle" data-on={vs ? 1 : 0}>
+            {!vs ? '팀 대결 꺼짐' : size > 2 ? `${size}모둠 대결 켜짐` : `${TEAMS[0].name} vs ${TEAMS[1].name} 대결 켜짐`}
           </button>
+        )}
+        {onVs && onVsSize && (
+          <div className="flex items-center gap-1 rounded-2xl border-2 border-white/20 bg-white/5 p-1" role="group" aria-label="팀 수 고르기" data-testid="raid-vs-size" data-size={vs ? size : 0}>
+            {VS_SIZES.map((k) => (
+              <button key={k} onClick={() => onVsSize(k)} aria-pressed={vs && size === k} className={`whitespace-nowrap rounded-xl px-3 py-2.5 text-base font-black transition ${vs && size === k ? 'bg-amber-300 text-amber-950' : 'text-white/70 hover:bg-white/10'}`} data-testid={`raid-vs-size-${k}`}>
+                {k === 2 ? '2팀' : `${k}모둠`}
+              </button>
+            ))}
+          </div>
         )}
         <button onClick={onStart} disabled={busy || list.length === 0} className="rk-btn px-10 py-4 text-2xl">
           <Ico name="sword" /> 보스전 시작
@@ -370,7 +389,7 @@ export function RaidEnd({ raid, scoreLabel = '맞힌 문제 수', rankTitle = '�
                   <li key={p.id} className={`flex items-center gap-1.5 rounded-xl px-2.5 py-1 ${p.rank <= 3 ? 'bg-amber-300 text-amber-950' : 'bg-white/90 text-[#1b1440]'}`}>
                     <span className="w-11 shrink-0 whitespace-nowrap text-center text-base font-black"><Medal rank={p.rank} /></span>
                     <span className="text-base"><HeroArt p={p} scale={1.5} /></span>
-                    {(p.tm === 0 || p.tm === 1) && <span className="h-3 w-3 shrink-0 rounded-full ring-1 ring-black/30" style={{ background: TEAMS[p.tm].color }} title={TEAMS[p.tm].name} data-testid="raid-rank-team" data-team={p.tm} />}
+                    <TeamDot team={p.tm} size={vsSizeOf(res?.vs?.n)} testid="raid-rank-team" />
                     <span className="min-w-0 flex-1 truncate text-base font-black">{p.name}</span>
                     <span className="shrink-0 text-base font-black">{p.score}점</span>
                   </li>
@@ -456,7 +475,7 @@ export function PlayerEnd({ score, scoreTitle = '내가 맞힌 문제', pid, rai
             <li key={p.id} ref={p.id === pid ? myRow : undefined} className={`flex items-center gap-2 rounded-xl px-3 py-1.5 text-sm font-bold ${p.id === pid ? 'bg-amber-300 text-amber-950 ring-2 ring-white' : 'bg-white/10 text-white/90'}`}>
               <span className="w-9 shrink-0 text-center font-black"><Medal rank={p.rank} /></span>
               <span><HeroArt p={p} scale={1.6} /></span>
-              {(p.tm === 0 || p.tm === 1) && <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: TEAMS[p.tm].color }} title={TEAMS[p.tm].name} />}
+              <TeamDot team={p.tm} size={vsSizeOf(res?.vs?.n)} tiny />
               <span className="min-w-0 flex-1 truncate font-black">{p.name}</span>
               <span className="shrink-0 font-black">{p.score}점</span>
             </li>

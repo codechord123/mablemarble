@@ -7,7 +7,7 @@ import { isCorrect } from '../../utils/questionPicker.js'
 import { useHideSoundToggle, SoundMini } from '../ui/MuteToggle.jsx'
 import { rushNext, rushAnswer, castSkill, answerText, stunMs, readLockMs, guessFastMs, ENERGY_MAX } from '../../utils/bossRaid.js'
 import { TeamTag, VsBar, TeamPick } from './RaidVs.jsx'
-import { TEAMS, teamOf } from '../../utils/raidVs.js'
+import { TEAMS, teamOf, vsSize, teamLook, VS_MAX } from '../../utils/raidVs.js'
 import RaidTutorial from './RaidTutorial.jsx'
 import { tutSeen } from '../../utils/raidTutorial.js'
 import { LIFE_MAX, GROG_MULT, GROG_SKILL, moveState, movePoints, addMovePoints, addRoleStats, wakeUntil } from '../../utils/raidMoves.js'
@@ -103,7 +103,7 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
   const three = useBoss3d({ on: wide, lite: true })
   const [raid, setRaid] = useState(undefined)
   const [err, setErr] = useState('')
-  const [myTeam, setMyTeam] = useState(self.tp === 0 || self.tp === 1 ? self.tp : null) // 대기실에서 고른 팀(팀 대결을 켠 방)
+  const [myTeam, setMyTeam] = useState(Number.isInteger(self.tp) && self.tp >= 0 && self.tp < VS_MAX ? self.tp : null) // 대기실에서 고른 팀(팀 대결 · 모둠 대항전을 켠 방)
   const [teamErr, setTeamErr] = useState('')
   const [now, setNow] = useState(Date.now())
   // 내 기록 — 서버 것과 이 기기 것 가운데 더 많이 푼 쪽
@@ -612,9 +612,10 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
   const teamPick = !solo && raid.vsPick ? <TeamPick n={raid.vsPick.n} mine={myTeam} onPick={chooseTeam} err={teamErr} className="mx-auto mt-3" /> : null
   // 두 공격대 대결 — 내 팀(대기실에서 고른 팀. 안 골랐으면 첫 보스 때 진행 기기가 정한다. 늦게 들어오면 조금 뒤에 정해진다)
   const team = teamOf(raid.vs, pid)
-  const teamLine = team != null && (
+  const vsN = vsSize(raid.vs?.n) // 팀 수(2 = 블루팀·레드팀, 3~6 = 모둠)
+  const teamLine = team != null && teamLook(vsN, team) && (
     <p className="mt-3 text-xl font-black" data-testid="raid-my-team">
-      나는 <TeamTag team={team} className="mx-1 text-xl" /> <span style={{ color: TEAMS[team].color }}>— 한 사람 평균 피해로 겨뤄요!</span>
+      나는 <TeamTag team={team} size={vsN} className="mx-1 text-xl" /> <span style={{ color: teamLook(vsN, team).color }}>— 한 사람 평균 피해로 겨뤄요!</span>
     </p>
   )
 
@@ -625,7 +626,7 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
         <span className={`rk-display shrink-0 whitespace-nowrap text-xl text-amber-200 ${fighting || phase === 'clear' ? 'hidden sm:inline' : ''}`}><Ico name="sword" /> {solo ? '연습' : code}</span>
         <span className="min-w-0 truncate text-sm font-bold text-white/70"><HeroArt p={self} scale={1.5} /> {self.name}</span>
         <span className={`shrink-0 ${stats.k >= 2 ? 'hidden sm:inline-flex' : 'inline-flex'}`}><RoleTag role={role} className="text-xs" /></span>
-        <TeamTag team={team} className="shrink-0 text-xs" />
+        <TeamTag team={team} size={vsN} className="shrink-0 text-xs" />
         {(fighting || phase === 'clear') && <Life n={life} className="shrink-0 text-base lg:text-xl" />}
         <span ref={scoreEl} className="ml-auto shrink-0 rounded-full bg-amber-400/20 px-2.5 py-1 text-sm font-black text-amber-200" data-testid="raid-score"><Ico name="sword" /> {stats.d}</span>
         {wide && <span className="shrink-0 rounded-full bg-amber-400/20 px-2.5 py-1 text-sm font-black">{coin}</span>}
@@ -642,7 +643,7 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
           {!party && <button onClick={onLeave} className="shrink-0 rounded-full bg-amber-950 px-3 py-1 text-xs font-black text-amber-100">나가기</button>}
         </p>
       )}
-      {team != null && (fighting || phase === 'clear') && <VsBar s={raid.vs.s} mine={team} className="mx-4 mb-1 shrink-0 rounded-full bg-black/30 px-3 py-1" />}
+      {team != null && (fighting || phase === 'clear') && <VsBar s={raid.vs.s} mine={team} className={vsN > 2 ? 'mx-4 mb-1 shrink-0' : 'mx-4 mb-1 shrink-0 rounded-full bg-black/30 px-3 py-1'} />}
       {err && <p className="mx-4 rounded-xl bg-rose-500/25 px-3 py-2 text-sm font-bold text-rose-100">{err}</p>}
       {saveState === 'slow' && <p className="mx-4 rounded-xl bg-white/10 px-3 py-1.5 text-center text-xs font-bold text-white/70">📡 인터넷이 느려요. 기록은 곧 다시 보내요 — 계속 풀어도 돼요</p>}
       {cutin && !wide && <CutIn key={cutin.key} hero={hero} self={self} mult={cutin.mult} className="fixed inset-x-0 top-14" />}

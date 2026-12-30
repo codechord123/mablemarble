@@ -20,7 +20,7 @@
 
 - **학생 데이터를 건드리거나 리셋하지 않아요.** "학생이 푼 문제가 리셋되면 안되는데", "기존 학습데이터는 건들지 말면서 해줘". 새 칸을 더하는 것만, 학생이 직접 한 행동으로만 써요.
 - 이미 있는 문제 번호(id)를 다시 매기지 않아요. 학생 기록이 그 번호를 가리켜요.
-- 학생 계정에 저장된 이름표의 뜻을 바꾸지 않아요: 캐릭터 id(knight, mage, archer, rogue, paladin, frost, flame, water, dwarf, cat), 무기 id(`캐릭터id + 1~3`), 보스 그림 id(`BOSS_LOOKS`의 열쇠), 팀 번호(0 = 블루팀, 1 = 레드팀).
+- 학생 계정에 저장된 이름표의 뜻을 바꾸지 않아요: 캐릭터 id(knight, mage, archer, rogue, paladin, frost, flame, water, dwarf, cat), 무기 id(`캐릭터id + 1~3`), 보스 그림 id(`BOSS_LOOKS`의 열쇠), 팀 번호(0 = 블루팀, 1 = 레드팀. 모둠 대항전에서는 번호 + 1이 모둠 번호예요 — 0 = 1모둠 … 5 = 6모둠).
 - **Firebase 서비스 계정 키는 쓰지도, 읽지도, 저장하지도, 커밋하지도 않아요.** 그렇게 약속했어요.
 - 운영자 키는 해시만 저장소에 둬요. 원문은 커밋하지 않아요.
 
@@ -49,3 +49,4 @@
 - 보스전: 화면은 `src/components/raid/`, 서버·소리·저장은 `src/raid/`, 규칙은 `src/utils/`(bossRaid, raidMoves, raidVs, raidArms …), 시험은 `tests/`.
   - TV 진행 규칙은 `RaidHostRush.jsx`. 혼자 연습(`RaidSolo.jsx`)과 친구 방(`RaidParty.jsx`)은 이 규칙을 화면 없이 학생 기기에서 돌려요.
   - 학생 화면은 `RaidPlayerRush.jsx`. 학생 기기는 방 문서 하나만 구독해요.
+  - 팀 대결·모둠 대항전 규칙은 `raidVs.js`, 화면 조각은 `RaidVs.jsx`. 팀 수는 방 문서에 따로 적지 않아요 — `vs.n`(대기실은 `vsPick.n`)의 길이가 팀 수예요(2 = 블루팀·레드팀, 3~6 = 모둠). 친구 방은 늘 두 팀이에요.

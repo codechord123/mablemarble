@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { splitTeams, teamScores, vsShare, vsLead, vsResult, teamOf, TEAMS, pickedTeams, pickCounts, emptyTeam } from '../src/utils/raidVs.js'
+import { splitTeams, teamScores, vsShare, vsLead, vsResult, teamOf, TEAMS, pickedTeams, pickCounts, emptyTeam, vsSize, teamsOf, teamLook, vsWord, vsRanks, VS_MAX, VS_SIZES } from '../src/utils/raidVs.js'
 
 const ROLES = ['tank', 'dps', 'magic', 'heal']
 // 25명 — 역할이 고르지 않게(방어 4 · 공격 11 · 마법 7 · 치유 3)
@@ -125,5 +125,130 @@ describe('두 공격대 대결', () => {
     // 한 명이라도 안 골랐으면 그 친구가 빈 팀으로 간다
     const one = all.map((p, i) => (i === 9 ? { ...p, tp: undefined } : p))
     expect(emptyTeam(teamScores(one, splitTeams(one, pickedTeams(one))).n)).toBe(null)
+  })
+})
+
+// ─── 모둠 대항전 — 3~6모둠. 2팀일 때의 규칙은 위 시험 그대로다 ───
+describe('모둠 대항전', () => {
+  const tally = (list, t, size) => {
+    const n = Array(size).fill(0)
+    const roles = {}
+    for (const p of list) {
+      n[t[p.id]]++
+      ;(roles[p.role] ||= Array(size).fill(0))[t[p.id]]++
+    }
+    return { n, roles }
+  }
+  it('팀 수와 이름 — 2팀은 블루팀·레드팀, 3팀부터는 1모둠·2모둠…', () => {
+    expect(VS_SIZES).toEqual([2, 3, 4, 5, 6])
+    expect(VS_MAX).toBe(6)
+    expect(teamsOf(2)).toBe(TEAMS)
+    expect(teamsOf(5).map((x) => x.name)).toEqual(['1모둠', '2모둠', '3모둠', '4모둠', '5모둠'])
+    expect(teamsOf(5).map((x) => x.id)).toEqual([0, 1, 2, 3, 4])
+    // 번호 0·1의 색은 팀 대결과 같다(0 = 파랑, 1 = 빨강)
+    expect(teamsOf(6).slice(0, 2).map((x) => x.color)).toEqual(TEAMS.map((x) => x.color))
+    expect(new Set(teamsOf(6).map((x) => x.color)).size).toBe(6)
+    expect(teamLook(5, 4).name).toBe('5모둠')
+    expect(teamLook(5, 5)).toBe(null)
+    expect(teamLook(2, 2)).toBe(null)
+    expect(teamLook(2, null)).toBe(null)
+    expect([vsWord(2), vsWord(5)]).toEqual(['팀', '모둠'])
+    // 팀 수는 n·s의 길이로 안다 — 이상한 값은 2팀
+    expect([vsSize([0, 0]), vsSize([1, 2, 3]), vsSize([0, 0, 0, 0, 0]), vsSize(6)]).toEqual([2, 3, 5, 6])
+    expect([vsSize(null), vsSize(undefined), vsSize(1), vsSize(7), vsSize(2.5), vsSize('5'), vsSize([])]).toEqual([2, 2, 2, 2, 2, 5, 2])
+  })
+  it('25명을 5모둠으로 — 5명씩, 역할도 고르게. 사람 수가 어떻든 한 명까지만 차이 난다', () => {
+    const list = klass()
+    const t = splitTeams(list, {}, 0, 5)
+    const { n, roles } = tally(list, t, 5)
+    expect(n).toEqual([5, 5, 5, 5, 5])
+    for (const r of ROLES) expect(Math.max(...roles[r]) - Math.min(...roles[r])).toBeLessThanOrEqual(1)
+    expect(splitTeams(list, {}, 0, 5)).toEqual(t) // TV를 새로고침해도 같은 결과
+    for (const size of [3, 4, 5, 6]) {
+      for (let m = 1; m <= 40; m++) {
+        const some = klass(m, [10, 10, 10, 10])
+        const c = tally(some, splitTeams(some, {}, m, size), size)
+        expect(Math.max(...c.n) - Math.min(...c.n), `${size}모둠 ${m}명`).toBeLessThanOrEqual(1)
+        for (const r of Object.keys(c.roles)) expect(Math.max(...c.roles[r]) - Math.min(...c.roles[r])).toBeLessThanOrEqual(1)
+      }
+    }
+    // first — 남는 한 명을 먼저 받는 모둠이 판마다 달라진다
+    const six = klass(6, [6, 0, 0, 0])
+    expect(tally(six, splitTeams(six, {}, 0, 5), 5).n).toEqual([2, 1, 1, 1, 1])
+    expect(tally(six, splitTeams(six, {}, 3, 5), 5).n).toEqual([1, 1, 1, 2, 1])
+    expect(tally(six, splitTeams(six, {}, 8, 5), 5).n).toEqual([1, 1, 1, 2, 1]) // 8 % 5 = 3
+  })
+  it('학생이 고른 모둠은 그대로 — 안 고른 친구만 사람이 적은 모둠으로, 늦게 온 친구도', () => {
+    // 25명: 모둠마다 5명씩인데 3명은 안 골랐다(1모둠 5 · 2모둠 5 · 3모둠 4 · 4모둠 5 · 5모둠 3)
+    const want = [5, 5, 4, 5, 3]
+    const list = klass()
+    let i = 0
+    want.forEach((m, k) => { for (let j = 0; j < m; j++) list[i++].tp = k })
+    expect(pickCounts(list, 5)).toEqual(want)
+    const picked = pickedTeams(list, 5)
+    expect(Object.keys(picked).length).toBe(22)
+    const t = splitTeams(list, picked, 0, 5)
+    for (const p of list) if (p.tp != null) expect(t[p.id]).toBe(p.tp)
+    expect(tally(list, t, 5).n).toEqual([5, 5, 5, 5, 5])
+    // 늦게 온 친구는 사람이 적은 모둠으로 — 이미 정해진 모둠은 바뀌지 않는다
+    const t2 = splitTeams([...list, { id: 'late', role: 'dps', joinedAt: 99999 }], t, 2, 5)
+    for (const p of list) expect(t2[p.id]).toBe(t[p.id])
+    expect(t2.late).toBeGreaterThanOrEqual(0)
+    expect(t2.late).toBeLessThan(5)
+    // 모둠 수를 줄이면(5 → 3) 없어진 번호를 고른 친구는 안 고른 것으로 친다
+    expect(Object.values(pickedTeams(list, 3)).every((k) => k < 3)).toBe(true)
+    expect(Object.keys(pickedTeams(list, 3)).length).toBe(14)
+    expect(pickCounts(list, 3)).toEqual([5, 5, 4])
+    const t3 = splitTeams(list, pickedTeams(list, 3), 0, 3)
+    expect(Object.values(t3).every((k) => k >= 0 && k < 3)).toBe(true)
+    // 2팀 방에서는 모둠 번호(2 이상)를 고른 것으로 치지 않는다 — 예전과 같다
+    expect(pickedTeams([{ id: 'a', tp: 4 }, { id: 'b', tp: 1 }])).toEqual({ b: 1 })
+    // 이상한 값
+    expect(pickedTeams([{ id: 'a', tp: 5 }, { id: 'b', tp: -1 }, { id: 'c', tp: 1.5 }, { id: 'd', tp: '2' }, { id: 'e', tp: 4 }], 5)).toEqual({ e: 4 })
+  })
+  it('모둠 점수는 한 사람 평균 — 앞선 모둠과 등수', () => {
+    const list = klass()
+    const t = splitTeams(list, {}, 0, 5)
+    const avg = [10, 14, 12, 14, 8]
+    for (const p of list) p.d = avg[t[p.id]]
+    let sc = teamScores(list, t, 5)
+    expect(sc.s).toEqual(avg)
+    expect(sc.n).toEqual([5, 5, 5, 5, 5])
+    expect(sc.lead).toBe(-1) // 1등이 둘이면 앞선 모둠이 없다
+    expect(vsRanks(sc.s)).toEqual([4, 1, 3, 1, 5])
+    list.find((p) => t[p.id] === 3).d += 5
+    sc = teamScores(list, t, 5)
+    expect(sc.lead).toBe(3)
+    expect(sc.s[3]).toBe(15)
+    expect(vsRanks(sc.s)).toEqual([4, 2, 3, 1, 5])
+    expect(vsResult(list, t, 5)).toMatchObject({ win: 3, n: [5, 5, 5, 5, 5], s: sc.s })
+    expect(vsResult(list, t, 5).sum).toEqual([50, 70, 60, 75, 40])
+    // 아직 아무도 못 쳤으면 앞선 모둠이 없다
+    expect(teamScores([], {}, 5)).toMatchObject({ s: [0, 0, 0, 0, 0], n: [0, 0, 0, 0, 0], lead: -1 })
+    expect(vsLead([0, 0, 0])).toBe(-1)
+    expect(vsLead([0, 0, 0.1])).toBe(2)
+    expect(vsRanks([0, 0, 0])).toEqual([1, 1, 1])
+    expect(vsRanks(null)).toEqual([])
+    // 사람 수가 달라도(4명과 6명) 평균으로 겨룬다
+    const some = [...Array(4)].map((_, k) => ({ id: 'a' + k, d: 9 })).concat([...Array(6)].map((_, k) => ({ id: 'b' + k, d: 8 })), [{ id: 'c0', d: 1 }])
+    const tt = Object.fromEntries(some.map((p) => [p.id, p.id[0] === 'a' ? 0 : p.id[0] === 'b' ? 1 : 2]))
+    expect(teamScores(some, tt, 3)).toMatchObject({ s: [9, 8, 1], n: [4, 6, 1], lead: 0 })
+  })
+  it('아무도 없는 모둠이 있으면 겨룰 수 없다 · 방 문서에서 내 모둠 알아내기', () => {
+    expect(emptyTeam([5, 5, 0, 5, 5])).toBe(2)
+    expect(emptyTeam([5, 5, 5, 5, 5])).toBe(null)
+    expect(emptyTeam([0, 0, 0])).toBe(0)
+    // 모두 골랐는데 4모둠만 비었다
+    const list = klass(8, [2, 2, 2, 2]).map((p, i) => ({ ...p, tp: [0, 1, 2, 4][i % 4] }))
+    const n = teamScores(list, splitTeams(list, pickedTeams(list, 5), 0, 5), 5).n
+    expect(n).toEqual([2, 2, 2, 0, 2])
+    expect(emptyTeam(n)).toBe(3)
+    // 한 명이라도 안 골랐으면 그 친구가 빈 모둠으로 간다
+    const one = list.map((p, i) => (i === 7 ? { ...p, tp: undefined } : p))
+    expect(emptyTeam(teamScores(one, splitTeams(one, pickedTeams(one, 5), 0, 5), 5).n)).toBe(null)
+    expect(teamOf({ on: true, t: { a: 4 }, n: [1, 1, 1, 1, 1] }, 'a')).toBe(4)
+    expect(teamOf({ on: true, t: { a: 6 } }, 'a')).toBe(null)
+    expect(teamOf({ on: true, t: { a: '3' } }, 'a')).toBe(null)
+    expect(teamOf({ on: false, t: { a: 4 } }, 'a')).toBe(null)
   })
 })
