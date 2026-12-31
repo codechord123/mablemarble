@@ -10,7 +10,7 @@ import { TeamTag, VsBar, TeamPick } from './RaidVs.jsx'
 import { TEAMS, teamOf, vsSize, teamLook, VS_MAX } from '../../utils/raidVs.js'
 import RaidTutorial from './RaidTutorial.jsx'
 import { tutSeen } from '../../utils/raidTutorial.js'
-import { LIFE_MAX, GROG_MULT, GROG_SKILL, moveState, movePoints, addMovePoints, addRoleStats, wakeUntil } from '../../utils/raidMoves.js'
+import { LIFE_MAX, GROG_MULT, GROG_SKILL, COMBO_WINDOW, moveState, movePoints, addMovePoints, addRoleStats, wakeUntil } from '../../utils/raidMoves.js'
 import { useFreshApp } from '../../utils/appVersion.js'
 import { subscribeRaid, saveProgress, pickTeam, isGone, timed } from '../../raid/raidStore.js'
 import { heroOf, roleOf } from '../../data/raidHeroes.js'
@@ -89,6 +89,7 @@ function CutIn({ hero, self, className = '', mult = 1 }) {
 const fxText = (fx) => (fx?.n > 0 ? `${fx.double ? '피해 2배' : fx.plus ? `맞히면 +${fx.plus}` : '연속 지키기'} · ${fx.n}문제 남음` : '')
 
 const SILENT_MS = 75000 // TV의 소식이 이만큼 없으면 '소식이 끊겼어요'를 알린다
+const CW_LAG = 400 // 합동 공격이 모이는 중이라는 소식이 TV에서 여기까지 오는 데 걸리는 시간쯤(ms) — 남은 시간에서 뺀다
 // solo: 혼자 연습일 때만 — { next() 다음 보스로(기다리지 않고), again() 한 번 더, mins 고른 시간(분) }.
 //   방은 이 기기 안에 있고(raid/raidLocal.js) TV가 없다 — TV·친구를 말하는 안내를 바꾸고, 보스 사이에 '다음 보스' 단추를 둔다.
 // party: 친구 방의 방장 기기일 때만 — { roster 들어온 친구들, start() 시작, next() 다음 보스로(기다리지 않고), kick(id) 내보내기, err 진행하다 생긴 문제 }.
@@ -130,6 +131,7 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
   // 틀리고 쉬는 중에 새로고침했으면 남은 만큼 마저 쉰다. 찍기 멈춤도 여기에 적어 둔다 — 멈춘 사이에 새 보스가 나와 문제가 넘어가도 마저 멈춘다
   const [restUntil, setRestUntil] = useState(() => Number(saved()?.stunUntil) || 0)
   const [comboHit, setComboHit] = useState(null) // 방금 터진 합동 공격 { key, count, bonus, mine }
+  const [comboWait, setComboWait] = useState(null) // 합동 공격이 모이는 중 { key, got, need, ms 남은 시간, until 끝나는 때 }
   const [tutorial, setTutorial] = useState(false) // 대기실의 연습(튜토리얼)을 열었는가
   const resultRef = useRef(null)
   resultRef.current = result
@@ -372,6 +374,7 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
     const cb = raid.cb
     if (cb.b !== boss?.index) return
     setLocalHp(null) // 보스 체력이 한꺼번에 깎였다 — 방 소식을 따른다
+    setComboWait(null)
     setComboHit({ key: cbN, count: cb.c, bonus: cb.d, mine: (cb.ids || []).includes(pid) })
     raidSfx.crit()
     flashScreen('rgba(125, 211, 252, 0.4)', 450)
@@ -386,6 +389,27 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
     const t = setTimeout(() => setComboHit(null), 3000)
     return () => clearTimeout(t)
   }, [comboHit])
+  // ─── 합동 공격이 모이는 중 ─── 몇 명 모였는지 TV가 방 문서(cw)에 알린다(창이 열릴 때, 그 뒤로 수가 바뀌면 가끔).
+  // 남은 시간은 받은 때부터 이 기기에서 센다 — 기기마다 시계가 달라도 된다. 처음 받은 소식은 지나간 일이라 넘긴다.
+  const cwKey = raid?.cw ? `${raid.cw.n}:${raid.cw.g}` : ''
+  const cwSeen = useRef(null)
+  useEffect(() => {
+    if (!raid) return
+    const first = cwSeen.current === null
+    const was = cwSeen.current
+    cwSeen.current = cwKey
+    if (first || cwKey === was) return
+    const cw = raid.cw
+    const ms = cw ? Math.min(COMBO_WINDOW, cw.l || 0) - CW_LAG : 0
+    if (!cw || !fighting || cw.b !== boss?.index || !(cw.need > cw.g) || ms < 600) return setComboWait(null)
+    setComboWait({ key: cwKey, got: cw.g, need: cw.need, ms, until: Date.now() + ms })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cwKey, !raid])
+  useEffect(() => {
+    if (!comboWait) return
+    const t = setTimeout(() => setComboWait((c) => (c?.key === comboWait.key ? null : c)), Math.max(0, comboWait.until - Date.now()))
+    return () => clearTimeout(t)
+  }, [comboWait])
   // ─── 쓰러진 친구 깨우기 ─── 치유 역할의 스킬이, 연달아 틀려 오래 쉬는 친구를 깨운다(풀이를 읽을 시간은 남긴다)
   const wkN = raid?.wk?.n || 0
   const wkSeen = useRef(null)
@@ -588,7 +612,9 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
   const lootGot = phase === 'clear' && st?.defeated ? stats.lt?.[String(bossIndex)] : null
   const lootHere = lootGot != null ? LOOT.map((l, tier) => ({ ...l, tier })).find((l) => l.pts === lootGot) || null : null
   // 지금 스킬을 쓰면 좋은 때를 알려 준다
-  const skillHint = view?.phase === 'cast' && role.id === view.move.role ? `지금 쓰면 ${view.move.unit} +${movePoints(role.id, view.move, true)}!` : view?.phase === 'grog' ? `지금 쓰면 피해 ${role.id === 'dps' ? GROG_SKILL : GROG_MULT}배!` : role.id === 'heal' && life < LIFE_MAX ? '지금 쓰면 생명이 차요!' : ready && !solo ? '친구와 같이 쓰면 합동 공격!' : ''
+  // 합동 공격이 모이는 중(터진 알림이 떠 있는 동안에는 접는다)
+  const comboNow = fighting && !comboHit ? comboWait : null
+  const skillHint = view?.phase === 'cast' && role.id === view.move.role ? `지금 쓰면 ${view.move.unit} +${movePoints(role.id, view.move, true)}!` : view?.phase === 'grog' ? `지금 쓰면 피해 ${role.id === 'dps' ? GROG_SKILL : GROG_MULT}배!` : role.id === 'heal' && life < LIFE_MAX ? '지금 쓰면 생명이 차요!' : ready && !solo ? (comboNow ? '지금 쓰면 합동 공격!' : '친구와 같이 쓰면 합동 공격!') : ''
   const banner = view ? <MoveBanner view={view} mine={role.id} my={myHelp} /> : null
   // 합동 공격이 터졌다는 알림 — 보스 칸 안에만 띄운다(화면 위에 띄우면 문제를 가린다). 좁은 칸에도 들어가게 두 줄로 쌓는다.
   const comboNote = comboHit && fighting ? (
@@ -597,7 +623,8 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
       {comboHit.mine && <span className="text-[0.8em] text-amber-200">나도 함께했어요!</span>}
     </div>
   ) : null
-  const skillBar = <SkillBar hero={hero} stats={stats} ready={ready} disabled={!open || hpShown <= 0} onUse={castNow} wide={wide} hint={skillHint} />
+  // 합동 공격이 모이는 중이면 스킬 칸의 설명 줄에 '몇 명만 더'를 띄운다 — 스킬 단추 바로 옆이고, 문제도 보스 체력도 가리지 않는다
+  const skillBar = <SkillBar hero={hero} stats={stats} ready={ready} disabled={!open || hpShown <= 0} onUse={castNow} wide={wide} hint={skillHint} combo={comboNow} />
   const shop = (note = '') => <WeaponShop hero={hero} arms={arms} state={wallet.state} guest={!me} onBuy={buy} onReload={() => loadWallet(me).catch(() => {})} note={note} />
   const coin = <span className="shrink-0 text-amber-200" data-testid="raid-coin"><Ico name="coin" /> {arms ? arms.pts : stats.pt}</span>
   const timer = (
@@ -948,19 +975,27 @@ function HowTo({ hero, solo = false, friends = false }) {
 
 // 에너지 칸 + 스킬 단추. 다 차면 빛나고, 눌러야 나간다.
 // hint: 지금 스킬을 쓰면 좋은 까닭(보스의 기술을 막을 때·보스가 비틀거릴 때)
-function SkillBar({ hero, stats, ready, disabled, onUse, wide, hint = '' }) {
+// combo: 합동 공격이 모이는 중 { key, got, need, ms } — 설명 줄 자리에 '몇 명만 더'와 남은 시간 막대를 보여 준다(칸 높이는 그대로)
+function SkillBar({ hero, stats, ready, disabled, onUse, wide, hint = '', combo = null }) {
   const e = stats.e || 0
   const fx = hint || fxText(stats.fx)
   return (
     <div className="flex items-stretch gap-2" data-testid="raid-skill">
-      <div className="flex min-w-0 flex-1 flex-col justify-center rk-panel-flat px-3 py-2">
+      <div className={`relative flex min-w-0 flex-1 flex-col justify-center rk-panel-flat px-3 py-2 ${combo ? 'rk-cw-on' : ''}`}>
         <div className="flex items-center gap-1.5" role="img" aria-label={`에너지 ${e}칸`}>
           <span className="text-sm"><Ico name="gem" /></span>
           {Array.from({ length: ENERGY_MAX }, (_, i) => (
             <span key={`${i}:${i < e}`} className={`${wide ? 'h-4' : 'h-3'} flex-1 rk-pip ${i < e ? 'raid-pip-on rk-pip-on' : ''}`} />
           ))}
         </div>
-        <p className={`mt-1 truncate font-bold ${wide ? 'text-sm' : 'text-[11px]'} ${fx ? 'text-emerald-200' : 'text-white/70'}`} data-testid="raid-fx">{fx ? `${fx}` : hero.skill.text}</p>
+        {combo ? (
+          <p className={`mt-1 truncate font-black text-sky-100 ${wide ? 'text-sm' : 'text-[11px]'}`} data-testid="raid-combo" data-got={combo.got} data-need={combo.need} aria-live="polite">
+            ⚡ 합동 공격 <b className="text-yellow-300">{combo.got}/{combo.need}</b> · <b className="text-yellow-300">{combo.need - combo.got}</b>명만 더<span className="hidden xl:inline"> 스킬</span>!
+          </p>
+        ) : (
+          <p className={`mt-1 truncate font-bold ${wide ? 'text-sm' : 'text-[11px]'} ${fx ? 'text-emerald-200' : 'text-white/70'}`} data-testid="raid-fx">{fx ? `${fx}` : hero.skill.text}</p>
+        )}
+        {combo && <span className="rk-cw-bar" aria-hidden="true"><i key={combo.key} style={{ width: `${Math.round((combo.ms / COMBO_WINDOW) * 100)}%`, animationDuration: `${combo.ms}ms` }} /></span>}
       </div>
       <button
         type="button"

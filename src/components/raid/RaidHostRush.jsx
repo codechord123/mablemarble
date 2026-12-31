@@ -34,6 +34,10 @@ const MOVE_TICK = 4000 // 예고 중에 학생 기기에 게이지를 알리는 
 const ACTIVE_MS = 90000 // 이 안에 한 문제라도 푼 학생만 '지금 싸우는 인원'으로 센다(자리를 비운 학생 몫까지 채우라고 하지 않게)
 const SOLO_END_MS = 8000 // 혼자 연습·친구 방 — 마지막 보스의 결과를 이만큼 보여 주고 끝 화면으로
 const PICK_MS = 2000 // 대기실 — 팀마다 고른 사람 수를 방 문서에 적는 간격(한 번 적으면 학생 수만큼 읽기가 든다)
+// 합동 공격이 모이는 중임을 학생 기기에도 알린다 — 창이 열리면 바로 한 번, 그 뒤에는 이 간격이 지나고 수가 바뀌었을 때만(창 하나에 많아야 두 번).
+// 방 문서를 고치면 학생 수만큼 읽기가 들어서 아낀다. 알릴 때 체력·남은 시간도 함께 적어, 10초마다 보내는 소식을 그만큼 덜 보낸다.
+const CW_GAP = 2500
+const CW_MIN = 1500 // 창이 이보다 적게 남았으면 알리지 않는다(받자마자 끝난다)
 const PARTY_TICK_MS = 5000 // 친구 방 — TV가 없어 보스 체력을 학생 기기에서만 본다. 사람이 적으니 조금 더 자주 알린다
 const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
 
@@ -73,6 +77,7 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack,
   const combo = useRef(null) // 합동 공격 — 지금 열려 있는 창(스킬이 모이는 중)
   const extra = useRef({ boss: -1, xd: 0, n: 0 }) // 이 보스에게 합동 공격으로 준 추가 피해와 횟수 — 방 소식보다 먼저, 내가 적은 값을 바로 쓴다
   const cbNo = useRef(0)
+  const cwSent = useRef({ at: 0, got: 0, t: 0 }) // 학생 기기에 마지막으로 알린 창 { at 창이 열린 때, got 그때 모인 수, t 알린 때 }
   const wkNo = useRef(0)
   const lastWake = useRef(0)
   const [comboHit, setComboHit] = useState(null) // 방금 터진 합동 공격 { key, count, bonus }
@@ -381,6 +386,8 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack,
       combo.current = out.combo
       if (out.fired) fireCombo(out.fired)
     }
+    // 새로 열린 창은 학생 기기에 바로 알린다(다음 살핌을 기다리면 6초 가운데 0.5초를 잃는다)
+    if (combo.current && !combo.current.done && combo.current.at !== cwSent.current.at) driveRef.current()
   }
   // 지금 보스에 내가 적어 둔 추가 피해를 얹는다(방 소식이 돌아오기 전에도 체력이 맞게)
   const withExtra = (b) => (b && extra.current.boss === b.index && extra.current.xd > (b.xd || 0) ? { ...b, xd: extra.current.xd } : b)
@@ -393,7 +400,7 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack,
     const key = cbNo.current
     const hpNow = bossHpNow(withExtra(r.boss), rushDealt(listRef.current, b.index))
     // 학생 기기에도 알린다(방 문서를 한 번 고친다) — 체력도 함께 적어 바로 줄어 보이게
-    updateRaid(code, { 'boss.xd': extra.current.xd, 'boss.cbn': extra.current.n, 'boss.hp': hpNow, cb: { n: key, c: f.count, d: f.bonus, b: b.index, ids: f.ids } }).catch(() => {})
+    updateRaid(code, { 'boss.xd': extra.current.xd, 'boss.cbn': extra.current.n, 'boss.hp': hpNow, cb: { n: key, c: f.count, d: f.bonus, b: b.index, ids: f.ids }, cw: null }).catch(() => {})
     setComboHit({ key, count: f.count, bonus: f.bonus })
     setTimeout(() => setComboHit((c) => (c?.key === key ? null : c)), 3200)
     raidSfx.crit()
@@ -508,12 +515,18 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack,
     }
     if (elapsed >= secs) return // 시간 끝 — 늦게 온 기록을 기다리는 중
     const leftNow = Math.max(0, Math.round(secs - elapsed))
+    // 합동 공격이 모이는 중 — 몇 명 모였는지 학생 기기에도 알린다(혼자 연습에는 합동 공격이 없다)
+    const win = solo ? null : comboView(combo.current, t, comboNeed(activeNow(players, t).length))
+    const cwNew = !!win && win.left >= CW_MIN && (combo.current.at !== cwSent.current.at || (win.got !== cwSent.current.got && t - cwSent.current.t >= CW_GAP))
+    // l: 지금부터 남은 시간(ms) — 학생 기기는 받은 때부터 센다(기기마다 시계가 달라도 된다)
+    const cw = cwNew ? { cw: { n: combo.current.at, g: win.got, need: win.need, l: Math.round(win.left), b: r.boss.index } } : null
     const put = (data) => {
+      if (cw) cwSent.current = { at: cw.cw.n, got: cw.cw.g, t }
       lastTick.current = t
       sentHp.current = data['boss.hp'] ?? hpNow
       writing.current = true
       // 합동 공격의 추가 피해를 못 적은 적이 있으면 이때 함께 적는다
-      updateRaid(code, { 'boss.hp': hpNow, left: leftNow, ...(bossNow !== r.boss ? { 'boss.xd': bossNow.xd, 'boss.cbn': extra.current.n } : {}), ...data })
+      updateRaid(code, { 'boss.hp': hpNow, left: leftNow, ...(bossNow !== r.boss ? { 'boss.xd': bossNow.xd, 'boss.cbn': extra.current.n } : {}), ...(cw || {}), ...data })
         .catch(() => {})
         .finally(() => {
           writing.current = false
@@ -552,6 +565,8 @@ export default function RaidHostRush({ code, questions, bosses, onClose, onBack,
         return put({ mv: { n: moveNo(r.boss.index, k), boss: r.boss.index, kind: move.id, fam, need, got: 0, secs: castSecs, state: 'cast', t: castSecs * 1000, w: t } })
       }
     }
+    // 합동 공격 소식만 있을 때 — 체력·남은 시간·팀 점수를 함께 적으니, 다음 10초 소식은 그만큼 미뤄진다
+    if (cw) return put(vsData(players))
     const since = t - lastTick.current
     if (since >= (party ? PARTY_TICK_MS : TICK_MS) && (hpNow !== sentHp.current || since >= SYNC_MS)) {
       lastTick.current = t
