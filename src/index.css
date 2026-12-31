@@ -984,6 +984,8 @@ body {
 .rk-combo-bar { position: absolute; inset: auto 0 0 0; height: 4px; background: rgba(255, 255, 255, 0.12); }
 .rk-combo-bar i { display: block; height: 100%; background: linear-gradient(90deg, #38bdf8, #fde047); transition: width 0.5s linear; }
 .rk-combo-hit { padding: 0.45rem 1.3rem; background: linear-gradient(90deg, #0369a1, #7c3aed); box-shadow: 0 0 0 2px #fde047, 0 0 28px rgba(125, 211, 252, 0.9); color: #fff; }
+/* 두 줄로 쌓은 알림 — 학생 화면의 보스 칸 안에 띄운다(문제를 가리지 않게) */
+.rk-combo-stack { flex-direction: column; gap: 0; max-width: 100%; border-radius: 1rem; padding: 0.35rem 0.75rem 0.4rem; line-height: 1.25; text-align: center; pointer-events: none; }
 .rk-face { display: inline-grid; place-items: end center; overflow: hidden; border-radius: 9999px; background: radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--c, #6d5fd0) 70%, #fff 0%), color-mix(in srgb, var(--c, #6d5fd0) 35%, #0b0818)); border: 2px solid color-mix(in srgb, var(--c, #6d5fd0) 60%, #fff); box-shadow: 0 2px 0 rgba(0, 0, 0, 0.5), inset 0 -4px 8px rgba(0, 0, 0, 0.35); line-height: 0; vertical-align: middle; }
 .rk-tile-arm { position: absolute; right: 8%; top: 34%; line-height: 0; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.7)); }
 .rk-tile-ready { position: absolute; right: 3px; top: 2px; line-height: 0; animation: raid-float 1s ease-in-out infinite; }

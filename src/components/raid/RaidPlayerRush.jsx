@@ -590,6 +590,13 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
   // 지금 스킬을 쓰면 좋은 때를 알려 준다
   const skillHint = view?.phase === 'cast' && role.id === view.move.role ? `지금 쓰면 ${view.move.unit} +${movePoints(role.id, view.move, true)}!` : view?.phase === 'grog' ? `지금 쓰면 피해 ${role.id === 'dps' ? GROG_SKILL : GROG_MULT}배!` : role.id === 'heal' && life < LIFE_MAX ? '지금 쓰면 생명이 차요!' : ready && !solo ? '친구와 같이 쓰면 합동 공격!' : ''
   const banner = view ? <MoveBanner view={view} mine={role.id} my={myHelp} /> : null
+  // 합동 공격이 터졌다는 알림 — 보스 칸 안에만 띄운다(화면 위에 띄우면 문제를 가린다). 좁은 칸에도 들어가게 두 줄로 쌓는다.
+  const comboNote = comboHit && fighting ? (
+    <div key={comboHit.key} className={`rk-combo rk-combo-hit rk-combo-stack raid-pop ${wide ? 'text-xl' : 'text-[13px] sm:text-lg'}`} data-testid="raid-combo-hit" data-mine={comboHit.mine ? 1 : 0}>
+      <span>⚡ 합동 공격! {comboHit.count}명이 함께 <b>−{comboHit.bonus}</b></span>
+      {comboHit.mine && <span className="text-[0.8em] text-amber-200">나도 함께했어요!</span>}
+    </div>
+  ) : null
   const skillBar = <SkillBar hero={hero} stats={stats} ready={ready} disabled={!open || hpShown <= 0} onUse={castNow} wide={wide} hint={skillHint} />
   const shop = (note = '') => <WeaponShop hero={hero} arms={arms} state={wallet.state} guest={!me} onBuy={buy} onReload={() => loadWallet(me).catch(() => {})} note={note} />
   const coin = <span className="shrink-0 text-amber-200" data-testid="raid-coin"><Ico name="coin" /> {arms ? arms.pts : stats.pt}</span>
@@ -648,14 +655,6 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
       {saveState === 'slow' && <p className="mx-4 rounded-xl bg-white/10 px-3 py-1.5 text-center text-xs font-bold text-white/70">📡 인터넷이 느려요. 기록은 곧 다시 보내요 — 계속 풀어도 돼요</p>}
       {cutin && !wide && <CutIn key={cutin.key} hero={hero} self={self} mult={cutin.mult} className="fixed inset-x-0 top-14" />}
       {tutorial && phase === 'lobby' && <RaidTutorial hero={hero} self={self} onClose={() => setTutorial(false)} />}
-      {comboHit && fighting && (
-        <div className={`pointer-events-none fixed inset-x-0 z-40 flex justify-center px-3 ${wide ? 'top-20' : 'top-28'}`}>
-          <div key={comboHit.key} className={`rk-combo rk-combo-hit raid-stamp ${wide ? 'text-2xl' : 'text-lg'}`} data-testid="raid-combo-hit" data-mine={comboHit.mine ? 1 : 0}>
-            ⚡ 합동 공격! {comboHit.count}명이 함께 <b>−{comboHit.bonus}</b>
-            {comboHit.mine && <span className="ml-1.5 text-amber-200">나도 함께했어요!</span>}
-          </div>
-        </div>
-      )}
 
       <main className="flex min-h-0 flex-1 flex-col px-4 pb-6 lg:pb-4">
         {phase === 'lobby' && (
@@ -712,19 +711,24 @@ export default function RaidPlayerRush({ code, pid, self, keyData, onLeave, onKi
                 mood={mood}
                 moodColor={view?.move.color || null}
                 top={banner}
+                note={comboNote}
               >
                 <div className="mt-2 shrink-0">{skillBar}</div>
               </BossStage>
             ) : (
               <div>
                 <div className="flex items-center gap-3 rk-panel-flat px-3 py-2">
-                  <div ref={bossEl}>
-                    <Boss key={phase === 'clear' ? 'end' : mood || hitKey} boss={boss} state={mood ? mood : phase !== 'clear' && hitKey > 0 ? 'hit' : bossState} color={view?.move.color || null} className="text-6xl sm:text-8xl" />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="truncate text-sm font-black sm:text-lg">{boss.name} <span className="font-bold text-white/50">{boss.index + 1}번째</span>{raging && <span className="rk-rage-tag ml-1.5 align-middle text-[10px]" data-testid="raid-rage">광폭화</span>}</div>
-                    <HpBar hp={phase === 'clear' ? boss.hp : hpShown} maxHp={boss.maxHp} className="mt-1 h-5 text-sm sm:h-7 sm:text-base" />
-                    <div className="mt-1 flex flex-wrap items-center gap-x-2 text-xs font-black text-amber-200"><span><Ico name="sword" /> {mineHere}</span> {coin} <WeaponCharge weapon={weapon} right={stats.s} /></div>
+                  {/* 합동 공격 알림은 보스·이름·체력 위에만 잠깐 뜬다 — 남은 시간과 그 아래의 문제는 가리지 않는다 */}
+                  <div className="relative flex min-w-0 flex-1 items-center gap-3">
+                    {comboNote && <div className="pointer-events-none absolute inset-0 z-[2] grid place-items-center">{comboNote}</div>}
+                    <div ref={bossEl}>
+                      <Boss key={phase === 'clear' ? 'end' : mood || hitKey} boss={boss} state={mood ? mood : phase !== 'clear' && hitKey > 0 ? 'hit' : bossState} color={view?.move.color || null} className="text-6xl sm:text-8xl" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-sm font-black sm:text-lg">{boss.name} <span className="font-bold text-white/50">{boss.index + 1}번째</span>{raging && <span className="rk-rage-tag ml-1.5 align-middle text-[10px]" data-testid="raid-rage">광폭화</span>}</div>
+                      <HpBar hp={phase === 'clear' ? boss.hp : hpShown} maxHp={boss.maxHp} className="mt-1 h-5 text-sm sm:h-7 sm:text-base" />
+                      <div className="mt-1 flex flex-wrap items-center gap-x-2 text-xs font-black text-amber-200"><span><Ico name="sword" /> {mineHere}</span> {coin} <WeaponCharge weapon={weapon} right={stats.s} /></div>
+                    </div>
                   </div>
                   {timer}
                 </div>

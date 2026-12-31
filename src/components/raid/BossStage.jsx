@@ -19,8 +19,8 @@ export function useWide() {
 
 // 넓은 학생 화면의 왼쪽 칸 — 큰 보스. 내 공격이 bossEl로 날아간다.
 // three: 3D 장면(없으면 미리 뽑아 둔 그림 — 보스 그림 뒤에 던전 그림을 깐다) · state: idle·rage·hit·laugh·down·away · intro: 보스가 나타나는 장면
-// mood: 보스의 큰 기술 — cast(준비한다)·grog(비틀거린다) · moodColor: 기술의 색 · top: 무대 위쪽에 띄울 것(기술 알림)
-export default function BossStage({ three, boss, order, right, hp, state = 'idle', artKey, bossEl, intro = '', badge = null, over = null, mood = null, moodColor = null, top = null, children }) {
+// mood: 보스의 큰 기술 — cast(준비한다)·grog(비틀거린다) · moodColor: 기술의 색 · top: 무대 위쪽에 띄울 것(기술 알림) · note: 그 아래에 잠깐 띄울 것(합동 공격)
+export default function BossStage({ three, boss, order, right, hp, state = 'idle', artKey, bossEl, intro = '', badge = null, over = null, mood = null, moodColor = null, top = null, note = null, children }) {
   const frac = boss.maxHp ? hp / boss.maxHp : 1
   const calm = state === 'down' || state === 'away' || !!intro
   return (
@@ -46,7 +46,12 @@ export default function BossStage({ three, boss, order, right, hp, state = 'idle
           </div>
         )}
         {intro && <Bubble text={intro} />}
-        {top && <div className="absolute inset-x-2 top-2 z-[3]">{top}</div>}
+        {(top || note) && (
+          <div className="absolute inset-x-2 top-2 z-[3] flex flex-col items-center gap-1.5">
+            {top && <div className="w-full">{top}</div>}
+            {note}
+          </div>
+        )}
         {badge && <div className="rk-chip rk-chip-gold absolute bottom-2 right-3 z-[2] px-3 py-1 text-sm font-black">{badge}</div>}
         {over}
       </div>
