@@ -14,7 +14,7 @@ import RaidParty, { partySaved } from './RaidParty.jsx'
 
 // 반 전체 보스전 — 들어가는 곳. 학생은 번호로 들어가고, 선생님은 TV에 보스전을 연다. 번호 없이 혼자 연습할 수도 있고,
 // 학생이 방을 열어 친구들과 할 수도 있다(친구 방 — 방을 연 학생의 기기가 진행한다).
-export default function RaidHome({ onBack }) {
+export default function RaidHome({ onBack, onReview }) {
   const me = useAccount((s) => s.me)
   // 들어가 있던 방이 있으면(새로고침) 바로 그 화면으로 — 내가 열어 둔 친구 방이 먼저다(방장 기기가 없으면 방이 멈춘다)
   const [mode, setMode] = useState(() => (partySaved() ? 'party' : readSaved(JOIN_KEY) ? 'play' : null))
@@ -51,6 +51,13 @@ export default function RaidHome({ onBack }) {
           친구와 방 만들기
           <span className="block text-xs font-bold opacity-80">내가 방을 열고 번호를 친구에게 알려 줘요</span>
         </button>
+        {/* 보스전·부르마블에서 틀린 문제는 내 오답 노트에 모인다 — 로그인한 학생만. 여기서 바로 다시 풀 수 있게 */}
+        {me && me.role !== 'teacher' && onReview && (
+          <button onClick={onReview} className="rk-btn rk-btn-dark mt-3 w-full py-4 text-lg" data-testid="raid-review-open">
+            <Ico name="book" /> 오답 다시 풀기
+            <span className="block text-xs font-bold opacity-80">내가 틀린 문제만 모아서 풀어요</span>
+          </button>
+        )}
         {canHost && (
           <button onClick={() => setMode('host')} className="rk-btn rk-btn-dark mt-3 w-full py-4 text-lg">
             TV에 보스전 열기 (선생님)

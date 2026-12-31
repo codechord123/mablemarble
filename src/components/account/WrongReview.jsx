@@ -13,7 +13,7 @@ import { formatAnswer } from '../game/ResultBanner.jsx'
 import PrintSheet from './PrintSheet.jsx'
 
 // 오답 다시 풀기 — 내 오답 노트의 문제를 하나씩. 맞히면 노트에서 없어진다.
-export default function WrongReview({ onBack }) {
+export default function WrongReview({ onBack, backLabel = '← 메인 메뉴' }) {
   const me = useAccount((s) => s.me)
   const [book, setBook] = useState(null)
   const [error, setError] = useState(null)
@@ -78,7 +78,7 @@ export default function WrongReview({ onBack }) {
 
   if (!me) {
     return (
-      <Shell onBack={onBack}>
+      <Shell onBack={onBack} backLabel={backLabel}>
         <p className="text-center font-bold text-amber-800">로그인하면 내 오답 노트를 볼 수 있어요.</p>
       </Shell>
     )
@@ -160,7 +160,7 @@ export default function WrongReview({ onBack }) {
   // ── 다 풀었을 때 ──
   if (queue) {
     return (
-      <Shell onBack={onBack}>
+      <Shell onBack={onBack} backLabel={backLabel}>
         <div className="text-center">
           <div className="text-5xl">🏁</div>
           <h3 className="mt-2 text-xl font-black text-amber-900">
@@ -186,7 +186,7 @@ export default function WrongReview({ onBack }) {
 
   // ── 노트 보기 ──
   return (
-    <Shell onBack={onBack}>
+    <Shell onBack={onBack} backLabel={backLabel}>
       <div className="text-center">
         <h2 className="text-2xl font-black text-amber-900">📒 {player.name}의 오답 노트</h2>
         <p className="mt-1 text-sm font-semibold text-amber-700">
@@ -226,7 +226,7 @@ export default function WrongReview({ onBack }) {
           </div>
           {list.length === 0 ? (
             <p className="mt-6 text-center font-bold text-emerald-700">
-              다시 풀 문제가 없어요! 보드게임에서 틀린 문제가 여기에 모여요.
+              다시 풀 문제가 없어요! 보드게임과 보스전에서 틀린 문제가 여기에 모여요.
             </p>
           ) : (
             <>
@@ -268,12 +268,12 @@ export default function WrongReview({ onBack }) {
   )
 }
 
-function Shell({ onBack, children }) {
+function Shell({ onBack, backLabel, children }) {
   return (
     <div className="min-h-[100dvh] hero-bg-soft flex items-center justify-center p-5">
       <div className="w-full max-w-md rounded-[1.75rem] bg-white p-6 card-soft ring-1 ring-amber-900/5">
         <button onClick={onBack} className="mb-3 text-sm font-semibold text-amber-700 hover:underline">
-          ← 메인 메뉴
+          {backLabel}
         </button>
         {children}
       </div>

@@ -304,7 +304,7 @@ export default function App() {
     if (view === 'raid') {
       return (
         <Suspense fallback={<FullScreenSpinner label="보스전 준비 중…" />}>
-          <RaidHome onBack={() => setView('menu')} />
+          <RaidHome onBack={() => setView('menu')} onReview={() => setView('raidReview')} />
         </Suspense>
       )
     }
@@ -322,10 +322,11 @@ export default function App() {
         </Suspense>
       )
     }
-    if (view === 'review') {
+    // 오답 다시 풀기 — 메뉴에서 왔으면 메뉴로, 보스전에서 왔으면 보스전으로 돌아간다
+    if (view === 'review' || view === 'raidReview') {
       return (
         <Suspense fallback={<FullScreenSpinner label="오답 노트 불러오는 중…" />}>
-          <WrongReview onBack={() => setView('menu')} />
+          <WrongReview onBack={() => setView(view === 'raidReview' ? 'raid' : 'menu')} backLabel={view === 'raidReview' ? '← 보스전으로' : undefined} />
         </Suspense>
       )
     }
